@@ -1,6 +1,6 @@
 // Data Cloud field mappings -> a `datamapping` diagram.
 //
-// Shared VERBATIM with cowork-skill/diagramforce/scripts/mapping-convert.js (a test enforces byte-identity),
+// Shared VERBATIM with claude-plugin/diagramforce/skills/diagramforce/scripts/mapping-convert.js (a test enforces byte-identity),
 // for the same reason flow-convert.js and flow-xml.js are: the app and the skill must produce byte-identical
 // diagrams from the same mappings, whichever route the user took to get them.
 //

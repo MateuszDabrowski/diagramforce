@@ -24,7 +24,7 @@
 // escHtml is the shared security primitive (js/util.js — itself dependency-free,
 // so this module gains no transitive deps). It runs FIRST in parseMarkdown so
 // user text can never inject markup.
-import { escHtml } from './util.js?v=1.27.1';
+import { escHtml } from './util.js?v=1.27.3';
 
 /**
  * Convert plain text with inline markdown markers to HTML. Safe for innerHTML.
@@ -73,6 +73,23 @@ export function wrapSelectionWithMarker(inputEl, marker) {
   const before = value.slice(0, start);
   const selected = value.slice(start, end);
   const after = value.slice(end);
+  // A selection across lines wraps EACH line in its own pair. Markers pair within one line everywhere (parseMarkdown
+  // above, the Venn labels), so one pair around two lines printed its asterisks (2026-11-29). The whole block stays
+  // selected, markers included, so a second press finds every line wrapped and unwraps them.
+  if (selected.includes('\n')) {
+    const lines = selected.split('\n');
+    const unwrap = lines.every((l) => !l.trim() || lineWrapped(l.trim(), marker));
+    const next = lines.map((l) => {
+      if (!l.trim()) return l;
+      const [, lead, body, tail] = /^(\s*)([\s\S]*?)(\s*)$/.exec(l);
+      return unwrap
+        ? lead + body.slice(marker.length, body.length - marker.length) + tail
+        : lead + marker + body + marker + tail;
+    }).join('\n');
+    inputEl.value = before + next + after;
+    inputEl.setSelectionRange(start, start + next.length);
+    return true;
+  }
   // A second press un-wraps. It used to wrap again: Cmd+B twice gave
   // '****bold****', rendered with stray asterisks (review I13).
   const n = isWrappedBy(before, after, marker) ? -marker.length : marker.length;
@@ -90,6 +107,16 @@ export function wrapSelectionWithMarker(inputEl, marker) {
  * Asterisks are read as runs (1 italic, 2 bold, 3 both), so '*' toggles an odd
  * run and never takes one half of a bold pair, and '**' needs a run of 2+.
  */
+/** True when one trimmed line is wrapped by `marker`, read like isWrappedBy below: asterisks as runs, so '*' needs an
+ *  odd run at both ends and '**' a run of 2+. */
+function lineWrapped(line, marker) {
+  if (line.length <= marker.length * 2) return false;
+  if (marker[0] !== '*') return line.startsWith(marker) && line.endsWith(marker);
+  const lead = line.length - line.replace(/^\*+/, '').length;
+  const trail = line.length - line.replace(/\*+$/, '').length;
+  return marker === '*' ? (lead % 2 === 1 && trail % 2 === 1) : (lead >= 2 && trail >= 2);
+}
+
 function isWrappedBy(before, after, marker) {
   if (marker[0] !== '*') return before.endsWith(marker) && after.startsWith(marker);
   const k = before.length - before.replace(/\*+$/, '').length;

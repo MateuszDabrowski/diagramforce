@@ -1,27 +1,27 @@
 // Toolbar — wires all button clicks to module actions
 // Also keeps undo/redo button states in sync
 
-import { diagramEmbedsImages } from './image-component.js?v=1.27.1';
-import { showToast, trapFocus, buildModal } from './feedback.js?v=1.27.1';
-import { resizeDataObjectToFit } from './components.js?v=1.27.1';
-import { isAutoSizingEnabled, setAutoSizingEnabled, refitAllParents, isConnectorGroupingEnabled, setConnectorGroupingEnabled, rerouteAllLinks, isCrossingBumpsEnabled, setCrossingBumpsEnabled, isFocusDimmingEnabled, setFocusDimmingEnabled, isGridVisible, DATAMODEL_COLUMN_GAP } from './canvas.js?v=1.27.1';
-import { escHtml, compareSemver } from './util.js?v=1.27.1';
+import { diagramEmbedsImages } from './image-component.js?v=1.27.3';
+import { showToast, trapFocus, buildModal } from './feedback.js?v=1.27.3';
+import { resizeDataObjectToFit } from './components.js?v=1.27.3';
+import { isAutoSizingEnabled, setAutoSizingEnabled, refitAllParents, isConnectorGroupingEnabled, setConnectorGroupingEnabled, rerouteAllLinks, isCrossingBumpsEnabled, setCrossingBumpsEnabled, isFocusDimmingEnabled, setFocusDimmingEnabled, isGridVisible, DATAMODEL_COLUMN_GAP } from './canvas.js?v=1.27.3';
+import { escHtml, compareSemver } from './util.js?v=1.27.3';
 // The version, via the persistence CONTEXT leaf rather than persistence.js itself: persistence.js imports the
 // toolbar, so importing it back here would close a cycle. context.js has zero imports by design.
-import { pctx } from './persistence/context.js?v=1.27.1';
-import { showWhatsNewNow } from './whats-new.js?v=1.27.1';
-import { openDiagnosticsModal } from './toolbar/diagnostics-report.js?v=1.27.1';
-import { kbd, SHORTCUT_GROUPS, MOUSE_TIPS, RIGHT_CLICK_TIPS } from './keyboard.js?v=1.27.1';
-import { tctx, btn, setupDropdown } from './toolbar/context.js?v=1.27.1';
-import { setupSyncControl } from './toolbar/sync-control.js?v=1.27.1';
-import { showLoadManagerModal, showLoadModal, showDriveLibraryModal, showPasteImportModal, initWindowFileDrop } from './toolbar/load-manager.js?v=1.27.1';
-import { showSaveManagerModal } from './toolbar/save-manager.js?v=1.27.1';
-import { setShapeStateApplier, compareActiveWithTab, openReviewPicker } from './toolbar/review.js?v=1.27.1';
+import { pctx } from './persistence/context.js?v=1.27.3';
+import { showWhatsNewNow } from './whats-new.js?v=1.27.3';
+import { openDiagnosticsModal } from './toolbar/diagnostics-report.js?v=1.27.3';
+import { kbd, SHORTCUT_GROUPS, MOUSE_TIPS, RIGHT_CLICK_TIPS } from './keyboard.js?v=1.27.3';
+import { tctx, btn, setupDropdown } from './toolbar/context.js?v=1.27.3';
+import { setupSyncControl } from './toolbar/sync-control.js?v=1.27.3';
+import { showLoadManagerModal, showLoadModal, showDriveLibraryModal, showPasteImportModal, initWindowFileDrop } from './toolbar/load-manager.js?v=1.27.3';
+import { showSaveManagerModal } from './toolbar/save-manager.js?v=1.27.3';
+import { setShapeStateApplier, compareActiveWithTab, openReviewPicker } from './toolbar/review.js?v=1.27.3';
 // Re-export for app.js: setShapeStateApplier (app.js:144) + compareActiveWithTab (app.js:170, optional-chained - a missing re-export silently kills tab right-click Compare).
-export { setShapeStateApplier, compareActiveWithTab } from './toolbar/review.js?v=1.27.1';
-import { setViewMode, updateDisplayMenuVisibility, updateDisplayToggleLabels, updateGanttToggleLabels, updateSequenceToggleLabels, refreshDisplayDotIndicator, refreshViewMenuState, isDisplayFlagOn, applyDisplayFlagToAll, dataObjectsAllCollapsed, getGanttTimelineSetting, applyToAllGanttTimelines } from './toolbar/display-options.js?v=1.27.1';
-import { startFlowAnimation, stopFlowAnimation } from './toolbar/flow-animation.js?v=1.27.1';
-import { noteError } from './diagnostics.js?v=1.27.1';
+export { setShapeStateApplier, compareActiveWithTab } from './toolbar/review.js?v=1.27.3';
+import { setViewMode, updateDisplayMenuVisibility, updateDisplayToggleLabels, updateGanttToggleLabels, updateSequenceToggleLabels, refreshDisplayDotIndicator, refreshViewMenuState, isDisplayFlagOn, applyDisplayFlagToAll, dataObjectsAllCollapsed, getGanttTimelineSetting, applyToAllGanttTimelines } from './toolbar/display-options.js?v=1.27.3';
+import { startFlowAnimation, stopFlowAnimation } from './toolbar/flow-animation.js?v=1.27.3';
+import { noteError } from './diagnostics.js?v=1.27.3';
 
 let modules = {};
 // The diagram type's own Auto Layout, as the View menu offers it (set in init; null before it). The suggestion prompt
@@ -773,10 +773,10 @@ const AI_ASSETS = [
   {
     id: 'skill',
     title: 'Build diagrams with Claude',
-    blurb: 'Describe the diagram you want and Claude hands one back, ready to open. The free skill also rebuilds a diagram from a screenshot, or builds one from your org: a real Flow, objects into a data model, Data Cloud mappings, a data graph, or the role hierarchy. In Claude Code or a terminal it can also save the diagram as a PNG or SVG for your documentation.',
-    file: 'cowork-skill/diagramforce.skill',
-    view: 'https://github.com/MateuszDabrowski/diagramforce/tree/main/cowork-skill/diagramforce',
-    downloadLabel: 'Download skill',
+    blurb: 'Describe the diagram you want and Claude hands one back, ready to open. The free Claude plugin also rebuilds a diagram from a screenshot, or builds one from your org: a real Flow, objects into a data model, Data Cloud mappings, a data graph, or the role hierarchy. In Claude Code or a terminal it can also save the diagram as a PNG or SVG for your documentation. To add it, open Plugins in Claude, then Add > Upload plugin, and choose the downloaded file.',
+    file: 'claude-plugin/diagramforce.plugin',
+    view: 'https://github.com/MateuszDabrowski/diagramforce/tree/main/claude-plugin/diagramforce',
+    downloadLabel: 'Download plugin',
   },
   {
     id: 'spec',
@@ -838,7 +838,7 @@ const SF_META = [
   },
   {
     title: 'Objects into a Data Model',
-    blurb: 'Name the objects you care about and the Claude skill drafts the ERD from your org: primary and foreign keys, relationships between the objects on the canvas, and the fields you ask for. Core objects and Data Cloud data model objects work the same.',
+    blurb: 'Name the objects you care about and the Claude plugin drafts the ERD from your org: primary and foreign keys, relationships between the objects on the canvas, and the fields you ask for. Core objects and Data Cloud data model objects work the same.',
   },
   {
     title: 'Data Cloud Mappings',
@@ -866,7 +866,7 @@ function openSfMetadataModal() {
     // run locally, and Diagramforce has no server. (An earlier draft said "nothing is uploaded anywhere",
     // which the owner rightly flagged: you DO load the CLI's file into the browser. That is still your
     // machine, so say that instead.)
-    bodyHtml: `<p class="df-ai__blurb" style="margin-bottom:4px">Diagramforce draws diagrams from your real Salesforce metadata, and everything stays on your machine: files you paste or drop open right here in the browser, and org queries run through the Salesforce CLI, driven by the <a href="#" class="df-ai__view df-sfmeta__ai-link">Claude skill</a>. Diagramforce has no server to send anything to.</p>${SF_META.map(section).join('')}`,
+    bodyHtml: `<p class="df-ai__blurb" style="margin-bottom:4px">Diagramforce draws diagrams from your real Salesforce metadata, and everything stays on your machine: files you paste or drop open right here in the browser, and org queries run through the Salesforce CLI, driven by the <a href="#" class="df-ai__view df-sfmeta__ai-link">Claude plugin</a>. Diagramforce has no server to send anything to.</p>${SF_META.map(section).join('')}`,
     footerHtml: '<button class="df-modal__btn df-modal__btn--accent df-sfmeta__done" style="margin-left:auto">Got it</button>',
   });
   // The skill mention is a LINK, not a "see above" - it closes this modal and opens Diagram with AI, where

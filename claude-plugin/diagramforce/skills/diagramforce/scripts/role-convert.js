@@ -16,7 +16,7 @@
 // account owner's role rather than forming a hierarchy of their own. `includePortal` keeps them.
 //
 // This file is the source of truth for both the app's paste path and the CLI script. The copy under
-// `cowork-skill/diagramforce/scripts/` is a HAND copy - byte-identity is enforced by
+// `claude-plugin/diagramforce/skills/diagramforce/scripts/` is a HAND copy - byte-identity is enforced by
 // dev/tests/skill-sync.test.js, and the file stays import-free so the copy runs under plain Node.
 
 export const ROLE_QUERY = 'SELECT Id, Name, DeveloperName, ParentRoleId, PortalType, '

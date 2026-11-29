@@ -3,39 +3,39 @@
 // notice stays. Licensed under the EUPL 1.2.
 // Initializes all modules in order. JointJS is a global (vendored script tag, assets/vendor/joint.min.js).
 
-import * as theme       from './theme.js?v=1.27.1';
-import * as icons       from './icons.js?v=1.27.1';
-import { getAllStencilSvgs } from './components.js?v=1.27.1';
-import * as shapes      from './shapes.js?v=1.27.1';
-import * as canvas      from './canvas.js?v=1.27.1';
-import * as stencil     from './stencil.js?v=1.27.1';
-import * as selection   from './selection.js?v=1.27.1';
-import * as history     from './history.js?v=1.27.1';
-import * as clipboard   from './clipboard.js?v=1.27.1';
-import * as templates    from './templates.js?v=1.27.1';
-import * as keyboard    from './keyboard.js?v=1.27.1';
-import * as toolbar     from './toolbar.js?v=1.27.1';
-import * as properties  from './properties.js?v=1.27.1';
-import * as persistence from './persistence.js?v=1.27.1';
-import * as tabs        from './tabs.js?v=1.27.1';
-import * as mermaidImport from './mermaid-import.js?v=1.27.1';
-import * as tableView    from './table-view.js?v=1.27.1';
-import * as walkthrough  from './walkthrough.js?v=1.27.1';
-import * as present      from './present.js?v=1.27.1';
-import * as whatsNew     from './whats-new.js?v=1.27.1';
-import * as migrationBridge from './persistence/migration-bridge.js?v=1.27.1';
-import * as singleWindow from './tabs/single-window.js?v=1.27.1';
-import { setBrowserBackupHealthGetter } from './storage-ui.js?v=1.27.1';
-import * as externalImport from './persistence/external-import.js?v=1.27.1';   // 3rd-party postMessage import (open a diagram from another site)
-import * as a11y         from './a11y.js?v=1.27.1';
-import { seedDefaultPalette } from './brand-palette.js?v=1.27.1';
-import { showNewDiagramModal } from './tabs/new-diagram-modal.js?v=1.27.1';   // external-import timeout fallback
-import { installErrorCapture } from './diagnostics.js?v=1.27.1';
-import { holdUpdateReload, isUpdateReloadHeld, releaseLoss, reloadWhenIdle, setUpdateReadyHandler, updateReady } from './update-reload.js?v=1.27.1';
-import { isInSlot } from './persistence/host-env.js?v=1.27.1';
-import { showToast } from './feedback.js?v=1.27.1';
-import { offerAutoLayout } from './toolbar/layout-suggest.js?v=1.27.1';
-import { holdJoinColours } from './tabs/join-colours.js?v=1.27.1';
+import * as theme       from './theme.js?v=1.27.3';
+import * as icons       from './icons.js?v=1.27.3';
+import { getAllStencilSvgs } from './components.js?v=1.27.3';
+import * as shapes      from './shapes.js?v=1.27.3';
+import * as canvas      from './canvas.js?v=1.27.3';
+import * as stencil     from './stencil.js?v=1.27.3';
+import * as selection   from './selection.js?v=1.27.3';
+import * as history     from './history.js?v=1.27.3';
+import * as clipboard   from './clipboard.js?v=1.27.3';
+import * as templates    from './templates.js?v=1.27.3';
+import * as keyboard    from './keyboard.js?v=1.27.3';
+import * as toolbar     from './toolbar.js?v=1.27.3';
+import * as properties  from './properties.js?v=1.27.3';
+import * as persistence from './persistence.js?v=1.27.3';
+import * as tabs        from './tabs.js?v=1.27.3';
+import * as mermaidImport from './mermaid-import.js?v=1.27.3';
+import * as tableView    from './table-view.js?v=1.27.3';
+import * as walkthrough  from './walkthrough.js?v=1.27.3';
+import * as present      from './present.js?v=1.27.3';
+import * as whatsNew     from './whats-new.js?v=1.27.3';
+import * as migrationBridge from './persistence/migration-bridge.js?v=1.27.3';
+import * as singleWindow from './tabs/single-window.js?v=1.27.3';
+import { setBrowserBackupHealthGetter } from './storage-ui.js?v=1.27.3';
+import * as externalImport from './persistence/external-import.js?v=1.27.3';   // 3rd-party postMessage import (open a diagram from another site)
+import * as a11y         from './a11y.js?v=1.27.3';
+import { seedDefaultPalette } from './brand-palette.js?v=1.27.3';
+import { showNewDiagramModal } from './tabs/new-diagram-modal.js?v=1.27.3';   // external-import timeout fallback
+import { installErrorCapture } from './diagnostics.js?v=1.27.3';
+import { holdUpdateReload, isUpdateReloadHeld, releaseLoss, reloadWhenIdle, setUpdateReadyHandler, updateReady } from './update-reload.js?v=1.27.3';
+import { isInSlot } from './persistence/host-env.js?v=1.27.3';
+import { showToast } from './feedback.js?v=1.27.3';
+import { offerAutoLayout } from './toolbar/layout-suggest.js?v=1.27.3';
+import { holdJoinColours } from './tabs/join-colours.js?v=1.27.3';
 
 // Record uncaught errors, unhandled rejections and console errors in memory for Help > Copy diagnostics. First
 // statement after the imports, so every later failure is caught. Nothing is sent anywhere (js/diagnostics.js).
@@ -327,14 +327,18 @@ async function main() {
   // Domain move: on diagramforce.com only, force-show the "we've moved - bring your diagrams over" card once. A pure
   // no-op on the old host (and once migrated/prompted). Folded into showedWhatsNew so the deferred backup reminder and
   // first-run tour defer to it, and so the normal What's-New path is skipped when the moved card takes the screen.
-  const showedMoved = migrationBridge.maybeShowMovedEntry();
+  // A first visit gets the guided tour and nothing else (owner, 2026-11-29): What's New is for someone who used an
+  // earlier release, and the move card is one too. Both are marked handled so neither opens on the next visit.
+  const firstRun = walkthrough.isFirstRun();
+  if (firstRun) { migrationBridge.skipMovedEntryOnFirstRun(); whatsNew.markSeen(); }
+  const showedMoved = !firstRun && migrationBridge.maybeShowMovedEntry();
   // If the session was restored from an older release, hand What's-New the OLD session version as the baseline - a
   // user updating in from a pre-What's-New release has no seen-key yet, but they're returning, not brand-new (this is
   // why they used to get the old inline "Session Restored" notice instead of What's New). A MAJOR update already shows
   // the Compatibility Warning (a reset decision), so skip What's New there to avoid stacking two dialogs (it stays
   // reachable from the About modal's version chip).
   const sessionUpdate = tabs.getSessionUpdate ? tabs.getSessionUpdate() : null;
-  const showedWhatsNew = showedMoved || (sessionUpdate && sessionUpdate.diff === 'major'
+  const showedWhatsNew = showedMoved || (firstRun || (sessionUpdate && sessionUpdate.diff === 'major')
     ? false
     : whatsNew.maybeShowWhatsNew(sessionUpdate ? sessionUpdate.fromVersion : null));
 

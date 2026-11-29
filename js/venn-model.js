@@ -76,9 +76,12 @@ export function regionFill(key, { regions, joins, n, mode }) {
 //   360 x 300 as the room at each area's roomiest point (owner, 2026-11-08: a value in the centre - "Diagramforce"
 //   where Diagrams, Salesforce and Free meet - spilled over the outlines): set areas 38 px, pairs 50, centre 45. The
 //   first shape (1.15 x 0.56 at the midpoints) left the centre 8 px; 0.8 wide gave 50 but read as circles.
-// - an OPEN centre (`sharedCentre: false`, the owner's petal picture): 1.15 x 0.42 at the side midpoints. The
-//   triangle's centre is 0.5 from each side, so 0.42 leaves it outside all three: each pair overlaps, nothing lies
-//   in all three.
+// - an OPEN centre (`sharedCentre: false`, the owner's petal picture), fitted to the owner's Lucidchart reference
+//   (2026-11-29): side ellipses 1.1 x 0.45 tilted 50 degrees, the bottom one 1.15 x 0.40 so its ends meet their tips.
+//   They sit just far enough apart that nothing lies in all three: the bottom one is 0.045 below the position where
+//   an all-three area would open (found by search on a fine grid; venn-model.test.js checks it). Until 1.27.3 this was
+//   three 1.15 x 0.42 ellipses at 60 degrees, 0.08 apart, which opened a white triangle about 0.22 of the long
+//   radius wide in the middle and left the top overlap a thin sliver: 10.5% of the figure, 17% now.
 // Circles get no open-centre option: three equal circles share no centre only when their centres are over sqrt(3)
 // radii apart, which leaves each pair an overlap at most 0.27 of a radius wide, too thin for a label.
 const SQRT3 = Math.sqrt(3);
@@ -89,8 +92,8 @@ const UNIT = Object.assign(Object.create(null), {
               { cx: 0, cy: 0.6, rx: 1, ry: 1, rot: 0 }],
   ellipses3: [{ cx: -SQRT3 / 4 * 0.8, cy: -0.25 * 0.8, rx: 1, ry: 0.74, rot: -60 }, { cx: SQRT3 / 4 * 0.8, cy: -0.25 * 0.8, rx: 1, ry: 0.74, rot: 60 },
               { cx: 0, cy: 0.5 * 0.8, rx: 1, ry: 0.74, rot: 0 }],
-  ellipses3open: [{ cx: -SQRT3 / 4, cy: -0.25, rx: 1.15, ry: 0.42, rot: -60 }, { cx: SQRT3 / 4, cy: -0.25, rx: 1.15, ry: 0.42, rot: 60 },
-              { cx: 0, cy: 0.5, rx: 1.15, ry: 0.42, rot: 0 }],
+  ellipses3open: [{ cx: -0.395, cy: -0.222, rx: 1.1, ry: 0.45, rot: -50 }, { cx: 0.395, cy: -0.222, rx: 1.1, ry: 0.45, rot: 50 },
+              { cx: 0, cy: 0.45, rx: 1.15, ry: 0.4, rot: 0 }],
 });
 
 /** Whether a layout has no region shared by all three sets: three ellipses with `sharedCentre: false`. */

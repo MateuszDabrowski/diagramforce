@@ -18,14 +18,14 @@
 //
 // See Documentation/backlog/domain-migration.md + dev/cloudflare/migrate-worker.js.
 
-import { showToast } from '../feedback.js?v=1.27.1';
-import { showDomainMoveNotice } from '../whats-new.js?v=1.27.1';
-import { importTemplatesArray } from '../templates.js?v=1.27.1';
-import { NAMED_SAVE_PREFIX } from './storage.js?v=1.27.1';
-import { haltSessionWrites } from '../tabs/single-window.js?v=1.27.1';
-import { noteError } from '../diagnostics.js?v=1.27.1';
-import { ARCHIVE_DRIVE_FIELDS } from './drive-sync-logic.js?v=1.27.1';
-import { isInSlot } from './host-env.js?v=1.27.1';
+import { showToast } from '../feedback.js?v=1.27.3';
+import { showDomainMoveNotice } from '../whats-new.js?v=1.27.3';
+import { importTemplatesArray } from '../templates.js?v=1.27.3';
+import { NAMED_SAVE_PREFIX } from './storage.js?v=1.27.3';
+import { haltSessionWrites } from '../tabs/single-window.js?v=1.27.3';
+import { noteError } from '../diagnostics.js?v=1.27.3';
+import { ARCHIVE_DRIVE_FIELDS } from './drive-sync-logic.js?v=1.27.3';
+import { isInSlot } from './host-env.js?v=1.27.3';
 
 const NEW_HOST = 'diagramforce.com';
 const OLD_ORIGIN = 'https://diagramforce.mateuszdabrowski.pl';
@@ -93,6 +93,16 @@ function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch { 
  * prompted this browser. Returns true when it showed (so the boot sequence skips
  * the other deferred overlays). It stays reachable from Help / About afterwards.
  */
+/** A first visit gets the guided tour and no other overlay (owner, 2026-11-29). The move card opens in the What's
+ *  New overlay, so it is skipped then, and spent: left unspent it would open on the SECOND visit, as a "What's new"
+ *  for someone who never used the old address. A returning user whose diagrams are still on the old origin looks like
+ *  a first visit here (storage is per origin, and the old host's 301 carries no marker); the card stays first in
+ *  Help > What's new while isMigrationPending(), which is their route across. */
+export function skipMovedEntryOnFirstRun() {
+  if (!isNewHost() || isInSlot()) return;
+  if (!lsGet(MIGRATED_KEY) && !lsGet(PROMPTED_KEY)) lsSet(PROMPTED_KEY, '1');
+}
+
 export function maybeShowMovedEntry() {
   // Slot added Diagramforce on 2026-09-18, after the move, when the old host already redirected: no Slot account store
   // holds old-origin diagrams, yet each fresh one showed the card (Slot's review, 2026-10-15).
