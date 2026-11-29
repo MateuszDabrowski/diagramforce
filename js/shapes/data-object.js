@@ -1,11 +1,11 @@
 // Data Model DataObject shape + its field-row view (CLEANUP S3). registerDataObject() is called by shapes.js register(); it defines the block's
 // JointJS shapes/views. Reads the shared leaves (ports/markdown-fo/fields/context) + app modules; never the facade.
 
-import { sctx } from './context.js?v=1.27.0';
-import { ensureFieldFids, fieldHasMappingLink, getVisibleDataObjectFields } from './fields.js?v=1.27.0';
-import { portGroups } from './ports.js?v=1.27.0';
-import { fieldFocus } from '../canvas/focus-state.js?v=1.27.0';
-import { textUnits, sliceUnits } from '../util.js?v=1.27.0';
+import { sctx } from './context.js?v=1.27.1';
+import { ensureFieldFids, fieldHasMappingLink, getVisibleDataObjectFields } from './fields.js?v=1.27.1';
+import { portGroups } from './ports.js?v=1.27.1';
+import { fieldFocus } from '../canvas/focus-state.js?v=1.27.1';
+import { textUnits, sliceUnits } from '../util.js?v=1.27.1';
 
 export function registerDataObject() {
   // --- DataObject ---
@@ -230,6 +230,28 @@ export function registerDataObject() {
       const category = model.get('category');
       if (category) chip(category);
       this.el.appendChild(g);
+      // The name stops 6px before the leftmost chip (x + 5 undoes the last gap). Its textWrap reserves room for one
+      // short counter ("8/8") at `w - 54`, so a category chip, or a counter like "12/34", sat over a long name
+      // ("CommunicationSubscription" ran 43px under its Engagement pill, 2026-11-29).
+      this._fitHeaderLabel(x + 5 - 6);
+    },
+
+    // Re-cut the rendered header name to end at `limitX`, from the full text in the model, with JointJS's own
+    // breakText (the measure textWrap uses) so the ellipsis lands where textWrap's would. View-only: the model's
+    // textWrap stays as saved, and the cut is redone after every update and chip change.
+    _fitHeaderLabel(limitX) {
+      const model = this.model;
+      const node = this.el.querySelector('[joint-selector="headerLabel"]');
+      const full = String(model.attr('headerLabel/text') ?? '');
+      const width = limitX - (Number(model.attr('headerLabel/x')) || 12);
+      if (!node || !full || width <= 0) return;
+      const fitted = joint.util.breakText(full, { width }, {
+        'font-size': model.attr('headerLabel/fontSize') || 13,
+        'font-weight': model.attr('headerLabel/fontWeight') || 'bold',
+        'font-family': model.attr('headerLabel/fontFamily') || 'system-ui, -apple-system, sans-serif',
+      }, { svgDocument: this.paper?.svg, ellipsis: true, maxLineCount: 1 });
+      const line = node.querySelector('tspan') || node;
+      if (fitted && fitted !== line.textContent) line.textContent = fitted;
     },
 
     _syncFieldPorts() {

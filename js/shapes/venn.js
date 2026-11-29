@@ -13,8 +13,8 @@
 //             overlap's text in the overlap.
 // Clip and mask ids carry the view id and a geometry key, so a resize mints new ids: Safari caches an SVG resource by
 // id (gotchas-rendering 1.2 / 1.3), and a changed clip under an old id could keep its old shape.
-import { vennGeometry, regionKeys, regionFill, regionAnchors, regionAt, vennModeOf, vennShapeFor, SET_LETTERS, VENN_DEFAULT_SETS, VENN_HIGHLIGHT } from '../venn-model.js?v=1.27.0';
-import { nodeContrastText } from '../util.js?v=1.27.0';
+import { vennGeometry, regionKeys, regionFill, regionAnchors, regionAt, vennModeOf, vennShapeFor, SET_LETTERS, VENN_DEFAULT_SETS, VENN_HIGHLIGHT } from '../venn-model.js?v=1.27.1';
+import { nodeContrastText } from '../util.js?v=1.27.1';
 
 const NS = 'http://www.w3.org/2000/svg';
 const LABEL_PAD = 4;           // px a label keeps from its area's edge
@@ -155,7 +155,10 @@ export function registerVenn() {
         }) : [];
         if (!lines.length || !at) continue;
         const ink = shown[key] ? (nodeContrastText(shown[key])?.label || 'var(--text-primary)') : 'var(--text-primary)';
-        const t = svgEl('text', { x: at.x, y: at.y, 'text-anchor': 'middle', 'font-size': fontSize, fill: ink, 'data-region': key });
+        // The font goes on the element, as on every other shape: the canvas would inherit the page's, but an exported
+        // SVG carries no page CSS and fell back to the renderer's serif (1.27.0).
+        const t = svgEl('text', { x: at.x, y: at.y, 'text-anchor': 'middle', 'font-size': fontSize,
+          'font-family': 'system-ui, -apple-system, sans-serif', fill: ink, 'data-region': key });
         setLines(t, lines, at.x);
         labels.appendChild(t);
       }
