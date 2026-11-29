@@ -29,12 +29,16 @@
 !/shapes/
 !/templates/
 !/how-to-use/
+!/claude-plugin/
 !/cowork-skill/
 
-# Inside the shipped folders: the skill ships its package and bundle only
+# Inside the shipped folders: the Claude plugin ships its folder (which Anthropic's plugin directory reads from this
+# repo's main) and its zipped bundle only. cowork-skill/, its home until 1.27.2, keeps only a README pointing there.
+/claude-plugin/*
+!/claude-plugin/diagramforce/
+!/claude-plugin/diagramforce.plugin
 /cowork-skill/*
-!/cowork-skill/diagramforce/
-!/cowork-skill/diagramforce.skill
+!/cowork-skill/README.md
 
 # Design sources stay private
 *.sketch
