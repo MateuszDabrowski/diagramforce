@@ -26,7 +26,7 @@
 //
 // ── How this file is consumed ───────────────────────────────────────────────────────────────────────────────
 // ZERO IMPORTS, like flow-convert.js and datagraph-convert.js, and hand-copied to
-// cowork-skill/diagramforce/scripts/ (dev/tests/skill-sync.test.js enforces byte-identity).
+// claude-plugin/diagramforce/skills/diagramforce/scripts/ (dev/tests/skill-sync.test.js enforces byte-identity).
 //
 //   · The CLI-only `.mjs` scripts IMPORT this file directly - they are plain Node ESM with no `?v=` rewriting.
 //   · The three hand-copied converters (datagraph-convert.js, mapping-convert.js, flow-convert.js) CANNOT

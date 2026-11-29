@@ -3,8 +3,8 @@
 // steps spliced in when relevant. Steps render as a spotlight-cutout popover locked with
 // trapFocus (from feedback.js). No external tour library, no graph mutations — purely an
 // overlay layer on top of the app. On a first visit the tour starts itself (no separate splash).
-import { trapFocus } from './feedback.js?v=1.27.1';
-import { escHtml } from './util.js?v=1.27.1';
+import { trapFocus } from './feedback.js?v=1.27.3';
+import { escHtml } from './util.js?v=1.27.3';
 
 let modules = null;
 let activeTour = null;   // { steps, index, els, release } while a tour runs
@@ -166,6 +166,13 @@ export function start() {
 // On a first visit we run the walkthrough itself (no separate splash modal). The typical first
 // screen is the Create-New-Diagram overlay, so we wait until a diagram canvas exists before
 // starting — otherwise the spotlight would aim at toolbar buttons behind that overlay.
+/** True when this browser has never started the guided tour, so maybeStartFirstRunTour() starts it this session.
+ *  app.js reads it BEFORE What's New: a first visit gets the tour and no other overlay (owner, 2026-11-29). False when
+ *  storage is unreadable, as maybeStartFirstRunTour() then treats the tour as already seen. */
+export function isFirstRun() {
+  try { return !localStorage.getItem(FIRST_VISIT_KEY); } catch { return false; }
+}
+
 export function maybeStartFirstRunTour() {
   let shown = 'true';
   try { shown = localStorage.getItem(FIRST_VISIT_KEY); } catch { /* private mode → treat as already seen */ return; }

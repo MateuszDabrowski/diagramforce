@@ -1,6 +1,6 @@
 // Flow `.flow-meta.xml` -> the Tooling-API-shaped object the converter expects.
 //
-// Shared VERBATIM with cowork-skill/diagramforce/scripts/flow-xml.js (a test enforces byte-identity), for the
+// Shared VERBATIM with claude-plugin/diagramforce/skills/diagramforce/scripts/flow-xml.js (a test enforces byte-identity), for the
 // same reason flow-convert.js is: the app and the skill must produce byte-identical diagrams from the same
 // file, and the thing most likely to drift between them is not the conversion but the SCHEMA KNOWLEDGE below.
 //

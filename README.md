@@ -130,7 +130,7 @@ assets/
   vendor/               JointJS, pako, gifenc (vendored same-origin)
 dev/tests/                  Zero-build characterization tests (Node's native test runner)
 DIAGRAM_JSON_SPEC.md    LLM-facing JSON specification (stays at repo root)
-how-to-use/             Using Diagramforce elsewhere: LLM spec, Cowork skill, web-integration
+how-to-use/             Using Diagramforce elsewhere: LLM spec, Claude plugin, web-integration
 ```
 
 ## LLM diagram generation

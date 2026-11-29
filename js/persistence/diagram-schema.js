@@ -188,6 +188,48 @@ const isLink = (c) => c && typeof c === 'object' && c.source != null && c.target
 // dev/tests/venn-model.test.js holds the two lists equal. A wrong value draws (the view falls back), so these warn.
 export const VENN_JOIN_TYPES = ['inner', 'left', 'right', 'full', 'leftExcluding', 'rightExcluding', 'fullExcluding'];
 const VENN_REGION_KEYS = Object.assign(Object.create(null), { 2: ['A', 'B', 'AB'], 3: ['A', 'B', 'C', 'AB', 'AC', 'BC', 'ABC'] });
+/** The marker (`**` or `~~`) that is balanced across a text but not within one of its lines, else null. Markers pair
+ *  within a line everywhere in the app (js/markdown.js, the Venn labels), so such a pair is printed literally: the
+ *  usual cause is one pair around two lines, "**SALESFORCE\nIMPORT**", which validated clean and drew its asterisks
+ *  (2026-11-29). A lone literal (`2 ** 3`) is odd across the whole text and so is not flagged. */
+export function crossLineMarker(text) {
+  const s = typeof text === 'string' ? text : '';
+  if (!s.includes('\n')) return null;
+  for (const m of ['**', '~~']) {
+    const count = (t) => t.split(m).length - 1;
+    if (count(s) % 2 === 0 && s.split('\n').some((line) => count(line) % 2 === 1)) return m;
+  }
+  return null;
+}
+
+/** [where, text] for each markdown text an author writes on a cell: a Note's body, a Text or Line caption, a Table's
+ *  cells (unless plainCells), a Venn's set names and overlap texts. */
+function markdownTexts(c, ct) {
+  const out = [];
+  const attr = (k) => c.attrs && c.attrs[k] && c.attrs[k].text;
+  if (ct === 'sf.Note') out.push(['`attrs.subtitle.text`', attr('subtitle')]);
+  if (ct === 'sf.TextLabel' || ct === 'sf.Line') out.push(['`attrs.label.text`', attr('label')]);
+  if (ct === 'df.Table' && !c.plainCells && Array.isArray(c.rows)) {
+    c.rows.forEach((row, r) => { if (Array.isArray(row)) row.forEach((cell, k) => out.push([`row ${r + 1} cell ${k + 1}`, cell])); });
+  }
+  if (ct === 'df.Venn') {
+    if (Array.isArray(c.sets)) c.sets.forEach((s, i) => out.push([`set ${i + 1} label`, s && s.label]));
+    if (c.regions && typeof c.regions === 'object' && !Array.isArray(c.regions)) {
+      for (const [k, r] of Object.entries(c.regions)) out.push([`region "${k}" label`, r && r.label]);
+    }
+  }
+  return out.filter(([, t]) => typeof t === 'string');
+}
+
+function markdownWarnings(c, ct) {
+  const out = [];
+  for (const [where, text] of markdownTexts(c, ct)) {
+    const m = crossLineMarker(text);
+    if (m) out.push(`${ct} "${c.id ?? '?'}" ${where}: a ${m === '**' ? 'bold' : 'strikethrough'} ${m} pair spans a line break, so both show as literal ${m} - markers pair within one line: wrap each line, e.g. "${m}SALESFORCE${m}\\n${m}IMPORT${m}".`);
+  }
+  return out;
+}
+
 function vennWarnings(c) {
   const out = [];
   const at = `df.Venn "${c.id ?? '?'}"`;
@@ -266,6 +308,7 @@ export function validateDiagram(diagram) {
       warnings.push(`Cell "${id}" is a ${ct} (a ${home.join('/')} shape) but diagramType is "${type}".`);
     }
     if (ct === 'df.Venn') warnings.push(...vennWarnings(c));
+    warnings.push(...markdownWarnings(c, ct));
   }
 
   // Second pass: dangling links (the loader drops a link whose source/target id isn't present).
@@ -332,7 +375,7 @@ export function validateDiagram(diagram) {
   // dragging it leaves its cards behind. Geometry is the only signal available here, so require FULL containment
   // of >= 2 elements before warning - one stray overlap is a layout accident, a whole stack is a missed embed.
   // Salesforce Flow diagrams are the one type where a Zone behind cards is CORRECT: the flow converter draws its
-  // stage bands as plain backdrops on purpose (cowork-skill/.../flow-convert.js "Deliberately NOT embeds/parent" -
+  // stage bands as plain backdrops on purpose (claude-plugin/.../flow-convert.js "Deliberately NOT embeds/parent" -
   // an embedded band would drag its members around on an in-app Auto Layout). Warning there was a false positive
   // on every generated flow (1.23.2 audit), which would have pushed a warnings-clean policy into breaking the
   // documented behaviour. Capture is a structural claim on every other type.

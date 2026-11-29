@@ -18,7 +18,7 @@
 //      than "take the first", because a preview omits nulls, so row 1 is not the schema.
 //
 // This file is the source of truth for both the app's paste path and the CLI script. The copy under
-// `cowork-skill/diagramforce/scripts/` is a HAND copy (package:skill only zips that directory, it does not
+// `claude-plugin/diagramforce/skills/diagramforce/scripts/` is a HAND copy (package:skill only zips that directory, it does not
 // generate it) - byte-identity is enforced by dev/tests/skill-sync.test.js, same as flow-convert.js.
 
 const CARD_W = 380;                     // narrower than the ERD's - a tree gets wide fast
