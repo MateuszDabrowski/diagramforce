@@ -134,7 +134,7 @@ export function looksLikeMappingJson(text) {
 // one release, so a converted DLO lane was a shade darker than one dragged fresh from the stencil. They have
 // caught up, and the parity is now asserted rather than promised: dev/tests/shipped-palette.test.js compares
 // these five literals against the stencil block and against every staged lane in every shipped template.
-const STAGES = [
+const BUILT_IN_STAGES = [
   { key: 'source', label: 'Source', color: '#1D73C9' },
   { key: 'datastream', label: 'Data Stream', color: '#1D73C9' },
   { key: 'dlo', label: 'Data Lake Object', color: '#A06F03' },
@@ -157,7 +157,7 @@ const rgba05 = (hex) => {
 // applyDataMappingLayout and DIAGRAM_JSON_SPEC agree: the Data Stream layer is NOT where source objects live,
 // it models what the stream ADDS on the way to the DLO - the formulas. The first cut staged suffix-less names
 // 'datastream', which put the DSO and its formulas companion in one shared lane and emitted no Source zone.
-const stageOf = (name) => (/__dlm$/i.test(name) ? 'dmo' : /__dll$/i.test(name) ? 'dlo' : 'source');
+const suffixStage = (name) => (/__dlm$/i.test(name) ? 'dmo' : /__dll$/i.test(name) ? 'dlo' : 'source');
 // GEOMETRY. Card 260, 36 between cards, a 200px gutter between lanes for the connectors - measured off the
 // official template. The lane inset is the app's frame-fit padding, 48 on every side (router STUB + PAD, see
 // js/canvas/embedding.js): at the old 16 the lane border ran through every connector end, and the first card drag
@@ -263,6 +263,12 @@ export function buildDiagram(maps, opts = {}) {
   // THROW, never exit - this module runs in a browser too, where there is no process to exit and the caller
   // needs to show a message rather than have the tab die.
   if (!maps.length) throw new Error('No mappings found in that input.');
+  // A caller whose names carry no Data Cloud suffix states each object's stage itself, and may add LAYERS of its own
+  // after the five Data Cloud ones (1.28.0: Context Definitions put sObjects in Source and context nodes in a
+  // "Context Definition" layer). A stage marked `generic` draws as a named Layer, with no `layerStage`: the spec
+  // allows only the five Data Cloud values there, and an invented one would change nothing.
+  const stageOf = typeof opts.stageOf === 'function' ? opts.stageOf : suffixStage;
+  const STAGES = Array.isArray(opts.stages) && opts.stages.length ? [...BUILT_IN_STAGES, ...opts.stages] : BUILT_IN_STAGES;
 
   // ── Collect the objects and the FIELDS each one actually participates with ──
   // Only mapped fields are drawn. A DLO can carry 87 fields with 42 mapped (measured); showing the other 45
@@ -571,7 +577,7 @@ export function buildDiagram(maps, opts = {}) {
       // CUSTOM layers duplicating the built-in ones. An OOTB Mapping Layer is `layerStage` PLUS these three
       // accent attrs; see createElementFromComponent in js/components.js, which is what dropping one from the
       // stencil produces.
-      layerStage: stage.key,
+      ...(stage.generic ? {} : { layerStage: stage.key }),
       attrs: {
         body: { stroke: stage.color, fill: rgba05(stage.color) },
         label: { text: stage.label, fill: stage.color },
@@ -731,7 +737,7 @@ export function buildDiagram(maps, opts = {}) {
   return {
     diagram: {
       version: 1, appVersion: opts.appVersion || '1.22.0',
-      title: opts.title || 'Data Cloud Mappings',
+      title: opts.title || 'Data 360 Mappings',
       diagramType: 'datamapping', mappingMode: true,
       graph: { cells },
     },

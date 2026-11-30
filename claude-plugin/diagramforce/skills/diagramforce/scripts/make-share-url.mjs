@@ -4,6 +4,7 @@
 //
 //   node scripts/make-share-url.mjs my-diagram.json
 //   node scripts/make-share-url.mjs my-diagram.json --origin https://diagramforce.com
+//   node scripts/make-share-url.mjs my-diagram.json --embed     # an <iframe> for docs: a read-only view (1.28.0)
 //
 // Zero dependencies. The app encodes with `pako.deflateRaw`; Node's built-in `zlib.deflateRawSync` accepts the
 // same `dictionary` option, so no package is needed. The two compressors may emit DIFFERENT BYTES for the same
@@ -184,6 +185,16 @@ export function fileToShareData(file) {
 
 const MAX_URL = 8000;   // past this, browsers and chat clients start truncating
 
+/** The iframe for a share link: the same address with `?embed`, the app's read-only viewer (js/embed.js, 1.28.0). A
+ *  VERBATIM copy of `embedCode` in js/persistence/share-orchestration.js (dev/tests/skill-sync.test.js compares the two),
+ *  so a page Claude writes embeds exactly what the app's Share pane hands out. */
+export function embedCode(url, title) {
+  const src = String(url).replace('#', '?embed#');
+  const attr = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  return `<iframe src="${attr(src)}" title="${attr(title || 'Diagram')}" width="100%" height="600" `
+    + 'style="border:0" loading="lazy" allowfullscreen></iframe>';
+}
+
 export function makeShareUrl(file, origin = 'https://diagramforce.com/') {
   const url = `${origin.replace(/\/*$/, '/')}#diagram=${encodeShare(fileToShareData(file))}`;
   return { url, length: url.length, fits: url.length <= MAX_URL };
@@ -200,7 +211,7 @@ if (isMain) {
   const oi = args.indexOf('--origin');
   const origin = oi > -1 ? args[oi + 1] : 'https://diagramforce.com/';
   if (!file) {
-    console.error('Usage: node scripts/make-share-url.mjs <diagram.json> [--origin https://diagramforce.com]');
+    console.error('Usage: node scripts/make-share-url.mjs <diagram.json> [--origin https://diagramforce.com] [--embed]');
     process.exit(1);
   }
   let parsed;
@@ -228,6 +239,12 @@ if (isMain) {
     console.error('Hand the user the .json file instead and tell them to open it via Load > File, or drop it on the app.');
     process.exit(2);
   }
-  console.log(url);
-  console.error(`✓ ${length} chars (ceiling ${MAX_URL})`);
+  // --embed: the read-only view as an iframe, for a Confluence, Notion or SharePoint page or any HTML the user publishes.
+  if (args.includes('--embed')) {
+    console.log(embedCode(url, parsed.name || parsed.title));
+    console.error(`✓ embed code, link ${length} chars (ceiling ${MAX_URL}). The page shows the diagram read-only, fitted to the frame.`);
+  } else {
+    console.log(url);
+    console.error(`✓ ${length} chars (ceiling ${MAX_URL})`);
+  }
 }

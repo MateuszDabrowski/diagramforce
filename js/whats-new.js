@@ -8,8 +8,8 @@
 // and shown nothing — first-run onboarding is the walkthrough's job, not this.
 // Patch + dev-build bumps never trigger it (only major.minor is compared).
 
-import { compareSemver } from './util.js?v=1.27.3';
-import { buildModal } from './feedback.js?v=1.27.3';
+import { compareSemver } from './util.js?v=1.28.1';
+import { buildModal } from './feedback.js?v=1.28.1';
 
 const SEEN_KEY = 'df_whats_new_seen';
 
@@ -19,6 +19,26 @@ const SEEN_KEY = 'df_whats_new_seen';
 // brush …) are SLDS icons registered by icons.js. `text` is trusted inline HTML
 // (authored, not user input), so keep it to <strong>.
 export const WHATS_NEW = [
+  // 1.28.0 - DRAFT for owner review (2026-11-29). Covers 1.27.1-1.27.3 and 1.28.0. Owner calls: objects in the Load
+  // dialog (Lucidchart's Salesforce import is objects only, on its Enterprise plan), the read-only embed and Context
+  // Definitions in the same release so it stands with the earlier ones; then the Claude plugin. Left out: the Venn
+  // refit (owner, 2026-11-29: not worth a line), the first-visit overlay fix (a new user never sees the difference), the
+  // Data Mapping header fix and the Cmd+B line fix (fixes, the 1.26.0 rule). "Data 360" is Salesforce's current name
+  // (owner); the Load dialog still says Data Cloud. The plugin line says nothing about the Claude plugin directory until the listing
+  // is approved. The embed works on other sites since the owner's Cloudflare rule skipped ?embed (2026-11-29). Data Cloud
+  // DMOs, the live Drive embed and the plugin's embed code joined the draft the same day (owner).
+  {
+    version: '1.28.0',
+    title: "What's new in Diagramforce",
+    intro: 'One paste turns your Salesforce objects, Data 360 data model objects or context definitions into a diagram. Diagrams now embed in any page, and Diagramforce is a Claude plugin.',
+    highlights: [
+      { icon: 'database', text: '<strong>Draw your objects as a data model.</strong> Run one query that names your objects, with the Salesforce CLI or in Workbench, and paste the result into Load. You get a card per object with its keys marked and a line for each lookup between them. Choose how much each card shows: keys only, the top 25 fields, or all of them. Load shows the query to copy.' },
+      { icon: 'relate', text: '<strong>Data 360 data model objects, with their relationships.</strong> One request returns every data model object in your org with its keys and relationships. Paste it into Load and pick the objects you want: Add related brings in the ones linked to your pick. Each card shows keys only, the top 25 fields, or all of them.' },
+      { icon: 'data_mapping', text: '<strong>Context definitions as Data Mapping diagrams.</strong> Paste one context definition from Revenue Cloud or Industries into Load and pick its mappings. You see the objects each mapping reads, the context nodes with every attribute\'s tags, and a connector for each attribute mapping. Pick Quote and Order together to see every object that feeds an attribute.' },
+      { icon: 'share_link', text: '<strong>Embed a diagram in any page.</strong> Share now copies an embed code: a read-only view for Notion, Confluence, SharePoint or your own site. It shows the diagram alone, fitted to its frame, and anyone can open it in Diagramforce. Nothing is uploaded: the diagram travels inside the code. A diagram you share publicly from Google Drive can also get a live embed, which always shows the latest version.' },
+      { icon: 'icon-claude', text: '<strong>Diagramforce is now a Claude plugin, with its own marketplace.</strong> Claude turned skills into plugins. In Claude, open Plugins &gt; Add &gt; Add marketplace, enter MateuszDabrowski/claude and install Diagramforce: new versions then come through the marketplace, with no file to re-upload. Help &gt; Diagram with AI has the steps. Ask it for an embed and it hands back the code for the page you are writing.' },
+    ],
+  },
   // 1.27.0 - covers EVERYTHING since the 1.26.0 entry: the 1.26.2-1.26.10 patches (never announced - the overlay
   // fires on major/minor only) and 1.27.0: the Venn shape, connector Highlight State as a band, Pills above
   // connectors. Owner calls (2026-11-08): ship as a minor so the patches can be announced, with df.Venn in it so the

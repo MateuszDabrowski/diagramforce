@@ -44,12 +44,16 @@ export function liveVersionFrom(swText) {
 
 // Claude folded skills into plugins in November 2026: there is no Settings > Skills upload any more, and a plugin
 // uploaded under the same name REPLACES the old one in place (measured 2026-11-29), where a same-name skill upload used
-// to fail. Copies from before 1.27.2 still print the old steps.
+// to fail. Copies from before 1.27.2 still print the old steps. Since 1.28.0 the plugin is also in the owner's own
+// marketplace (github.com/MateuszDabrowski/claude), which updates in place; the plugin cannot tell which way it came,
+// so the message gives both.
 export function updateMessage(current, latest) {
   return `ℹ A newer Diagramforce plugin is available: this one is ${current}, the latest is ${latest}. `
-    + `Download diagramforce.plugin from ${SITE} (the ? Help menu > Diagram with AI > Download plugin), then in the Claude app or on `
-    + 'claude.ai open Plugins > Add > Upload plugin and choose it: it replaces the old "diagramforce" plugin. Diagrams made with this '
-    + 'version still open fine: the update brings newer guidance and checks.';
+    + 'If you added it from the mateuszdabrowski marketplace, update it in Claude\'s Plugins (in Claude Code: '
+    + '`claude plugin update diagramforce@mateuszdabrowski`). If you uploaded the file, download diagramforce.plugin from '
+    + `${SITE} (the ? Help menu > Diagram with AI > Download plugin), then open Plugins > Add > Upload plugin and choose it: `
+    + 'it replaces the old "diagramforce" plugin. Diagrams made with this version still open fine: the update brings newer '
+    + 'guidance and checks.';
 }
 
 /** { current, latest, newer, message } from the live site, or null when it could not be read. Never throws. */

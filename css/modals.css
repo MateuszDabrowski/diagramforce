@@ -1331,6 +1331,38 @@
 .df-ai__view:hover, .df-ai__view:focus-visible { text-decoration: underline; }
 /* .df-modal__btn is authored for <button>; Download is an <a> so it needs these to sit right. */
 .df-ai__actions .df-modal__btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+/* The marketplace route (1.28.0): numbered steps, the name to type in code, then the two alternatives under a small
+   "Other ways" heading, so the main route reads as the main route. */
+.df-ai__steps { margin: 10px 0 8px; padding-left: 20px; font-size: 13px; line-height: 1.6; color: var(--text-primary); }
+.df-ai__code {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 12px; padding: 1px 5px;
+  border-radius: 4px; background: var(--bg-elevated); color: var(--text-primary); overflow-wrap: anywhere;
+}
+.df-ai__item--main { padding-bottom: 12px; }
+/* The alternatives: one line each until opened, titled for who they suit. The item's own padding goes on the open
+   body only, so two closed rows stay compact. */
+.df-ai__alts { border-top: 1px solid var(--border-color); }
+.df-ai__more, .df-ai__alts .df-ai__more:first-child { padding: 0; }
+.df-ai__more:last-child { padding-bottom: 0; }
+.df-ai__more[open] { padding-bottom: 14px; }
+.df-ai__who {
+  display: flex; align-items: center; gap: 8px; padding: 11px 0; cursor: pointer; list-style: none;
+  font-size: 13px; font-weight: 600; color: var(--text-primary);
+}
+.df-ai__who::-webkit-details-marker { display: none; }
+.df-ai__who::before {
+  content: ''; flex: none; width: 6px; height: 6px; margin: 0 2px 0 1px; border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform 0.15s; color: var(--text-muted);
+}
+.df-ai__more[open] > .df-ai__who::before { transform: rotate(45deg); }
+.df-ai__who:hover { color: var(--color-primary); }
+.df-ai__who:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: 4px; }
+/* A phone runs no Claude Code, and its line pushed "If you don't use Claude" below the fold. */
+@media (max-width: 520px) {
+  .df-ai__cc { display: none; }
+  .df-ai__item--main { padding-bottom: 6px; }
+  .df-ai__who { padding: 8px 0; }
+}
 
 /* ── Keyboard shortcuts reference (Help → Keyboard shortcuts) ── */
 .df-shortcuts__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 28px; }
@@ -2455,3 +2487,57 @@
     font-size: var(--font-size-lg);   /* 16px - the iOS threshold; do not lower */
   }
 }
+
+/* Import Salesforce objects: which fields (js/persistence/objects-import.js, 1.28.0). Three radio rows, each naming
+   how many fields it draws, so the choice is made on numbers rather than on labels. */
+.df-objects-budget__intro { margin: 0 0 12px; color: var(--text-primary); }
+.df-objects-budget__opts { display: flex; flex-direction: column; gap: 8px; }
+.df-objects-budget__opt {
+  display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; cursor: pointer;
+  border: 1px solid var(--border-color); border-radius: 8px;
+}
+.df-objects-budget__opt:hover { border-color: var(--border-color-strong); }
+.df-objects-budget__opt:has(input:checked) { border-color: var(--brand-primary); background: var(--bg-elevated); }
+.df-objects-budget__opt input { margin: 3px 0 0; accent-color: var(--brand-primary); flex: none; }
+.df-objects-budget__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.df-objects-budget__label { font-weight: 600; color: var(--text-primary); }
+.df-objects-budget__count { font-weight: 400; color: var(--text-secondary); margin-left: 4px; }
+.df-objects-budget__hint, .df-objects-budget__note { font-size: 12px; color: var(--text-secondary); }
+.df-objects-budget__note { margin: 12px 0 0; }
+.df-objects-budget .df-modal__footer { display: flex; justify-content: flex-end; gap: 8px; }
+.df-objects-budget__opt.is-empty { opacity: 0.55; cursor: default; }
+.df-context-mappings__list { max-height: min(52vh, 420px); overflow-y: auto; }
+.df-dmo-pick__tools { display: flex; gap: 8px; margin: 0 0 8px; }
+.df-dmo-pick__filter {
+  flex: 1; min-width: 0; padding: 6px 10px; font: inherit; color: var(--text-primary);
+  background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 6px;
+}
+.df-dmo-pick__filter:focus { outline: none; border-color: var(--brand-primary); }
+.df-dmo-pick__list {
+  max-height: min(30vh, 260px); overflow-y: auto; border: 1px solid var(--border-color); border-radius: 8px; padding: 4px 0;
+}
+/* The three field choices side by side, label and count only (the hint is the tooltip), so they sit above the fold. */
+.df-dmo-pick .df-objects-budget__opts { flex-direction: row; flex-wrap: wrap; }
+.df-dmo-pick .df-objects-budget__opt { flex: 1 1 140px; padding: 8px 10px; }
+.df-dmo-pick .df-objects-budget__hint { display: none; }
+.df-dmo-pick .df-objects-budget__label { display: flex; flex-direction: column; }
+.df-dmo-pick .df-objects-budget__count { margin-left: 0; font-size: 12px; }
+.df-dmo-pick__cat {
+  position: sticky; top: -4px; padding: 6px 12px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--text-secondary); background: var(--bg-surface);
+}
+.df-dmo-pick__row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) 4ch; align-items: center; gap: 8px;
+  padding: 4px 12px; cursor: pointer;
+}
+.df-dmo-pick__row:hover { background: var(--bg-elevated); }
+.df-dmo-pick__row[hidden], .df-dmo-pick__group[hidden] { display: none; }   /* the grid rule above outranks [hidden] */
+.df-dmo-pick__row input { margin: 0; accent-color: var(--brand-primary); }
+.df-dmo-pick__label { color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.df-dmo-pick__api, .df-dmo-pick__n {
+  font-size: 12px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.df-dmo-pick__n { font-variant-numeric: tabular-nums; text-align: right; }
+.df-dmo-pick__picked { margin: 6px 0 10px; font-size: 12px; color: var(--text-secondary); }
+@media (max-width: 520px) { .df-dmo-pick__api { display: none; } .df-dmo-pick__row { grid-template-columns: auto minmax(0, 1fr) 4ch; } }
+.df-share__embed-note { margin: 0 0 var(--spacing-sm); color: var(--text-secondary); font-size: var(--font-size-sm); line-height: 1.45; }

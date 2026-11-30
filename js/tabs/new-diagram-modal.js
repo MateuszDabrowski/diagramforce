@@ -3,11 +3,12 @@
 // from tbctx.modules + the forward-refs (importDiagramAsTab/setTabGroup/createDiagramOfType/getGroup) at CALL
 // time; never imports the facade back.
 
-import { tbctx } from './context.js?v=1.27.3';
-import { DIAGRAM_TYPES } from './diagram-types.js?v=1.27.3';
-import { getOfficialTemplates, loadOfficialTemplate, renderOfficialThumbnail } from '../official-templates.js?v=1.27.3';
-import { normalizeDiagramType } from '../persistence.js?v=1.27.3';
-import { showError, trapFocus } from '../feedback.js?v=1.27.3';
+import { EMBED } from '../embed-flag.js?v=1.28.1';
+import { tbctx } from './context.js?v=1.28.1';
+import { DIAGRAM_TYPES } from './diagram-types.js?v=1.28.1';
+import { getOfficialTemplates, loadOfficialTemplate, renderOfficialThumbnail } from '../official-templates.js?v=1.28.1';
+import { normalizeDiagramType } from '../persistence.js?v=1.28.1';
+import { showError, trapFocus } from '../feedback.js?v=1.28.1';
 
 /** Close the open New Diagram modal the way its own close does (focus trap released, focus restored). Use this, not
  *  `.remove()`: a removed overlay whose trap stayed on the stack would keep Tab wrapping into a detached dialog. */
@@ -41,6 +42,7 @@ function reofferWhenOpenerEnds() {
 }
 
 export function showNewDiagramModal(targetGroupId = null) {
+  if (EMBED) return;   // the read-only embed (1.28.0) shows a diagram or a message, never the picker
   const { tabs } = tbctx;                                            // shared array ref (read length for dismiss-guard)
   const { paper, persistence: persistenceModule } = tbctx.modules;   // module refs (wired in tabs.init)
   const { importDiagramAsTab, setTabGroup, createDiagramOfType, getGroup } = tbctx;  // forward-refs to facade functions
@@ -109,7 +111,7 @@ export function showNewDiagramModal(targetGroupId = null) {
             <path d="M25 32 L36 32 M32.5 28.5 L36 32 L32.5 35.5" fill="none" stroke="var(--color-accent)" stroke-width="1.5" stroke-linejoin="round" opacity="0.55"/>
           </svg>
           <span class="df-new-modal__card-title">Data Mapping</span>
-          <span class="df-new-modal__card-desc">Map how fields flow from source to target, in Data Cloud or any other pipeline.</span>
+          <span class="df-new-modal__card-desc">Map how fields flow from source to target, in Data 360 or any other pipeline.</span>
         </button>
         <button class="df-new-modal__card" data-type="flow">
           <svg class="df-new-modal__icon" viewBox="0 0 64 48">

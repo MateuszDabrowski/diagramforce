@@ -1,13 +1,13 @@
 // Load manager (CLEANUP S4) — the Load Manager modal (Browser / Drive library / File / Paste-import panes) + its row/expiry/type helpers + the mermaid type map. Reads tctx.modules; imports showSaveManagerModal (save-manager) + renderDriveSignIn (context) - one-way slice edges.
-import { buildModal, confirmModal, showError, showToast } from '../feedback.js?v=1.27.3';
-import { dedupeSharedInWorkingCopies, isDeviceOnly, listedFileNotOwned } from '../persistence/drive-sync-logic.js?v=1.27.3';
-import { SPLIT_CHEVRON_SVG, bindSplitHeads, deviceOnlyChipHtml, driveChipsHtml, groupSelectHtml, refreshSplitTableCounts, setTriStateCheckbox, sharePillHtml, splitTableHeadHtml, storageRowHtml, tabRowChipsHtml } from '../storage-ui.js?v=1.27.3';
-import { countDiagramShapes, escHtml, formatBytes, formatRelativeTime, gaugeLevel, isViewForkTab, tabInGroup } from '../util.js?v=1.27.3';
-import { btn, renderDriveSignIn, tctx } from './context.js?v=1.27.3';
-import { showSaveManagerModal } from './save-manager.js?v=1.27.3';
-import { pickerBlockedInSlot, SLOT_PICKER_NOTE } from '../persistence/host-env.js?v=1.27.3';
-import { isPresenting, exit as exitPresent } from '../present.js?v=1.27.3';
-import { noteError } from '../diagnostics.js?v=1.27.3';
+import { buildModal, confirmModal, showError, showToast } from '../feedback.js?v=1.28.1';
+import { dedupeSharedInWorkingCopies, isDeviceOnly, listedFileNotOwned } from '../persistence/drive-sync-logic.js?v=1.28.1';
+import { SPLIT_CHEVRON_SVG, bindSplitHeads, deviceOnlyChipHtml, driveChipsHtml, groupSelectHtml, refreshSplitTableCounts, setTriStateCheckbox, sharePillHtml, splitTableHeadHtml, storageRowHtml, tabRowChipsHtml } from '../storage-ui.js?v=1.28.1';
+import { countDiagramShapes, escHtml, formatBytes, formatRelativeTime, gaugeLevel, isViewForkTab, tabInGroup } from '../util.js?v=1.28.1';
+import { btn, renderDriveSignIn, tctx } from './context.js?v=1.28.1';
+import { showSaveManagerModal } from './save-manager.js?v=1.28.1';
+import { pickerBlockedInSlot, SLOT_PICKER_NOTE } from '../persistence/host-env.js?v=1.28.1';
+import { isPresenting, exit as exitPresent } from '../present.js?v=1.28.1';
+import { noteError } from '../diagnostics.js?v=1.28.1';
 
 function formatImportSummary({ opened = 0, imported = 0, skipped = 0, templates = 0, templatesSkipped = 0, templatesFull = 0, templatesInvalid = 0 } = {}) {
   const noun = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -568,6 +568,8 @@ export async function openDroppedFile(f, close) {
   else if (P.looksLikeMappingJson?.(text)) await P.loadDataCloudMapping(text, base);
   else if (P.looksLikeDataGraphJson?.(text)) await P.loadDataGraph(text, base);
   else if (P.looksLikeRoleQueryJson?.(text)) await P.loadRoleHierarchy(text, base);
+  else if (P.looksLikeObjectsQueryJson?.(text)) await P.loadObjectsSource(text, base);
+  else if (P.looksLikeContextJson?.(text)) await P.loadContextDefinition(text, base);
   else if (looksLikeJson(text)) {
     // Gated as the Paste box gates it (review D8): a JSON that is no diagram says so, instead of the Compatibility
     // Warning its missing appVersion raised first, then "No graph data found".
@@ -585,10 +587,11 @@ const looksLikeJson = (text) => /^\s*[{[]/.test(text);
 const isMermaidText = (text) => !!tctx.modules.mermaidImport?.validateMermaid(text)?.ok;
 const notOpenable = (name) => `Could not open "${name}": it is not a Diagramforce diagram, Salesforce metadata this app reads, or Mermaid source.`;
 
-/** One of the four Salesforce formats the Paste chain routes before Diagramforce JSON (they are JSON or XML too). */
+/** One of the six Salesforce formats the Paste chain routes before Diagramforce JSON (they are JSON or XML too). */
 function isSalesforceText(text) {
   const P = tctx.modules.persistence;
-  return !!(P.isFlowSourceText?.(text) || P.looksLikeMappingJson?.(text) || P.looksLikeDataGraphJson?.(text) || P.looksLikeRoleQueryJson?.(text));
+  return !!(P.isFlowSourceText?.(text) || P.looksLikeMappingJson?.(text) || P.looksLikeDataGraphJson?.(text) || P.looksLikeRoleQueryJson?.(text)
+    || P.looksLikeObjectsQueryJson?.(text) || P.looksLikeContextJson?.(text));
 }
 
 /** The File tab with Replace current tab ticked: the picked file replaces the open tab's content, as a paste does,
@@ -730,7 +733,7 @@ function renderFileLoadPane({ pane, footer, close, replaceState }) {
     <div class="df-load-file" tabindex="0" role="button" aria-label="Choose a file or drop it here">
       <svg class="df-load-file__icon" aria-hidden="true"><use href="#upload"></use></svg>
       <p class="df-load-file__title">Drop a diagram file here, or click to choose</p>
-      <p class="df-load-file__sub">A Diagramforce <strong>.dgf</strong> or <strong>.json</strong> export - single diagram, group bundle, or templates.<br>Or Salesforce metadata: a Flow (<strong>.flow-meta.xml</strong> or its Tooling API JSON), Data Cloud mappings, a Data Cloud data graph, or a role hierarchy query result.<br>Or Mermaid source: a <strong>.mmd</strong> file.</p>
+      <p class="df-load-file__sub">A Diagramforce <strong>.dgf</strong> or <strong>.json</strong> export - single diagram, group bundle, or templates.<br>Or Salesforce metadata: a Flow (<strong>.flow-meta.xml</strong> or its Tooling API JSON), Data 360 mappings, a Data 360 data graph, a role hierarchy query result, a FieldDefinition query result for objects, Data 360 DMO metadata, or a context definition.<br>Or Mermaid source: a <strong>.mmd</strong> file.</p>
       <input type="file" class="df-load-file__input" accept=".dgf,.json,.xml,.mmd,.mermaid,.txt,application/json,text/xml" hidden>
     </div>`;
   // Replace current tab (only while the open tab has content): the picked file replaces its content in place.
@@ -796,7 +799,7 @@ function renderPasteLoadPane({ pane, footer, close, replaceState }) {
         </div>
         <div class="df-paste-modal__fmt" data-fmt="dcmapping">
           <button type="button" class="df-paste-modal__fmt-head" aria-expanded="false">
-            <span class="df-paste-modal__fmt-title">Data Cloud mappings</span>
+            <span class="df-paste-modal__fmt-title">Data 360 mappings</span>
             <span class="df-paste-modal__fmt-lead">Connect response, or ObjectSourceTargetMap</span>
             <svg class="df-paste-modal__fmt-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 L6 8 L9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
@@ -812,7 +815,7 @@ function renderPasteLoadPane({ pane, footer, close, replaceState }) {
         </div>
         <div class="df-paste-modal__fmt" data-fmt="datagraph">
           <button type="button" class="df-paste-modal__fmt-head" aria-expanded="false">
-            <span class="df-paste-modal__fmt-title">Data Cloud data graph</span>
+            <span class="df-paste-modal__fmt-title">Data 360 data graph</span>
             <span class="df-paste-modal__fmt-lead">Definition, or the Preview payload</span>
             <svg class="df-paste-modal__fmt-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 L6 8 L9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
@@ -822,7 +825,7 @@ function renderPasteLoadPane({ pane, footer, close, replaceState }) {
             <div class="df-paste-modal__fmt-how"><strong>How to get it.</strong> Two ways in, and they carry different amounts.
               <code class="df-paste-modal__url">/services/data/v64.0/ssot/data-graphs/&lt;DeveloperName&gt;</code>
               <span class="df-paste-modal__fmt-note">One <strong>GET</strong> via the CLI or <a href="https://workbench.developerforce.com" target="_blank" rel="noopener">Workbench</a>, exactly like the mappings above. This is the <strong>definition</strong>, and it is the better source - real object and field labels, field types, and which columns are keys. List what the org has with <code>/ssot/data-graphs/metadata</code>.
-              <br><br>Or open the graph in <strong>Data Cloud &rarr; Data Graphs</strong>, press <strong>Preview</strong>, and use <strong>Copy</strong> on the <strong>JSON Preview</strong> panel that opens at the bottom. That needs no API access at all - but the schema preview carries no object labels, field labels or key flags, so those are derived from the API names and from naming convention.</span>
+              <br><br>Or open the graph in <strong>Data 360 &rarr; Data Graphs</strong>, press <strong>Preview</strong>, and use <strong>Copy</strong> on the <strong>JSON Preview</strong> panel that opens at the bottom. That needs no API access at all - but the schema preview carries no object labels, field labels or key flags, so those are derived from the API names and from naming convention.</span>
             </div>
           </div>
         </div>
@@ -840,6 +843,40 @@ function renderPasteLoadPane({ pane, footer, close, replaceState }) {
               <span class="df-paste-modal__fmt-note">Paste the whole output. The same SELECT in <a href="https://workbench.developerforce.com" target="_blank" rel="noopener">Workbench</a> <strong>REST Explorer</strong> (<code>/services/data/v64.0/query?q=...</code>) works too. Leave out the <code>Users</code> subquery and the cards show roles only, with no holders and no vacancies.</span>
             </div>
             <label class="df-paste-modal__roles-portal df-check"><input type="checkbox" class="df-paste-modal__roles-portal-cb df-check__input">${CHECK_GLYPH}<span>Include portal roles</span></label>
+          </div>
+        </div>
+        <div class="df-paste-modal__fmt" data-fmt="objects">
+          <button type="button" class="df-paste-modal__fmt-head" aria-expanded="false">
+            <span class="df-paste-modal__fmt-title">Salesforce objects</span>
+            <span class="df-paste-modal__fmt-lead">A FieldDefinition query, or Data 360 DMOs</span>
+            <svg class="df-paste-modal__fmt-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 L6 8 L9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="df-paste-modal__fmt-detected" aria-live="polite"></div>
+          <div class="df-paste-modal__fmt-body" hidden>
+            <div class="df-paste-modal__fmt-sub">Becomes a Data Model with a card per object, keys marked, and a line for each lookup between the objects you name. Load asks which fields to show: the keys and lookups only, the top 25 per object, or all.</div>
+            <div class="df-paste-modal__fmt-how"><strong>How to get it.</strong> One query, with the Salesforce CLI. Name your objects in the IN list:
+              <code class="df-paste-modal__url df-paste-modal__url--wrap">sf data query --json --query "${escHtml(tctx.modules.persistence.OBJECTS_QUERY_EXAMPLE || '')}"</code>
+              <span class="df-paste-modal__fmt-note">Paste the whole output. The same SELECT in <a href="https://workbench.developerforce.com" target="_blank" rel="noopener">Workbench</a> <strong>REST Explorer</strong> (<code>/services/data/v64.0/query?q=...</code>) works too. A lookup to an object outside the IN list is not drawn, so name every object you want connected.</span>
+            </div>
+            <div class="df-paste-modal__fmt-how"><strong>Data 360 DMOs.</strong> One <strong>GET</strong> with the Salesforce CLI (<code>sf api request rest</code>) or in Workbench REST Explorer returns every data model object with its keys and relationships:
+              <code class="df-paste-modal__url df-paste-modal__url--wrap">${escHtml(tctx.modules.persistence.DMO_REQUEST_EXAMPLE || '')}</code>
+              <span class="df-paste-modal__fmt-note">Paste the whole response. Load lists the DMOs to pick from, and Add related ticks the ones a relationship joins to your pick.</span>
+            </div>
+          </div>
+        </div>
+        <div class="df-paste-modal__fmt" data-fmt="context">
+          <button type="button" class="df-paste-modal__fmt-head" aria-expanded="false">
+            <span class="df-paste-modal__fmt-title">Context definition</span>
+            <span class="df-paste-modal__fmt-lead">Revenue Cloud and Industries Context Service</span>
+            <svg class="df-paste-modal__fmt-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 L6 8 L9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="df-paste-modal__fmt-detected" aria-live="polite"></div>
+          <div class="df-paste-modal__fmt-body" hidden>
+            <div class="df-paste-modal__fmt-sub">Becomes a Data Mapping diagram: the objects a mapping reads on the left, the context nodes on the right with each attribute's tags, and a connector for every attribute mapping. Load asks which mappings to show, and several at once show every object that feeds an attribute.</div>
+            <div class="df-paste-modal__fmt-how"><strong>How to get it.</strong> One <strong>GET</strong> with the Salesforce CLI (<code>sf api request rest</code>) or in <a href="https://workbench.developerforce.com" target="_blank" rel="noopener">Workbench</a> <strong>REST Explorer</strong>, naming the definition:
+              <code class="df-paste-modal__url">${escHtml(tctx.modules.persistence.CONTEXT_REQUEST_EXAMPLE || '')}</code>
+              <span class="df-paste-modal__fmt-note">Paste the whole response. List the definitions your org has with <code>/services/data/v64.0/connect/context-definitions</code>.</span>
+            </div>
           </div>
         </div>
         <div class="df-paste-modal__fmt" data-fmt="mermaid">
@@ -936,13 +973,23 @@ function renderPasteLoadPane({ pane, footer, close, replaceState }) {
     if (tctx.modules.persistence.looksLikeRoleQueryJson?.(t)) {
       return { kind: 'roles', ...(tctx.modules.persistence.describeRoleQuery?.(t) || { roles: 0, portal: 0 }) };
     }
+    // OBJECTS (1.28.0): a FieldDefinition query result, before the describer for the same reason as the four above.
+    // Every record must be a FieldDefinition, and anything carrying `graph`/`diagramType` falls through.
+    if (tctx.modules.persistence.looksLikeObjectsQueryJson?.(t)) {
+      return { kind: 'objects', ...(tctx.modules.persistence.describeObjectsQuery?.(t) || { objects: 0, fields: 0 }) };
+    }
+    // A CONTEXT DEFINITION (1.28.0): one definition's GET, recognised by its version list of context nodes.
+    if (tctx.modules.persistence.looksLikeContextJson?.(t)) {
+      const c = tctx.modules.persistence.describeContextJson?.(t);
+      return { kind: 'context', name: c?.name || 'Context definition', mappings: (c?.mappings || []).filter((m) => m.rows).length, nodes: c?.nodes || 0 };
+    }
     if (t[0] === '{' || t[0] === '[') {
       const d = tctx.modules.persistence.describePastedJSON(t);
       return d.ok ? { kind: 'json', rawType: d.rawType, diagramType: d.diagramType, single: !!d.single, typed: !!d.typed } : { kind: 'error', error: d.error };
     }
     const v = tctx.modules.mermaidImport.validateMermaid(t);
     if (v.ok) return { kind: 'mermaid', mtype: v.type };
-    return { kind: 'error', error: 'Not recognised as Diagramforce JSON, a Salesforce Flow, Data Cloud mappings, a Data Cloud data graph, a role hierarchy, or a supported Mermaid diagram.' };
+    return { kind: 'error', error: 'Not recognised as Diagramforce JSON, a Salesforce Flow, Data 360 mappings, a Data 360 data graph, a role hierarchy, Salesforce objects, a context definition, or a supported Mermaid diagram.' };
   };
   const validate = () => {
     resetHighlight();
@@ -994,6 +1041,21 @@ function renderPasteLoadPane({ pane, footer, close, replaceState }) {
       if (d.portal) openFmtCard('roles');
       return;
     }
+    if (d.kind === 'objects') {
+      const col = pane.querySelector('.df-paste-modal__fmt[data-fmt="objects"]');
+      col?.classList.add('is-on');
+      const det = col?.querySelector('.df-paste-modal__fmt-detected');
+      // Load asks which fields (keys only / top 25 / all), so the line names what the paste holds, not what is drawn.
+      if (det) det.textContent = `${d.objects} ${d.source === 'dmo' ? 'DMOs' : 'objects'}, ${d.fields} fields → Data Model`;
+      return;
+    }
+    if (d.kind === 'context') {
+      const col = pane.querySelector('.df-paste-modal__fmt[data-fmt="context"]');
+      col?.classList.add('is-on');
+      const det = col?.querySelector('.df-paste-modal__fmt-detected');
+      if (det) det.textContent = `${d.name}: ${d.mappings} mapping${d.mappings === 1 ? '' : 's'} → Data Mapping`;
+      return;
+    }
     if (d.kind === 'json') {
       jsonCol?.classList.add('is-on');
       // Showcase what the paste will become: "<diagramType from JSON> → <friendly Diagram Type>" in brand green.
@@ -1031,9 +1093,11 @@ function renderPasteLoadPane({ pane, footer, close, replaceState }) {
     // No name: loadFlowSource reads its name as the dropped FILE's base name, which becomes the flow's API Name. A
     // paste has no file, and a tab-title placeholder stamped there would be a made-up identifier.
     if (mode === 'flow') ok = await tctx.modules.persistence.loadFlowSource(input.value, null);
-    else if (mode === 'dcmapping') ok = await tctx.modules.persistence.loadDataCloudMapping(input.value, 'Data Cloud Mappings');
+    else if (mode === 'dcmapping') ok = await tctx.modules.persistence.loadDataCloudMapping(input.value, 'Data 360 Mappings');
     else if (mode === 'datagraph') ok = await tctx.modules.persistence.loadDataGraph(input.value, null);
     else if (mode === 'roles') ok = await tctx.modules.persistence.loadRoleHierarchy(input.value, null, { includePortal: !!portalCb?.checked });
+    else if (mode === 'objects') ok = await tctx.modules.persistence.loadObjectsSource(input.value, null);
+    else if (mode === 'context') ok = await tctx.modules.persistence.loadContextDefinition(input.value, null);
     else if (mode === 'json') ok = await tctx.modules.persistence.loadJSONText(input.value, 'Pasted');
     else if (mode === 'mermaid') ok = tctx.modules.mermaidImport.importMermaidText(input.value, { target: mtargetSel?.value });
     if (ok) close();

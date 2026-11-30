@@ -4,15 +4,16 @@
 // notifyChange/renameTab/render/reorderTabsByGroup) via tbctx forward-refs at CALL time; imports the
 // showNewDiagramModal slice directly (acyclic). Owns STORAGE_KEY + the _sessionUpdate flag.
 
-import { tbctx } from './context.js?v=1.27.3';
-import { showNewDiagramModal, dismissNewDiagramModal, reofferIfStranded } from './new-diagram-modal.js?v=1.27.3';
-import { APP_VERSION, STORAGE_WARNING_BYTES, classifyVersionDiff, compactGraphForSave, dateSuffix, evictRedundantArchives, getNamedSaves, getStorageFootprint, importSignature, isQuotaError, normalizeDiagramType, restoreDiagramAsSave, sanitizeGraphJSON, triggerDownload } from '../persistence.js?v=1.27.3';
-import { ARCHIVE_DRIVE_FIELDS, archiveDedupName, driveIdentityOf, forkName, serializeDriveFields } from '../persistence/drive-sync-logic.js?v=1.27.3';
-import { buildModal, showError, showToast } from '../feedback.js?v=1.27.3';
-import { escHtml, sanitizeFilenamePart } from '../util.js?v=1.27.3';
-import { canWriteSession, setBeforeYield } from './single-window.js?v=1.27.3';
-import { noteError } from '../diagnostics.js?v=1.27.3';
-import { noteDeviceOnlyEdit } from './device-only.js?v=1.27.3';
+import { EMBED } from '../embed-flag.js?v=1.28.1';
+import { tbctx } from './context.js?v=1.28.1';
+import { showNewDiagramModal, dismissNewDiagramModal, reofferIfStranded } from './new-diagram-modal.js?v=1.28.1';
+import { APP_VERSION, STORAGE_WARNING_BYTES, classifyVersionDiff, compactGraphForSave, dateSuffix, evictRedundantArchives, getNamedSaves, getStorageFootprint, importSignature, isQuotaError, normalizeDiagramType, restoreDiagramAsSave, sanitizeGraphJSON, triggerDownload } from '../persistence.js?v=1.28.1';
+import { ARCHIVE_DRIVE_FIELDS, archiveDedupName, driveIdentityOf, forkName, serializeDriveFields } from '../persistence/drive-sync-logic.js?v=1.28.1';
+import { buildModal, showError, showToast } from '../feedback.js?v=1.28.1';
+import { escHtml, sanitizeFilenamePart } from '../util.js?v=1.28.1';
+import { canWriteSession, setBeforeYield } from './single-window.js?v=1.28.1';
+import { noteError } from '../diagnostics.js?v=1.28.1';
+import { noteDeviceOnlyEdit } from './device-only.js?v=1.28.1';
 
 const STORAGE_KEY = 'sf-diagrams-tabs';
 
@@ -348,6 +349,9 @@ function doRestoreTabData(sessionData) {
 }
 
 export function restoreTabs() {
+  // The read-only embed (1.28.0) shows only the diagram in its address: restoring the stored session would open other
+  // tabs, and two embeds on one page share a storage partition.
+  if (EMBED) return;
   const { tabs } = tbctx;
   const { persistence: persistenceModule } = tbctx.modules;
   const { generateId, render } = tbctx;
