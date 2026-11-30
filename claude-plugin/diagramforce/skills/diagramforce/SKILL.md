@@ -2,12 +2,12 @@
 name: diagramforce
 description: >-
   Author an importable Diagramforce diagram - from a description, from an existing diagram (a
-  screenshot, draw.io, or Mermaid), or from real Salesforce metadata (Flows, objects, Data Cloud
+  screenshot, draw.io, or Mermaid), or from real Salesforce metadata (Flows, objects, Data 360
   mappings, data graphs) - then hand the user a file to open. Diagramforce is a
   browser editor for Salesforce/CRM architecture, data models (ERD), field mapping and
   lineage, process flows, Salesforce Flows, org charts, Gantt timelines, UML sequence diagrams and SQL-join Venns.
   Use it whenever the user wants to visualize, diagram, map, model, draw, or recreate any of those as
-  an editable diagram - especially in a Salesforce, Marketing Cloud, or Data Cloud context, even when
+  an editable diagram - especially in a Salesforce, Marketing Cloud, or Data 360 (Data Cloud) context, even when
   they don't name Diagramforce (e.g. 'turn this into an ERD', 'map these fields into the Individual
   DMO', 'diagram this Flow from my org'). It outputs diagram JSON validated to import intact - no
   account, no backend. Do NOT use it for data charts or dashboards, for writing code, or for reviewing
@@ -217,7 +217,7 @@ Envelope:
 ```json
 {
   "version": 1,
-  "appVersion": "1.27.3",
+  "appVersion": "1.28.1",
   "title": "Human-readable diagram name",
   "diagramType": "architecture",
   "graph": { "cells": [ /* elements first, then links */ ] }
@@ -298,6 +298,11 @@ have something to keep.
 
 The URL carries the whole diagram in its hash; nothing is uploaded and no account is involved.
 
+**When the diagram goes INTO a document** (a Confluence or Notion page, SharePoint, an HTML page you write), add
+`--embed`: it prints an `<iframe>` of the same link with `?embed`, a read-only view fitted to its frame with an "Open in
+Diagramforce" link. Put that in the page. The host must allow iframes from diagramforce.com: Notion does, while
+SharePoint and Confluence Cloud may need an admin to allow the domain.
+
 **If it exits with code 2**, the diagram is past the ~8000-character ceiling that browsers and chat
 clients start truncating at. Do NOT hand over a truncated link. Fall back to the file:
 
@@ -365,6 +370,11 @@ node scripts/org-to-selection.mjs fields.csv --max-fields 25 --title "Sales Core
 node scripts/objects-to-diagramforce.mjs selection.json diagram.json
 node scripts/validate-diagram.mjs diagram.json
 ```
+
+The same query with `--json` in place of `-r csv` works too (`org-to-selection.mjs` reads either). **When the user
+has no CLI, or wants no judgement calls**, that `--json` output, or the same SELECT in Workbench's REST Explorer,
+pastes straight into the app's **Load** dialog, which draws it with this same converter and asks which fields:
+keys only, the top 25 per object, or all. Offer that route instead of hand-building the selection.
 
 **How many fields per card: pass `--max-fields 25` unless the user says otherwise.** The script itself imposes
 NO cap - it does not know what the diagram is for, so it will not quietly shrink one. **You** apply the default,
@@ -461,22 +471,19 @@ identity and its schema: the properties panel, the table view and the CSV export
 (Private)" or a fake `OWD` field corrupts a round-trip that has to stay lossless. The badge is a separate
 `df.Pill` cell for exactly that reason - which also means the reader can move, recolour or delete it.
 
-**Data Cloud** works the same way with DMO definitions instead of the CSV. Fetch ONE GET per DMO you want: the
-list endpoint is paged with no page token (on an SDO, `?limit=200` returned 200 of 1162 DMOs and missed both of
-these), and the script merges any number of files:
+**Data Cloud** works the same way with DMOs instead of the CSV. ONE GET returns every DMO with its fields, primary
+keys and relationships (186 DMOs, 780 KB on an SDO), and `--only` picks the ones to draw:
 ```bash
-D=/services/data/v67.0/ssot/data-model-objects
-sf api request rest "$D/ssot__Individual__dlm" -o <org> > ind.json
-sf api request rest "$D/ssot__Individual__dlm/relationships?limit=500" -o <org> > ind-rel.json
-sf api request rest "$D/ssot__ContactPointEmail__dlm" -o <org> > cpe.json
-sf api request rest "$D/ssot__ContactPointEmail__dlm/relationships?limit=500" -o <org> > cpe-rel.json
-node scripts/org-to-selection.mjs ind.json ind-rel.json cpe.json cpe-rel.json --max-fields 25 > selection.json
+sf api request rest "/services/data/v64.0/ssot/metadata?entityType=DataModelObject" -o <org> > dmos.json
+node scripts/org-to-selection.mjs dmos.json --only ssot__Individual__dlm,ssot__ContactPointEmail__dlm --max-fields 25 > selection.json
 ```
-A DMO definition carries **no relationships**, so fetch each DMO's `/relationships` too and pass both files; the
-script tells them apart by content. Without them the ERD comes out with no relationships, and the script says so.
-Keep `limit=500`: that endpoint's `nextPageUrl` points back at the page it came from, and the default page is 20
-(Account alone has 331 on an SDO). The script warns when a page holds fewer rows than its `totalSize`. One-to-one
-relationships are counted and not drawn: the ERD has only a many-to-one marker.
+Always pass `--only`: without it every DMO in the org is drawn. Pick the DMOs from the user's words, and add the ones
+a relationship joins to them when the user asks for "related" objects; the script names how many relationships point
+at DMOs not picked. `entityName=<one DMO>` narrows the GET to one DMO; a comma-separated list fails.
+
+The older route still works: ONE GET per DMO definition plus its `/relationships?limit=500` page (a definition
+carries no relationships, and that endpoint's `nextPageUrl` points back at the page it came from), passed together.
+One-to-one relationships are counted and not drawn: the ERD has only a many-to-one marker.
 
 ### Data Cloud field mappings → a `datamapping` diagram
 
@@ -649,6 +656,24 @@ draws that role and everything under it. `--include-portal` keeps portal roles; 
 Without the `Users` subquery the cards carry roles only - no holders and no vacancies - and the script says so.
 **The user can paste the query result straight into the app** (Load -> Paste has a Role hierarchy card with the
 same portal checkbox) - say so rather than making them round-trip through a file.
+
+### CONTEXT DEFINITIONS (Revenue Cloud, Industries Context Service)
+
+A context definition's mappings become a `datamapping` diagram: the objects a mapping reads in the Source layer, the
+context nodes in a "Context Definition" layer with each attribute's tags in the type column, one connector per attribute
+mapping. One GET carries the whole definition; pick the mappings with `--list` first, and pass several to show every
+object that feeds an attribute (Quote and Order into the same sales transaction):
+
+```bash
+sf api request rest "/services/data/v64.0/connect/context-definitions" -o <org>        # which definitions exist
+sf api request rest "/services/data/v64.0/connect/context-definitions/SalesTransactionContext__stdctx" -o <org> > ctx.json
+node scripts/context-to-diagramforce.mjs ctx.json --list
+node scripts/context-to-diagramforce.mjs ctx.json diagram.json --mappings QuoteEntitiesMapping,OrderEntitiesMapping
+node scripts/validate-diagram.mjs diagram.json
+```
+
+With no `--mappings` it draws the definition's default mapping. The same response pastes into the app's **Load** dialog,
+which asks which mappings to draw.
 
 ### One retrieve, two importers
 

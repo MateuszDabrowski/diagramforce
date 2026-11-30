@@ -10,11 +10,11 @@ Salesforce Flows, org charts, Gantt timelines, UML sequence diagrams and SQL-joi
 
 ## What you can ask for
 
-- **From a description:** "Draw our Marketing Cloud to Data Cloud integration."
+- **From a description:** "Draw our Marketing Cloud to Data 360 integration."
 - **From an existing diagram:** a screenshot, a whiteboard photo, a draw.io file or Mermaid, rebuilt as an editable
   Diagramforce diagram.
-- **From your org's metadata:** a real Flow, objects into a data model, Data Cloud field mappings, a data graph or the
-  role hierarchy, read through the Salesforce CLI you already use.
+- **From your org's metadata:** a real Flow, objects into a data model, Data 360 (formerly Data Cloud) field mappings, a data graph, a
+  context definition's mappings, or the role hierarchy, read through the Salesforce CLI you already use.
 
 ## What it runs and what it reaches
 
@@ -25,7 +25,7 @@ and org data nowhere.
   They read the files you point them at and write the diagram file next to them.
 - **The Salesforce CLI (`sf`), only when you ask for a diagram from your org.** Claude runs read-only commands
   against the org you name: `sf data query`, `sf api request rest` (GET requests to the Tooling, Metadata and Data
-  Cloud APIs), `sf project retrieve start` into a local folder, and `sf org display`, from which only the org's
+  Cloud APIs, and the Context Service for a context definition), `sf project retrieve start` into a local folder, and `sf org display`, from which only the org's
   instance URL is kept. The CLI uses your own login. Nothing is written to the org.
 - **diagramforce.com, for two optional checks.** `check-update.mjs` fetches the public `sw.js` file to see whether a
   newer release exists, and sends nothing. `render-diagram.mjs` turns a diagram into a PNG, SVG or WEBP by opening
@@ -36,7 +36,11 @@ and org data nowhere.
 
 ## Install and update
 
-In Claude, open **Plugins**, then **Add > Upload plugin**, and choose `diagramforce.plugin` from
+**From the marketplace (recommended):** in Claude, open **Plugins**, then **Add > Add marketplace**, enter
+`MateuszDabrowski/claude`, and install **diagramforce**. New releases then arrive through the marketplace. In Claude
+Code: `claude plugin marketplace add MateuszDabrowski/claude`, then `claude plugin install diagramforce@mateuszdabrowski`.
+
+**From the file:** open **Plugins**, then **Add > Upload plugin**, and choose `diagramforce.plugin` from
 [the repository](https://github.com/MateuszDabrowski/diagramforce/tree/main/claude-plugin) or from the app's
 **? Help > Diagram with AI**. Uploading a newer file under the same name replaces the old one.
 

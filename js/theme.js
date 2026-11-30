@@ -19,7 +19,12 @@ const listeners = new Set();
 export function init() {
   let saved = null;
   try { saved = localStorage.getItem(STORAGE_KEY); } catch { /* storage blocked: follow the OS */ }
-  choice = saved === 'light' || saved === 'dark' ? saved : 'system';
+  // The read-only embed (1.28.0): the host page's `&theme=light|dark` wins, as theme-boot.js already painted it, and is
+  // never stored - an iframe's storage belongs to the host site's partition.
+  let asked = null;
+  try { const p = new URLSearchParams(location.search); if (p.has('embed')) asked = p.get('theme'); } catch { /* no embed */ }
+  choice = asked === 'light' || asked === 'dark' ? asked
+    : saved === 'light' || saved === 'dark' ? saved : 'system';
   osDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   // The OS can switch while the app is open (e.g. macOS Auto appearance at sunset). Only system mode follows it.
   osDark?.addEventListener?.('change', () => { if (choice === 'system') apply(); });

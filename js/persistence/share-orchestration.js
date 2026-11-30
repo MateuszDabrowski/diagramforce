@@ -5,21 +5,22 @@
 // the persistence runtime context, wired in persistence.init(). Legacy decode
 // uses the global `pako`.
 
-import { decodeShareV1, encodeShare, decodeShareV2, decodeShareV3, encodeGroupLink, decodeGroupLink, slimForShare, inflateCapped } from '../share-codec.js?v=1.27.3';
-import { diagramEmbedsImages } from '../image-component.js?v=1.27.3';
-import { showToast, showError, buildModal, confirmModal } from '../feedback.js?v=1.27.3';
-import { escHtml, formatBytes } from '../util.js?v=1.27.3';
-import { sharePillHtml } from '../storage-ui.js?v=1.27.3';
-import { pctx } from './context.js?v=1.27.3';
-import { compactGraphForSave, showLoadResult, newerHoldVersion } from './json-pipeline.js?v=1.27.3';   // Copy JSON's compaction; a load's skip warning
-import { buildSingleDiagram } from './storage.js?v=1.27.3';          // the export's envelope, for Copy JSON
-import { shareGlyphKind, inviteText } from './drive-sync-logic.js?v=1.27.3';
-import { isDriveConfigured, isDriveConnected, isSignedIn, shareActiveScoped, shareActiveEditable, activeShareCopies, activeShareStatus, listActiveShareGrants, removeGrant, removeShare, resolveCopyConflict, saveTabsToDrive, publishTabsToSharedDrive, signIn, loadDriveRef, openGroupFromLink, preloadDriveAuth, setLoginHint } from './remote-store.js?v=1.27.3';
-import { pickerBlockedInSlot, SLOT_PICKER_NOTE } from './host-env.js?v=1.27.3';
-import { newDiagramTypeFromHash } from '../tabs/diagram-types.js?v=1.27.3';
-import { isPresenting, exit as exitPresent } from '../present.js?v=1.27.3';
-import { noteError } from '../diagnostics.js?v=1.27.3';
-import { holdUpdateReload } from '../update-reload.js?v=1.27.3';
+import { EMBED } from '../embed-flag.js?v=1.28.1';
+import { decodeShareV1, encodeShare, decodeShareV2, decodeShareV3, encodeGroupLink, decodeGroupLink, slimForShare, inflateCapped } from '../share-codec.js?v=1.28.1';
+import { diagramEmbedsImages } from '../image-component.js?v=1.28.1';
+import { showToast, showError, buildModal, confirmModal } from '../feedback.js?v=1.28.1';
+import { escHtml, formatBytes } from '../util.js?v=1.28.1';
+import { sharePillHtml } from '../storage-ui.js?v=1.28.1';
+import { pctx } from './context.js?v=1.28.1';
+import { compactGraphForSave, showLoadResult, newerHoldVersion } from './json-pipeline.js?v=1.28.1';   // Copy JSON's compaction; a load's skip warning
+import { buildSingleDiagram } from './storage.js?v=1.28.1';          // the export's envelope, for Copy JSON
+import { shareGlyphKind, inviteText } from './drive-sync-logic.js?v=1.28.1';
+import { isDriveConfigured, isDriveConnected, isSignedIn, shareActiveScoped, shareActiveEditable, activeShareCopies, activeShareStatus, listActiveShareGrants, removeGrant, removeShare, resolveCopyConflict, saveTabsToDrive, publishTabsToSharedDrive, signIn, loadDriveRef, openGroupFromLink, preloadDriveAuth, setLoginHint } from './remote-store.js?v=1.28.1';
+import { pickerBlockedInSlot, SLOT_PICKER_NOTE } from './host-env.js?v=1.28.1';
+import { newDiagramTypeFromHash } from '../tabs/diagram-types.js?v=1.28.1';
+import { isPresenting, exit as exitPresent } from '../present.js?v=1.28.1';
+import { noteError } from '../diagnostics.js?v=1.28.1';
+import { holdUpdateReload } from '../update-reload.js?v=1.28.1';
 
 /** Flash "✓ Copied!" on a Share pane copy button, then restore its label. The label is read once and kept, and a
  *  click inside the window restarts the flash: each click used to save the CURRENT text as the label to restore, so
@@ -36,6 +37,19 @@ function flashCopied(btn, ms = 2000) {
  *  display metadata, NOT diagram content (each diagram lives in its own Drive file). */
 function buildGroupShareURL({ name, ids, color, icon }) {
   return `${window.location.origin}${window.location.pathname}#dfg=${encodeGroupLink({ name, ids, color, icon })}`;
+}
+
+/** Clear the address once a link has been read, so a reload does not open it twice. Not in the read-only embed
+ *  (1.28.0): there the address IS the diagram, and a reload of the frame must show it again. */
+function stripAddress() { if (!EMBED) history.replaceState(null, '', window.location.pathname); }
+
+/** The iframe for a share link: the same address with `?embed` (js/embed.js), lazy-loaded, full width. Exported for the
+ *  tests. Height 600 suits a typical diagram at page width; the host page can change it. */
+export function embedCode(url, title) {
+  const src = String(url).replace('#', '?embed#');
+  const attr = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  return `<iframe src="${attr(src)}" title="${attr(title || 'Diagram')}" width="100%" height="600" `
+    + 'style="border:0" loading="lazy" allowfullscreen></iframe>';
 }
 
 /** Build the inline `#diagram=` share URL for the active diagram. Throws if encoding fails.
@@ -230,7 +244,7 @@ let _newDiagramHashWired = false;
 function openNewDiagramFromHash(hash) {
   const type = newDiagramTypeFromHash(hash);
   if (!type) return false;
-  history.replaceState(null, '', window.location.pathname);
+  stripAddress();
   pctx.onNewDiagram?.(type);
   return true;
 }
@@ -252,7 +266,7 @@ function handleLiveHash(hash) {
   }
   const gd = typeof hash === 'string' && hash.match(/[#&]gd=([A-Za-z0-9_-]+)/);
   if (gd) {
-    history.replaceState(null, '', window.location.pathname);
+    stripAddress();
     void holdUpdateReload(loadDriveRef(gd[1]));   // the address is gone now: an update reload must wait for the open
     return true;
   }
@@ -277,7 +291,7 @@ export async function loadFromURL() {
   // (Documentation/drive/open-with.md).
   const stateRaw = new URLSearchParams(window.location.search).get('state');
   if (stateRaw) {
-    history.replaceState(null, '', window.location.pathname);
+    stripAddress();
     let st = null; try { st = JSON.parse(stateRaw); } catch (e) { noteError('drive:open-with-state', e); /* malformed → ignore, normal boot */ }
     const action = st && (st.action || 'open');
     if (st && action === 'open' && Array.isArray(st.ids) && st.ids.length) {
@@ -302,7 +316,7 @@ export async function loadFromURL() {
   // the group. Checked before #gd= (a single file): the payload is the group codec, not a bare file id.
   const dfgMatch = hash.match(/[#&]dfg=(g\d+\.[A-Za-z0-9_-]+)/);
   if (dfgMatch) {
-    history.replaceState(null, '', window.location.pathname);
+    stripAddress();
     let payload = null;
     try { payload = decodeGroupLink(dfgMatch[1]); }
     catch { showShareLoadError('This Google Drive group link is invalid. Please ask the sender for a new one.'); return false; }
@@ -314,7 +328,7 @@ export async function loadFromURL() {
   // (zero-sign-in anonymous read, Picker fallback) and funnels through the import pipeline.
   const gdMatch = hash.match(/[#&]gd=([A-Za-z0-9_-]+)/);
   if (gdMatch) {
-    history.replaceState(null, '', window.location.pathname);
+    stripAddress();
     return loadDriveRef(gdMatch[1]);
   }
   if (!hash || !hash.includes('diagram=')) return false;
@@ -325,7 +339,7 @@ export async function loadFromURL() {
   const legacyMatch = !verMatch && hash.match(/diagram=([A-Za-z0-9_-]+)/);
   if (!verMatch && !legacyMatch) {
     showShareLoadError('This share link is invalid. Please check that you copied the whole link, or ask the sender for a new one.');
-    history.replaceState(null, '', window.location.pathname);
+    stripAddress();
     return false;
   }
 
@@ -344,7 +358,7 @@ export async function loadFromURL() {
         data = decodeShareV1(`v1.${verMatch[2]}`);
       } else {
         showShareLoadError('This share link was created by a newer version of Diagramforce. Please ask the sender to update their link.');
-        history.replaceState(null, '', window.location.pathname);
+        stripAddress();
         return false;
       }
     } else {
@@ -360,7 +374,7 @@ export async function loadFromURL() {
 
     if (!data.graph || !data.type) {
       showShareLoadError('This share link is invalid. Please check that you copied the whole link, or ask the sender for a new one.');
-      history.replaceState(null, '', window.location.pathname);
+      stripAddress();
       return false;
     }
 
@@ -369,7 +383,7 @@ export async function loadFromURL() {
     sanitizeGraphJSON(data.graph, { stats });
 
     // Clear the hash so it doesn't reload on refresh
-    history.replaceState(null, '', window.location.pathname);
+    stripAddress();
 
     const savedVer = data.av || null;
     const name = String(data.name || 'Shared Diagram');   // a numeric title (LLM-authored link) broke the tab bar
@@ -392,7 +406,7 @@ export async function loadFromURL() {
   } catch (err) {
     console.error('SF Diagrams: Failed to load shared diagram:', err);
     showShareLoadError('This share link is invalid. Please check that you copied the whole link, or ask the sender for a new one.');
-    history.replaceState(null, '', window.location.pathname);
+    stripAddress();
     return false;
   }
 }
@@ -518,6 +532,18 @@ function showShareModal(url, opts = {}) {
       ${longWarnHtml}
     </div>`;
 
+  // Section 1b: EMBED (1.28.0) - the same link as a read-only view in an iframe, for Confluence, Notion, SharePoint or a
+  // blog. Only when the classic link exists: an embed IS that link with `?embed` (js/embed.js).
+  const embedSection = isWarning ? '' : `
+    <div class="df-share__section">
+      <div class="df-share__label">Embed in a page</div>
+      <p class="df-share__embed-note">A read-only view of this diagram for Notion, Confluence or SharePoint, or any page that takes an iframe. Viewers can open it in Diagramforce.</p>
+      <div class="df-share__row">
+        <input type="text" class="df-share__field df-share__embed-field" readonly aria-readonly="true" aria-label="Embed code" spellcheck="false">
+        <button type="button" class="df-modal__btn df-share__copy" data-copy="embed">Copy</button>
+      </div>
+    </div>`;
+
   // Section 2: the Google Drive link — short + live, with a Public/Invite/Organisation audience pill.
   // Shown only once connected; configured-but-not-connected users get an unlock prompt instead.
   // Organisation auto-scopes to the signed-in user's Workspace domain (no input). Invite (specific
@@ -550,6 +576,13 @@ function showShareModal(url, opts = {}) {
         <div class="df-share__row df-share__gd-result" hidden>
           <input type="text" class="df-share__field df-share__gd-field" readonly aria-label="Google Drive share link" spellcheck="false">
           <button type="button" class="df-modal__btn df-share__copy" data-copy="drive">Copy</button>
+        </div>
+        <div class="df-share__gd-embed" hidden>
+          <p class="df-share__embed-note">Live embed: the page shows the Drive file as it is now, so your edits reach every page that embeds it.</p>
+          <div class="df-share__row">
+            <input type="text" class="df-share__field df-share__gd-embed-field" readonly aria-label="Live embed code" spellcheck="false">
+            <button type="button" class="df-modal__btn df-share__copy" data-copy="gdembed">Copy</button>
+          </div>
         </div>
         <div class="df-share__invite-row" hidden>
           <span class="df-share__shared-drive-hint">On the first open, recipients sign in and pick this diagram from "Shared with me" (one-time). Send them the ready-made note so the extra step doesn't read as a broken link.</span>
@@ -599,12 +632,14 @@ function showShareModal(url, opts = {}) {
     anchor: document.getElementById('btn-share-url'),   // anchored under the Share button (item 5)
     zIndex: 3000, width: '480px',
     bodyStyle: 'padding:var(--spacing-md) var(--spacing-lg)',
-    bodyHtml: classicSection + driveSection + jsonSection,
+    bodyHtml: classicSection + embedSection + driveSection + jsonSection,
     footerHtml: null,
   });
 
   const urlInput = body.querySelector('.df-share-modal__url');   // null in the image case (no classic link)
   if (urlInput) urlInput.value = url;
+  const embedInput = body.querySelector('.df-share__embed-field');
+  if (embedInput && url) embedInput.value = embedCode(url, pctx.tabNameCb?.());
 
   // (i) toggles — reveal/hide the pros/cons panel for a section.
   body.querySelectorAll('.df-share__info-btn').forEach((btn) => {
@@ -622,7 +657,9 @@ function showShareModal(url, opts = {}) {
     navigator.clipboard.writeText(field.value).then(() => flashCopied(btn)).catch(() => { field.select(); showToast('Could not copy automatically - press ⌘C / Ctrl+C on the selected link.', 'warning'); });
   };
   body.querySelectorAll('.df-share__copy').forEach((btn) => {
-    btn.addEventListener('click', () => copyFrom(btn, body.querySelector(btn.dataset.copy === 'drive' ? '.df-share__gd-field' : '.df-share-modal__url')));
+    btn.addEventListener('click', () => copyFrom(btn, body.querySelector(btn.dataset.copy === 'drive' ? '.df-share__gd-field'
+      : btn.dataset.copy === 'embed' ? '.df-share__embed-field' : btn.dataset.copy === 'gdembed' ? '.df-share__gd-embed-field'
+        : '.df-share-modal__url')));
   });
 
   // Copy JSON - the text was built when the pane opened; flash like the link buttons.
@@ -691,6 +728,7 @@ function showShareModal(url, opts = {}) {
       syncScopeFields();
       refreshExplainer();
       gdResult.hidden = true; createBtn.textContent = 'Share link';   // scope changed → re-create
+      const gdEmbed = body.querySelector('.df-share__gd-embed'); if (gdEmbed) gdEmbed.hidden = true;
     };
     // The Copy/Collaborate choice applies to Invite + Organisation; Public links are always view-only.
     // syncScopeFields() first keeps the access-row visibility in step (consistent with pickScope).
@@ -698,6 +736,7 @@ function showShareModal(url, opts = {}) {
       syncScopeFields();
       refreshExplainer();
       gdResult.hidden = true; createBtn.textContent = 'Share link';
+      const gdEmbed = body.querySelector('.df-share__gd-embed'); if (gdEmbed) gdEmbed.hidden = true;
     };
 
     // R8 — the "Sharing" status block: at-a-glance, is THIS diagram shared, with whom, and how. Uses only
@@ -988,6 +1027,14 @@ function showShareModal(url, opts = {}) {
           ? await shareActiveEditable({ scope, emails, domain })   // Collaborate: editable copy for the invited people OR the whole org
           : await shareActiveScoped({ scope, domain, emails });
         gdField.value = gdUrl; gdResult.hidden = false;
+        // A PUBLIC link also embeds live (1.28.0): the embed reads the file anonymously on every view. Invite and
+        // Organisation links need a signed-in reader, which an embed in someone else's page never has.
+        const gdEmbed = body.querySelector('.df-share__gd-embed');
+        if (gdEmbed) {
+          gdEmbed.hidden = scope !== 'anyone';
+          const f = gdEmbed.querySelector('.df-share__gd-embed-field');
+          if (f) f.value = embedCode(gdUrl, pctx.tabNameCb?.());
+        }
         // A NON-public share needs recipient guidance: under drive.file their FIRST open detours through a
         // sign-in + a one-time "Shared with me" pick, which cold recipients read as a broken link. Surface the
         // ready-to-paste invite note for Invite/Organisation; a Public link opens anonymously, so hide it there.

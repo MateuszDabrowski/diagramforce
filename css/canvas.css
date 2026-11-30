@@ -766,3 +766,19 @@ foreignObject[data-md] del { text-decoration: line-through; }
 /* Motion (layout.css): fades in after its 220 ms hover delay. This tip lives on <body>, outside the paper - the
    one canvas-adjacent surface the motion system touches. */
 .df-canvas-tip:not([hidden]) { animation: df-motion-fade var(--df-motion-fast) var(--df-ease-out); }
+
+/* ── Read-only EMBED (1.28.0, js/embed.js): `?embed` - the canvas alone, filling the frame ─────────────────────────── */
+.df-embed #toolbar, .df-embed #tab-bar, .df-embed #stencil-panel, .df-embed #properties-panel,
+.df-embed .df-canvas-empty, .df-embed .df-toast-container, .df-embed .df-modal { display: none !important; }
+/* No cell takes a pointer: a drag anywhere reaches the canvas and pans, and nothing can be selected, moved or edited. */
+.df-embed #paper .joint-cell, .df-embed #paper .joint-cell * { pointer-events: none !important; }
+.df-embed__open {
+  position: fixed; right: 10px; bottom: 10px; z-index: 50; padding: 5px 10px; border-radius: 6px;
+  font: 600 12px/1.2 var(--font-family); text-decoration: none; color: var(--text-primary);
+  background: var(--bg-panel); border: 1px solid var(--border-color); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+.df-embed__open:hover { border-color: var(--brand-primary); }
+.df-embed__message {
+  position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; padding: 24px;
+  text-align: center; font: 14px/1.5 var(--font-family); color: var(--text-secondary); background: var(--bg-canvas);
+}
