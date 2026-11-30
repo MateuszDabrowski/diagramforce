@@ -1357,9 +1357,9 @@
 .df-ai__more[open] > .df-ai__who::before { transform: rotate(45deg); }
 .df-ai__who:hover { color: var(--color-primary); }
 .df-ai__who:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: 4px; }
-/* A phone runs no Claude Code, and its line pushed "If you don't use Claude" below the fold. */
+/* A phone installs no plugin, and the update steps pushed "If you don't use Claude" below the fold. */
 @media (max-width: 520px) {
-  .df-ai__cc { display: none; }
+  .df-ai__desk { display: none; }
   .df-ai__item--main { padding-bottom: 6px; }
   .df-ai__who { padding: 8px 0; }
 }

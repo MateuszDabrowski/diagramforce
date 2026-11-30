@@ -7,12 +7,12 @@
 //                highlight box). Ellipses; three sets can leave the centre open.
 // A set's own area shows its name in both. Every edit writes a NEW array or object, so the change event fires and
 // undo records it (history CONTENT_PROPS). Reads the panel DOM via prctx; never imports the facade.
-import { prctx } from './context.js?v=1.28.1';
-import { finishStandardProps } from './render-core.js?v=1.28.1';
-import { addColor, addNumber, addSegmented, addText, section, wireColorSwatchDrag } from './widgets.js?v=1.28.1';
-import { makeFieldCheckToggle } from './field-editor.js?v=1.28.1';
-import { JOINS, SET_LETTERS, regionKeys, layoutRegionKeys, regionName, setDisplayName, vennModeOf, vennShapeFor, vennGeometry, regionAt, VENN_DEFAULT_SETS, VENN_HIGHLIGHT } from '../venn-model.js?v=1.28.1';
-import { vennSets } from '../shapes/venn.js?v=1.28.1';
+import { prctx } from './context.js?v=1.28.2';
+import { finishStandardProps } from './render-core.js?v=1.28.2';
+import { addColor, addNumber, addSegmented, addText, section, wireColorSwatchDrag } from './widgets.js?v=1.28.2';
+import { makeFieldCheckToggle } from './field-editor.js?v=1.28.2';
+import { JOINS, SET_LETTERS, regionKeys, layoutRegionKeys, regionName, setDisplayName, vennModeOf, vennShapeFor, vennGeometry, regionAt, VENN_DEFAULT_SETS, VENN_HIGHLIGHT } from '../venn-model.js?v=1.28.2';
+import { vennSets } from '../shapes/venn.js?v=1.28.2';
 
 // The join pickers. The first table pair always has a join; a later one can wait ("Not joined"), which draws step
 // one of a three-table join (the result of the first join, whatever the third table holds).

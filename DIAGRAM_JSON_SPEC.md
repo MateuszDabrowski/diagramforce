@@ -4,7 +4,7 @@
 >
 > The app lives at **[diagramforce.com](https://diagramforce.com/)** — this is the only canonical URL. When you point a user to the app (e.g. "paste this JSON via Load ▸ Paste"), always use that address. The former host `diagramforce.mateuszdabrowski.pl` still 301-redirects here, so old links keep working, but never hand it to a user as the address. There is **no** `diagramforce.app`.
 >
-> **Spec snapshot: v1.28.1** — matches the app's current `appVersion`; set `"appVersion": "1.28.1"` in generated files.
+> **Spec snapshot: v1.28.2** — matches the app's current `appVersion`; set `"appVersion": "1.28.2"` in generated files.
 >
 > **Validate before importing.** Run the bundled `validate-diagram.mjs` (a zero-dependency CLI - `node scripts/validate-diagram.mjs your-diagram.json` in the Claude plugin's skill, `npm run validate -- your-diagram.json` in the repo) to catch the
 > issues the loader heals or **drops** rather than erroring on: a cell whose `type` isn't a real shape (dropped on
@@ -26,7 +26,7 @@
 ```json
 {
   "version": 1,
-  "appVersion": "1.28.1",
+  "appVersion": "1.28.2",
   "timestamp": 1712700000000,
   "title": "My Diagram",
   "diagramType": "architecture",
@@ -49,7 +49,7 @@
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `version` | number | Yes | Always `1` |
-| `appVersion` | string | Yes | Semver string, currently `"1.28.1"`. A file with NO `appVersion` opens behind a compatibility warning (it counts as a major-version gap); an older 1.x version loads silently Set the exact current version, never a guessed newer one: a file newer than the running app that also holds a shape type the app does not know opens with a warning asking for a reload, and that tab's Google Drive saves pause until the whole diagram is back (1.26.8). |
+| `appVersion` | string | Yes | Semver string, currently `"1.28.2"`. A file with NO `appVersion` opens behind a compatibility warning (it counts as a major-version gap); an older 1.x version loads silently Set the exact current version, never a guessed newer one: a file newer than the running app that also holds a shape type the app does not know opens with a warning asking for a reload, and that tab's Google Drive saves pause until the whole diagram is back (1.26.8). |
 | `timestamp` | number | No | Unix timestamp in milliseconds |
 | `title` | string | Yes | Diagram name (shown as tab title) |
 | `diagramType` | string | Yes | One of: `"architecture"`, `"process"`, `"flow"`, `"datamodel"`, `"datamapping"`, `"org"`, `"gantt"`, `"sequence"`. **Must match the shapes you use** (see [Diagram Types](#diagram-types)). Aliases (case-insensitive) are accepted - `"data"`, `"mapping"`, `"organisation"`/`"organization"`, `"salesforceflow"`/`"flowbuilder"`/`"sfflow"` - but write the canonical forms |
@@ -65,8 +65,8 @@
 > (produced by the app's Export Manager), but you normally won't generate them:
 >
 > ```json
-> { "schema": "diagramforce-export", "version": 1, "appVersion": "1.28.1", "exportedAt": 1712700000000,
->   "diagrams": [ { "name": "...", "diagramType": "architecture", "graph": { "cells": [] }, "viewport": null, "appVersion": "1.28.1" } ],
+> { "schema": "diagramforce-export", "version": 1, "appVersion": "1.28.2", "exportedAt": 1712700000000,
+>   "diagrams": [ { "name": "...", "diagramType": "architecture", "graph": { "cells": [] }, "viewport": null, "appVersion": "1.28.2" } ],
 >   "templates": [ { "name": "...", "diagramType": "architecture", "cells": [] } ] }
 > ```
 >
@@ -99,10 +99,10 @@
 > or `null`.
 >
 > ```json
-> { "schema": "diagramforce-export", "version": 1, "appVersion": "1.28.1", "exportedAt": 1712700000000,
+> { "schema": "diagramforce-export", "version": 1, "appVersion": "1.28.2", "exportedAt": 1712700000000,
 >   "kind": "group",
 >   "groups": [ { "name": "Project A", "icon": null, "color": "#27ae60" } ],
->   "diagrams": [ { "name": "...", "diagramType": "architecture", "group": "Project A", "graph": { "cells": [] }, "viewport": null, "appVersion": "1.28.1" } ] }
+>   "diagrams": [ { "name": "...", "diagramType": "architecture", "group": "Project A", "graph": { "cells": [] }, "viewport": null, "appVersion": "1.28.2" } ] }
 > ```
 >
 > A `kind:"group"` bundle imports **differently** from a generic one: it
@@ -1328,6 +1328,25 @@ The caption is set via `attrs.label.text`. Since v1.14.0 the label **stays horiz
 | `df.FlowStage` | Stage | `orchestratedStages` *(Orchestrator / `ProcessType: ApprovalWorkflow`)* | `stageSteps` |
 | `df.FlowPlaceholder` | Placeholder | *(UI-only; NEVER produced by flow import)* | *(none)* |
 
+**Data 360 batch transform cards (v1.28.2).** The same uniform card, for the steps of a Data 360 batch data transform
+rather than a Flow. A transform reads LEFT TO RIGHT, so connect them `port-right` to `port-left`. Shape, colour and glyph
+follow the transform canvas; the app draws them, you only choose the type:
+
+| `type` | Card | Transform node (`action`) | Per-kind `fields` |
+|---|---|---|---|
+| `df.FlowDtInput` | Input (circle) | `load` - a data lake or data model object | `object` |
+| `df.FlowDtFilter` | Filter | `filter`, `sqlFilter` | *(none)* |
+| `df.FlowDtTransform` | Transform | `formula` and the other transformations a Transform node groups | *(none)* |
+| `df.FlowDtAppend` | Append (diamond) | `appendV2` | *(none)* |
+| `df.FlowDtJoin` | Join (diamond) | `join` | *(none)* |
+| `df.FlowDtAggregate` | Aggregate | `aggregate` | *(none)* |
+| `df.FlowDtUpdate` | Update | `update` | *(none)* |
+| `df.FlowDtOutput` | Output (circle) | `outputD360` | `object` |
+
+Put each step's settings in `details` rows: a filter's conditions, a formula per row, the join type and keys, the
+group-by and each aggregation, the output's write mode. From a real org, the plugin's
+`transform-to-diagramforce.mjs` builds the whole diagram from one GET of `/ssot/data-transforms/<name>`.
+
 > **Placeholder is for DESIGN, not import.** `df.FlowPlaceholder` is a dashed card meaning "a step belongs here
 > and it is not defined yet" - use it when the author is sketching a flow they have not built. It has no Metadata
 > API counterpart, and the flow-metadata converter never emits one: an empty decision outcome in a real org means
@@ -1933,7 +1952,7 @@ Individual DMO has no email or phone field - contact points are their own object
 
 ```json
 {
-  "version": 1, "appVersion": "1.28.1", "title": "Contact to Individual and Contact Point Email", "diagramType": "datamapping",
+  "version": 1, "appVersion": "1.28.2", "title": "Contact to Individual and Contact Point Email", "diagramType": "datamapping",
   "graph": { "cells": [
     {"id": "zone-src", "type": "sf.Zone", "position": {"x": 40, "y": 40}, "size": {"width": 356, "height": 212}, "z": 0, "layerStage": "source", "embeds": ["obj-src"], "attrs": {"body": {"fill": "rgba(29,115,201,0.05)", "stroke": "#1D73C9"}, "label": {"text": "Source", "fill": "#1D73C9"}}},
     {"id": "obj-src", "type": "sf.DataObject", "position": {"x": 88, "y": 88}, "size": {"width": 260, "height": 116}, "z": 2000, "parent": "zone-src", "objectName": "Salesforce Contact", "headerColor": "#1D73C9", "fields": [{"label": "Id", "apiName": "Id", "type": "ID", "keyType": "pk", "fid": "s_id", "required": true}, {"label": "Email", "apiName": "Email", "type": "Email", "keyType": null, "fid": "s_email"}, {"label": "First Name", "apiName": "FirstName", "type": "Text", "keyType": null, "fid": "s_fname"}]},
@@ -1967,7 +1986,7 @@ nothing.
 
 ```json
 {
-  "version": 1, "appVersion": "1.28.1", "title": "Customer lineage - Raw to Staging to Mart", "diagramType": "datamapping",
+  "version": 1, "appVersion": "1.28.2", "title": "Customer lineage - Raw to Staging to Mart", "diagramType": "datamapping",
   "graph": { "cells": [
     {"id": "zone-raw", "type": "sf.Zone", "position": {"x": 40, "y": 40}, "size": {"width": 356, "height": 234}, "z": 0, "embeds": ["raw-cust"], "attrs": {"body": {"fill": "rgba(29,115,201,0.05)", "stroke": "#1D73C9"}, "label": {"text": "Raw", "fill": "#1D73C9"}}},
     {"id": "raw-cust", "type": "sf.DataObject", "position": {"x": 88, "y": 88}, "size": {"width": 260, "height": 138}, "z": 2000, "parent": "zone-raw", "objectName": "raw.customers", "headerColor": "#1D73C9", "fields": [{"label": "customer_id", "apiName": "customer_id", "type": "int", "keyType": "pk", "fid": "r_id", "required": true}, {"label": "email", "apiName": "email", "type": "varchar(255)", "keyType": null, "fid": "r_email"}, {"label": "first_name", "apiName": "first_name", "type": "varchar(100)", "keyType": null, "fid": "r_first"}, {"label": "last_name", "apiName": "last_name", "type": "varchar(100)", "keyType": null, "fid": "r_last"}]},
@@ -2035,7 +2054,7 @@ their cadence on the line. *(Validated with `validate-diagram.mjs`; rendered in-
 ```json
 {
   "version": 1,
-  "appVersion": "1.28.1",
+  "appVersion": "1.28.2",
   "title": "Order-to-Cash System Landscape",
   "diagramType": "architecture",
   "graph": {
@@ -2068,7 +2087,7 @@ row), so the Table view reports it as a field-level `Many:1`.
 
 ```json
 {
-  "version": 1, "appVersion": "1.28.1", "title": "Account-Contact ERD", "diagramType": "datamodel",
+  "version": 1, "appVersion": "1.28.2", "title": "Account-Contact ERD", "diagramType": "datamodel",
   "graph": { "cells": [
     {"id": "obj-account", "type": "sf.DataObject", "position": {"x": 100, "y": 100}, "size": {"width": 480, "height": 160}, "z": 2000, "objectName": "Account", "headerColor": "#1D73C9", "fields": [{"label": "Id", "apiName": "Id", "type": "ID", "keyType": "pk", "fid": "a_id", "required": true}, {"label": "Name", "apiName": "Name", "type": "Text", "keyType": null, "fid": "a_name", "required": true, "length": 255}, {"label": "Industry", "apiName": "Industry", "type": "Picklist", "keyType": null, "fid": "a_industry", "required": false, "sampleValues": "Technology, Manufacturing"}, {"label": "Annual Revenue", "apiName": "AnnualRevenue", "type": "Currency", "keyType": null, "fid": "a_revenue", "required": false}, {"label": "Owner", "apiName": "OwnerId", "type": "Lookup", "keyType": "fk", "fid": "a_owner", "required": true}]},
     {"id": "obj-contact", "type": "sf.DataObject", "position": {"x": 720, "y": 100}, "size": {"width": 480, "height": 160}, "z": 2000, "objectName": "Contact", "headerColor": "#B652A7", "fields": [{"label": "Id", "apiName": "Id", "type": "ID", "keyType": "pk", "fid": "c_id", "required": true}, {"label": "Name", "apiName": "Name", "type": "Text", "keyType": null, "fid": "c_name", "required": true, "length": 255}, {"label": "Email", "apiName": "Email", "type": "Email", "keyType": null, "fid": "c_email", "required": false, "sampleValues": "jane@acme.com, sam@globalmedia.com"}, {"label": "Account", "apiName": "AccountId", "type": "Lookup", "keyType": "fk", "fid": "c_account", "required": false}, {"label": "Title", "apiName": "Title", "type": "Text", "keyType": null, "fid": "c_title", "required": false, "length": 128}]},
@@ -2089,7 +2108,7 @@ swaps port direction. *(Validated with `validate-diagram.mjs`; rendered in-app.)
 ```json
 {
   "version": 1,
-  "appVersion": "1.28.1",
+  "appVersion": "1.28.2",
   "title": "Account Lookup",
   "diagramType": "sequence",
   "graph": {
@@ -2119,7 +2138,7 @@ full-height today line; a `sf.GanttMarker` (`markerDate`) is a separate dated ma
 ```json
 {
   "version": 1,
-  "appVersion": "1.28.1",
+  "appVersion": "1.28.2",
   "title": "Implementation Plan",
   "diagramType": "gantt",
   "graph": {
@@ -2152,7 +2171,7 @@ fill/stroke; flows OMIT `targetMarker` (the loader adds the arrow). *(Validated 
 ```json
 {
   "version": 1,
-  "appVersion": "1.28.1",
+  "appVersion": "1.28.2",
   "title": "Access Request Process",
   "diagramType": "process",
   "graph": {
@@ -2195,7 +2214,7 @@ A **segment-triggered marketing flow**: a Data Cloud segment membership starts i
 ```json
 {
   "version": 1,
-  "appVersion": "1.28.1",
+  "appVersion": "1.28.2",
   "title": "Welcome Campaign (segment-triggered)",
   "diagramType": "flow",
   "graph": {
@@ -2244,7 +2263,7 @@ on **Load → Paste**. *(Validated with `validate-diagram.mjs`; rendered in-app.
 ```json
 {
   "version": 1,
-  "appVersion": "1.28.1",
+  "appVersion": "1.28.2",
   "title": "Project Phoenix - Delivery Teams",
   "diagramType": "org",
   "graph": {

@@ -13,7 +13,7 @@ Salesforce Flows, org charts, Gantt timelines, UML sequence diagrams and SQL-joi
 - **From a description:** "Draw our Marketing Cloud to Data 360 integration."
 - **From an existing diagram:** a screenshot, a whiteboard photo, a draw.io file or Mermaid, rebuilt as an editable
   Diagramforce diagram.
-- **From your org's metadata:** a real Flow, objects into a data model, Data 360 (formerly Data Cloud) field mappings, a data graph, a
+- **From your org's metadata:** a real Flow, objects into a data model, Data 360 (formerly Data Cloud) field mappings, a Data 360 batch transform, a data graph, a
   context definition's mappings, or the role hierarchy, read through the Salesforce CLI you already use.
 
 ## What it runs and what it reaches
@@ -37,7 +37,8 @@ and org data nowhere.
 ## Install and update
 
 **From the marketplace (recommended):** in Claude, open **Plugins**, then **Add > Add marketplace**, enter
-`MateuszDabrowski/claude`, and install **diagramforce**. New releases then arrive through the marketplace. In Claude
+`MateuszDabrowski/claude`, and install **diagramforce**. The marketplace always holds the latest release. If the
+Claude app stays on an older version, remove Diagramforce and add the marketplace again. In Claude
 Code: `claude plugin marketplace add MateuszDabrowski/claude`, then `claude plugin install diagramforce@mateuszdabrowski`.
 
 **From the file:** open **Plugins**, then **Add > Upload plugin**, and choose `diagramforce.plugin` from

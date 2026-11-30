@@ -49,8 +49,9 @@ export function liveVersionFrom(swText) {
 // so the message gives both.
 export function updateMessage(current, latest) {
   return `ℹ A newer Diagramforce plugin is available: this one is ${current}, the latest is ${latest}. `
-    + 'If you added it from the mateuszdabrowski marketplace, update it in Claude\'s Plugins (in Claude Code: '
-    + '`claude plugin update diagramforce@mateuszdabrowski`). If you uploaded the file, download diagramforce.plugin from '
+    + 'If you added it from the mateuszdabrowski marketplace: in the Claude app, use Update on the plugin, and if it '
+    + 'stays on this version, remove Diagramforce and add the marketplace MateuszDabrowski/claude again; in Claude Code, run '
+    + '`claude plugin update diagramforce@mateuszdabrowski`. If you uploaded the file, download diagramforce.plugin from '
     + `${SITE} (the ? Help menu > Diagram with AI > Download plugin), then open Plugins > Add > Upload plugin and choose it: `
     + 'it replaces the old "diagramforce" plugin. Diagrams made with this version still open fine: the update brings newer '
     + 'guidance and checks.';

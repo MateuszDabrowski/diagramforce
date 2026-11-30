@@ -1,16 +1,16 @@
 // Pre-built Salesforce architecture components
 // Each component is a config object describing a diagram element
 
-import { getIconDataUri } from './icons.js?v=1.28.1';
-import { getVisibleDataObjectFields } from './shapes.js?v=1.28.1';
-import { orderToY } from './gantt-layout.js?v=1.28.1';
-import { axisEndDate, periodDate, addDaysISO, localISODate } from './gantt-scale.js?v=1.28.1';
-import { sanitizeCssColor } from './util.js?v=1.28.1';
-import { SEQ_ROLE_ACCENT, BPMN_EVENT_STYLE, BPMN_GATEWAY_GLYPH } from './persistence/diagram-schema.js?v=1.28.1';
+import { getIconDataUri } from './icons.js?v=1.28.2';
+import { getVisibleDataObjectFields } from './shapes.js?v=1.28.2';
+import { orderToY } from './gantt-layout.js?v=1.28.2';
+import { axisEndDate, periodDate, addDaysISO, localISODate } from './gantt-scale.js?v=1.28.2';
+import { sanitizeCssColor } from './util.js?v=1.28.2';
+import { SEQ_ROLE_ACCENT, BPMN_EVENT_STYLE, BPMN_GATEWAY_GLYPH } from './persistence/diagram-schema.js?v=1.28.2';
 // S9: the shared stencil kit (SVG glyph map + node/container builders + GENERIC_SHAPES) that every
 // *_CATEGORIES array below is built from, extracted to ./components/stencil-kit.js.
-import { node, SVG, GENERIC_SHAPES } from './components/stencil-kit.js?v=1.28.1';
-import { FLOW_ELEMENTS } from './shapes/flow.js?v=1.28.1';
+import { node, SVG, GENERIC_SHAPES } from './components/stencil-kit.js?v=1.28.2';
+import { FLOW_ELEMENTS } from './shapes/flow.js?v=1.28.2';
 export { SVG };   // re-export for properties.js / tabs.js / properties/renderers-core.js
 
 /** Convert inline stencilSvg markup to a data URI for use as a canvas icon.
@@ -537,7 +537,7 @@ export const DATAMAPPING_CATEGORIES = [
 // (real Flow Builder shows colourful chips in the palette too; a bare white standard glyph would be invisible).
 const flowStencil = (cls) => {
   const e = FLOW_ELEMENTS.find((x) => x.cls === cls);
-  return { type: 'df.Flow' + e.cls, label: e.label, iconName: e.icon, accent: e.accent, round: !!e.round };
+  return { type: 'df.Flow' + e.cls, label: e.label, iconName: e.icon, accent: e.accent, round: !!e.round, diamond: !!e.diamond };
 };
 export const FLOW_CATEGORIES = [
   // Start & End leads, because a flow starts at Start - the palette should read in the order someone builds in
@@ -549,6 +549,8 @@ export const FLOW_CATEGORIES = [
   { id: 'flow-interaction', label: 'Interaction',   components: ['Screen', 'Action', 'Apex', 'Subflow', 'SendToFlow', 'SendEmail', 'SendSms', 'SendWhatsApp', 'SendToData360', 'SendMobileApp', 'SendMobileInApp', 'ForwardToBot', 'RunAgent', 'CreateCampaignMember', 'CreateTask', 'NotifyUser', 'AssignToUser', 'AssignToQueue', 'NotifyAssignedUser', 'Stage', 'Exit'].map(flowStencil) },
   { id: 'flow-logic',       label: 'Logic',         components: ['Assignment', 'Decision', 'SplitByDate', 'SplitByFieldValue', 'Loop', 'Transform', 'PathExperiment', 'PersonalizePaths', 'CollectionSort', 'CollectionFilter', 'Wait', 'WaitUntilDate', 'WaitUntilEvent', 'WaitForConditions', 'EinsteinDecision', 'DetermineCrmRecord'].map(flowStencil) },
   { id: 'flow-data',        label: 'Data',          components: ['GetRecords', 'CreateRecords', 'UpdateRecords', 'DeleteRecords', 'Rollback'].map(flowStencil) },
+  // The nodes of a Data 360 batch data transform (1.28.2), in the order the transform canvas offers them.
+  { id: 'flow-transform',   label: 'Data 360 Transform', components: ['DtInput', 'DtFilter', 'DtTransform', 'DtAppend', 'DtJoin', 'DtAggregate', 'DtUpdate', 'DtOutput'].map(flowStencil) },
   { id: 'flow-generic',     label: 'Generic Shapes', components: GENERIC_SHAPES },
 ];
 

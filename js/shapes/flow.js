@@ -19,8 +19,8 @@
 // NB per-kind keys avoid JointJS built-in cell attributes (source/target/vertices/router) — `transformTarget`,
 // not `target`, so a change-listener never misfires on a link's endpoint change (caught in S1 e2e).
 
-import { portGroups, portItems } from './ports.js?v=1.28.1';
-import { getIconDataUri } from '../icons.js?v=1.28.1';
+import { portGroups, portItems } from './ports.js?v=1.28.2';
+import { getIconDataUri } from '../icons.js?v=1.28.2';
 
 // Uniform card size for every element (decision #8/S1: "Uniform default size for all classes"). MUST equal the
 // DEFAULT_SIZES entries in properties/type-meta.js or "Auto Size" snaps to a different box.
@@ -44,6 +44,15 @@ const C = {
   // NOT measured - Placeholder has no Flow Builder counterpart to read a colour from. A deliberate neutral grey:
   // it must read as "no category yet", so it cannot borrow any section's colour without implying a section.
   placeholder: '#747474',
+  // Data 360 batch TRANSFORM nodes (1.28.2), measured from the owner's screenshot of the transform canvas
+  // (2026-11-30, averaged over several nodes of each kind). Update is not on that canvas: it borrows Aggregate's.
+  dtInput:     '#3ABCC6', // teal circle
+  dtFilter:    '#0A73AF', // dark blue square
+  dtTransform: '#1785E5', // blue square
+  dtAppend:    '#FA8868', // coral diamond
+  dtJoin:      '#F8AF54', // amber diamond
+  dtAggregate: '#5F84D8', // indigo square
+  dtOutput:    '#A96BDE', // purple circle
 };
 
 // The single source of truth. cls → class suffix (df.Flow<cls>); icon → SLDS symbol id (standard sprite unless
@@ -116,6 +125,19 @@ export const FLOW_ELEMENTS = [
   // nothing and continue", not "undefined", and inventing an element that is absent from the org would
   // misrepresent the very thing an imported diagram exists to document.
   { cls: 'Placeholder',          label: 'Placeholder',                      icon: 'question_mark',        accent: C.placeholder, meta: '(UI-only)',          fields: [], dashed: true },
+  // ── Data 360 batch transform (1.28.2) ────────────────────────────────────
+  // Not Flow Builder elements: the nodes of a Data 360 batch data transform, drawn on the Flow canvas because a
+  // transform is the same kind of picture (typed steps joined by connectors). Shape, colour and glyph follow the
+  // transform canvas: circles for Input and Output, diamonds for Append and Join, squares for the rest. `utility-*`
+  // icons are the utility sprite's glyph where the standard sprite holds the same id (js/icons.js).
+  { cls: 'DtInput',              label: 'Input',                            icon: 'utility-data_lake_objects', accent: C.dtInput, meta: 'transform: load', fields: ['object'], round: true, iconSize: 18 },
+  { cls: 'DtFilter',             label: 'Filter',                           icon: 'filter',               accent: C.dtFilter,    meta: 'transform: filter', fields: [] },
+  { cls: 'DtTransform',          label: 'Transform',                        icon: 'magicwand',            accent: C.dtTransform, meta: 'transform: formula and other transformations', fields: [] },
+  { cls: 'DtAppend',             label: 'Append',                           icon: 'jump_to_right',        accent: C.dtAppend,    meta: 'transform: appendV2', fields: [], diamond: true },
+  { cls: 'DtJoin',               label: 'Join',                             icon: 'join',                 accent: C.dtJoin,      meta: 'transform: join',   fields: [], diamond: true },
+  { cls: 'DtAggregate',          label: 'Aggregate',                        icon: 'utility-aggregate',    accent: C.dtAggregate, meta: 'transform: aggregate', fields: [] },
+  { cls: 'DtUpdate',             label: 'Update',                           icon: 'replace',              accent: C.dtAggregate, meta: 'transform: update', fields: [] },
+  { cls: 'DtOutput',             label: 'Output',                           icon: 'utility-data_lake_objects', accent: C.dtOutput, meta: 'transform: outputD360', fields: ['object'], round: true, iconSize: 18 },
   // NB: Recommendation Assignment + Custom Error were REMOVED (2026-07-19, owner) - their icons couldn't be found
   // in Salesforce to verify; re-add when a real export confirms them.
 ];
@@ -132,7 +154,8 @@ export function registerFlow() {
     // The 32px chip sits at x=8 (centre x=24). Square element icons fill a 24px box; the ROUND terminal nodes
     // (Start/End) take a SMALLER 14px glyph so the white shape reads as a small square/triangle inside the circle
     // (matching Flow Builder), and `iconDx` optically re-centres an asymmetric glyph (the play triangle).
-    const iconSz = el.round ? 14 : 24;
+    // A DIAMOND chip (Data 360 Append / Join) is a 24px square turned 45 degrees, so its glyph is smaller too.
+    const iconSz = el.iconSize || (el.round ? 14 : el.diamond ? 16 : 24);
     const iconX = 24 - iconSz / 2 + (el.iconDx || 0);
     const iconY = `calc(0.5 * h - ${iconSz / 2})`;
     joint.dia.Element.define(
@@ -153,7 +176,11 @@ export function registerFlow() {
             // `_origBorder` and restores it losslessly on None - see SHAPE_STATE_STYLES in properties.js.
             ...(el.dashed ? { strokeDasharray: '6 4' } : {}),
           },
-          iconChip: {
+          iconChip: el.diamond ? {
+            // Turned about its OWN centre (transform-box), so it stays centred whatever height the card is given.
+            x: 12, y: 'calc(0.5 * h - 12)', width: 24, height: 24, rx: 3, ry: 3, fill: el.accent,
+            style: { transformBox: 'fill-box', transformOrigin: 'center', transform: 'rotate(45deg)' },
+          } : {
             x: 8, y: 'calc(0.5 * h - 16)', width: 32, height: 32,
             rx: el.round ? 16 : 8, ry: el.round ? 16 : 8,   // round → full circle (Start/End); else element squircle
             fill: el.accent,

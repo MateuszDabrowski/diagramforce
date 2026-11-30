@@ -1,27 +1,27 @@
 // Toolbar — wires all button clicks to module actions
 // Also keeps undo/redo button states in sync
 
-import { diagramEmbedsImages } from './image-component.js?v=1.28.1';
-import { showToast, trapFocus, buildModal } from './feedback.js?v=1.28.1';
-import { resizeDataObjectToFit } from './components.js?v=1.28.1';
-import { isAutoSizingEnabled, setAutoSizingEnabled, refitAllParents, isConnectorGroupingEnabled, setConnectorGroupingEnabled, rerouteAllLinks, isCrossingBumpsEnabled, setCrossingBumpsEnabled, isFocusDimmingEnabled, setFocusDimmingEnabled, isGridVisible, DATAMODEL_COLUMN_GAP } from './canvas.js?v=1.28.1';
-import { escHtml, compareSemver } from './util.js?v=1.28.1';
+import { diagramEmbedsImages } from './image-component.js?v=1.28.2';
+import { showToast, trapFocus, buildModal } from './feedback.js?v=1.28.2';
+import { resizeDataObjectToFit } from './components.js?v=1.28.2';
+import { isAutoSizingEnabled, setAutoSizingEnabled, refitAllParents, isConnectorGroupingEnabled, setConnectorGroupingEnabled, rerouteAllLinks, isCrossingBumpsEnabled, setCrossingBumpsEnabled, isFocusDimmingEnabled, setFocusDimmingEnabled, isGridVisible, DATAMODEL_COLUMN_GAP } from './canvas.js?v=1.28.2';
+import { escHtml, compareSemver } from './util.js?v=1.28.2';
 // The version, via the persistence CONTEXT leaf rather than persistence.js itself: persistence.js imports the
 // toolbar, so importing it back here would close a cycle. context.js has zero imports by design.
-import { pctx } from './persistence/context.js?v=1.28.1';
-import { showWhatsNewNow } from './whats-new.js?v=1.28.1';
-import { openDiagnosticsModal } from './toolbar/diagnostics-report.js?v=1.28.1';
-import { kbd, SHORTCUT_GROUPS, MOUSE_TIPS, RIGHT_CLICK_TIPS } from './keyboard.js?v=1.28.1';
-import { tctx, btn, setupDropdown } from './toolbar/context.js?v=1.28.1';
-import { setupSyncControl } from './toolbar/sync-control.js?v=1.28.1';
-import { showLoadManagerModal, showLoadModal, showDriveLibraryModal, showPasteImportModal, initWindowFileDrop } from './toolbar/load-manager.js?v=1.28.1';
-import { showSaveManagerModal } from './toolbar/save-manager.js?v=1.28.1';
-import { setShapeStateApplier, compareActiveWithTab, openReviewPicker } from './toolbar/review.js?v=1.28.1';
+import { pctx } from './persistence/context.js?v=1.28.2';
+import { showWhatsNewNow } from './whats-new.js?v=1.28.2';
+import { openDiagnosticsModal } from './toolbar/diagnostics-report.js?v=1.28.2';
+import { kbd, SHORTCUT_GROUPS, MOUSE_TIPS, RIGHT_CLICK_TIPS } from './keyboard.js?v=1.28.2';
+import { tctx, btn, setupDropdown } from './toolbar/context.js?v=1.28.2';
+import { setupSyncControl } from './toolbar/sync-control.js?v=1.28.2';
+import { showLoadManagerModal, showLoadModal, showDriveLibraryModal, showPasteImportModal, initWindowFileDrop } from './toolbar/load-manager.js?v=1.28.2';
+import { showSaveManagerModal } from './toolbar/save-manager.js?v=1.28.2';
+import { setShapeStateApplier, compareActiveWithTab, openReviewPicker } from './toolbar/review.js?v=1.28.2';
 // Re-export for app.js: setShapeStateApplier (app.js:144) + compareActiveWithTab (app.js:170, optional-chained - a missing re-export silently kills tab right-click Compare).
-export { setShapeStateApplier, compareActiveWithTab } from './toolbar/review.js?v=1.28.1';
-import { setViewMode, updateDisplayMenuVisibility, updateDisplayToggleLabels, updateGanttToggleLabels, updateSequenceToggleLabels, refreshDisplayDotIndicator, refreshViewMenuState, isDisplayFlagOn, applyDisplayFlagToAll, dataObjectsAllCollapsed, getGanttTimelineSetting, applyToAllGanttTimelines } from './toolbar/display-options.js?v=1.28.1';
-import { startFlowAnimation, stopFlowAnimation } from './toolbar/flow-animation.js?v=1.28.1';
-import { noteError } from './diagnostics.js?v=1.28.1';
+export { setShapeStateApplier, compareActiveWithTab } from './toolbar/review.js?v=1.28.2';
+import { setViewMode, updateDisplayMenuVisibility, updateDisplayToggleLabels, updateGanttToggleLabels, updateSequenceToggleLabels, refreshDisplayDotIndicator, refreshViewMenuState, isDisplayFlagOn, applyDisplayFlagToAll, dataObjectsAllCollapsed, getGanttTimelineSetting, applyToAllGanttTimelines } from './toolbar/display-options.js?v=1.28.2';
+import { startFlowAnimation, stopFlowAnimation } from './toolbar/flow-animation.js?v=1.28.2';
+import { noteError } from './diagnostics.js?v=1.28.2';
 
 let modules = {};
 // The diagram type's own Auto Layout, as the View menu offers it (set in init; null before it). The suggestion prompt
@@ -828,8 +828,10 @@ function openAiModal() {
     </details>`;
   };
   // The main route: what the plugin does, then three steps with the one thing to type, and a Copy button for it.
-  // "Updates come through the marketplace", not "automatic": Claude Code leaves auto-update off for a marketplace
-  // that is not Anthropic's until the user turns it on.
+  // Not "automatic": Claude Code leaves auto-update off for a marketplace that is not Anthropic's, and Claude Desktop
+  // (measured 2026-11-30, on two accounts) kept a 1.27.3 install as "On latest version" after 1.28.1 shipped, through a
+  // restart. Removing the plugin and adding the marketplace again installed 1.28.1. The owner expects that to be a delay
+  // or an early bug, not the design, so re-adding is the FALLBACK here, not the method; 1.28.2 tests whether it arrives.
   const market = `
     <section class="df-ai__item df-ai__item--main">
       <h3 class="df-ai__title">Build diagrams with Claude</h3>
@@ -839,7 +841,7 @@ function openAiModal() {
         <li>Enter <code class="df-ai__code">${escHtml(AI_MARKETPLACE)}</code></li>
         <li>Install <strong>Diagramforce</strong>.</li>
       </ol>
-      <p class="df-ai__blurb">New releases then reach you through the marketplace, with no file to download again.<span class="df-ai__cc"> In Claude Code, run <code class="df-ai__code">claude plugin marketplace add ${escHtml(AI_MARKETPLACE)}</code> and turn on auto-update for it in /plugin.</span></p>
+      <p class="df-ai__blurb">The marketplace always holds the latest release, so there is no file to download.<span class="df-ai__desk"> If Claude stays on an older version, remove Diagramforce and add the marketplace again. In Claude Code, run <code class="df-ai__code">claude plugin marketplace add ${escHtml(AI_MARKETPLACE)}</code>, then update with <code class="df-ai__code">claude plugin update diagramforce@mateuszdabrowski</code>.</span></p>
       <div class="df-ai__actions">
         <a class="df-ai__view" href="https://github.com/${escHtml(AI_MARKETPLACE)}" target="_blank" rel="noopener">View on GitHub</a>
         <button type="button" class="df-modal__btn df-modal__btn--accent df-ai__copy">Copy marketplace</button>
@@ -886,6 +888,10 @@ const SF_META = [
   {
     title: 'Context Definitions',
     blurb: 'Fetch one context definition with a single REST call and paste it into Load. You get the objects each mapping reads, the context nodes with every attribute\'s tags, and a connector for each attribute mapping. Choose the mappings to show, Quote and Order side by side for example.',
+  },
+  {
+    title: 'Data 360 Transforms',
+    blurb: 'Fetch one batch data transform with a single REST call and paste it into Load. You get a Flow diagram with a card per step, laid out as on the transform canvas: inputs, filters, transforms, appends, joins, aggregates and outputs, each card holding its settings, such as filter conditions, join keys and formulas.',
   },
   {
     title: 'Data 360 Mappings',
