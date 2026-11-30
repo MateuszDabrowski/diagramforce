@@ -1,13 +1,13 @@
 // Load manager (CLEANUP S4) — the Load Manager modal (Browser / Drive library / File / Paste-import panes) + its row/expiry/type helpers + the mermaid type map. Reads tctx.modules; imports showSaveManagerModal (save-manager) + renderDriveSignIn (context) - one-way slice edges.
-import { buildModal, confirmModal, showError, showToast } from '../feedback.js?v=1.28.1';
-import { dedupeSharedInWorkingCopies, isDeviceOnly, listedFileNotOwned } from '../persistence/drive-sync-logic.js?v=1.28.1';
-import { SPLIT_CHEVRON_SVG, bindSplitHeads, deviceOnlyChipHtml, driveChipsHtml, groupSelectHtml, refreshSplitTableCounts, setTriStateCheckbox, sharePillHtml, splitTableHeadHtml, storageRowHtml, tabRowChipsHtml } from '../storage-ui.js?v=1.28.1';
-import { countDiagramShapes, escHtml, formatBytes, formatRelativeTime, gaugeLevel, isViewForkTab, tabInGroup } from '../util.js?v=1.28.1';
-import { btn, renderDriveSignIn, tctx } from './context.js?v=1.28.1';
-import { showSaveManagerModal } from './save-manager.js?v=1.28.1';
-import { pickerBlockedInSlot, SLOT_PICKER_NOTE } from '../persistence/host-env.js?v=1.28.1';
-import { isPresenting, exit as exitPresent } from '../present.js?v=1.28.1';
-import { noteError } from '../diagnostics.js?v=1.28.1';
+import { buildModal, confirmModal, showError, showToast } from '../feedback.js?v=1.28.2';
+import { dedupeSharedInWorkingCopies, isDeviceOnly, listedFileNotOwned } from '../persistence/drive-sync-logic.js?v=1.28.2';
+import { SPLIT_CHEVRON_SVG, bindSplitHeads, deviceOnlyChipHtml, driveChipsHtml, groupSelectHtml, refreshSplitTableCounts, setTriStateCheckbox, sharePillHtml, splitTableHeadHtml, storageRowHtml, tabRowChipsHtml } from '../storage-ui.js?v=1.28.2';
+import { countDiagramShapes, escHtml, formatBytes, formatRelativeTime, gaugeLevel, isViewForkTab, tabInGroup } from '../util.js?v=1.28.2';
+import { btn, renderDriveSignIn, tctx } from './context.js?v=1.28.2';
+import { showSaveManagerModal } from './save-manager.js?v=1.28.2';
+import { pickerBlockedInSlot, SLOT_PICKER_NOTE } from '../persistence/host-env.js?v=1.28.2';
+import { isPresenting, exit as exitPresent } from '../present.js?v=1.28.2';
+import { noteError } from '../diagnostics.js?v=1.28.2';
 
 function formatImportSummary({ opened = 0, imported = 0, skipped = 0, templates = 0, templatesSkipped = 0, templatesFull = 0, templatesInvalid = 0 } = {}) {
   const noun = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -570,6 +570,7 @@ export async function openDroppedFile(f, close) {
   else if (P.looksLikeRoleQueryJson?.(text)) await P.loadRoleHierarchy(text, base);
   else if (P.looksLikeObjectsQueryJson?.(text)) await P.loadObjectsSource(text, base);
   else if (P.looksLikeContextJson?.(text)) await P.loadContextDefinition(text, base);
+  else if (P.looksLikeTransformJson?.(text)) await P.loadDataTransform(text, base);
   else if (looksLikeJson(text)) {
     // Gated as the Paste box gates it (review D8): a JSON that is no diagram says so, instead of the Compatibility
     // Warning its missing appVersion raised first, then "No graph data found".
@@ -591,7 +592,7 @@ const notOpenable = (name) => `Could not open "${name}": it is not a Diagramforc
 function isSalesforceText(text) {
   const P = tctx.modules.persistence;
   return !!(P.isFlowSourceText?.(text) || P.looksLikeMappingJson?.(text) || P.looksLikeDataGraphJson?.(text) || P.looksLikeRoleQueryJson?.(text)
-    || P.looksLikeObjectsQueryJson?.(text) || P.looksLikeContextJson?.(text));
+    || P.looksLikeObjectsQueryJson?.(text) || P.looksLikeContextJson?.(text) || P.looksLikeTransformJson?.(text));
 }
 
 /** The File tab with Replace current tab ticked: the picked file replaces the open tab's content, as a paste does,
@@ -733,7 +734,7 @@ function renderFileLoadPane({ pane, footer, close, replaceState }) {
     <div class="df-load-file" tabindex="0" role="button" aria-label="Choose a file or drop it here">
       <svg class="df-load-file__icon" aria-hidden="true"><use href="#upload"></use></svg>
       <p class="df-load-file__title">Drop a diagram file here, or click to choose</p>
-      <p class="df-load-file__sub">A Diagramforce <strong>.dgf</strong> or <strong>.json</strong> export - single diagram, group bundle, or templates.<br>Or Salesforce metadata: a Flow (<strong>.flow-meta.xml</strong> or its Tooling API JSON), Data 360 mappings, a Data 360 data graph, a role hierarchy query result, a FieldDefinition query result for objects, Data 360 DMO metadata, or a context definition.<br>Or Mermaid source: a <strong>.mmd</strong> file.</p>
+      <p class="df-load-file__sub">A Diagramforce <strong>.dgf</strong> or <strong>.json</strong> export - single diagram, group bundle, or templates.<br>Or Salesforce metadata: a Flow (<strong>.flow-meta.xml</strong> or its Tooling API JSON), Data 360 mappings, a Data 360 data graph, a role hierarchy query result, a FieldDefinition query result for objects, Data 360 DMO metadata, a context definition, or a Data 360 batch transform.<br>Or Mermaid source: a <strong>.mmd</strong> file.</p>
       <input type="file" class="df-load-file__input" accept=".dgf,.json,.xml,.mmd,.mermaid,.txt,application/json,text/xml" hidden>
     </div>`;
   // Replace current tab (only while the open tab has content): the picked file replaces its content in place.
@@ -879,6 +880,21 @@ function renderPasteLoadPane({ pane, footer, close, replaceState }) {
             </div>
           </div>
         </div>
+        <div class="df-paste-modal__fmt" data-fmt="transform">
+          <button type="button" class="df-paste-modal__fmt-head" aria-expanded="false">
+            <span class="df-paste-modal__fmt-title">Data 360 transform</span>
+            <span class="df-paste-modal__fmt-lead">A batch data transform</span>
+            <svg class="df-paste-modal__fmt-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 L6 8 L9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="df-paste-modal__fmt-detected" aria-live="polite"></div>
+          <div class="df-paste-modal__fmt-body" hidden>
+            <div class="df-paste-modal__fmt-sub">Becomes a Flow diagram with a card per step, laid out as on the transform canvas: inputs, filters, transforms, appends, joins, aggregates and outputs, each with its settings.</div>
+            <div class="df-paste-modal__fmt-how"><strong>How to get it.</strong> One <strong>GET</strong> with the Salesforce CLI (<code>sf api request rest</code>) or in <a href="https://workbench.developerforce.com" target="_blank" rel="noopener">Workbench</a> <strong>REST Explorer</strong>, naming the transform:
+              <code class="df-paste-modal__url">${escHtml(tctx.modules.persistence.TRANSFORM_REQUEST_EXAMPLE || '')}</code>
+              <span class="df-paste-modal__fmt-note">Paste the whole response. List your transforms with <code>/services/data/v64.0/ssot/data-transforms</code>. Streaming transforms are SQL and are not drawn.</span>
+            </div>
+          </div>
+        </div>
         <div class="df-paste-modal__fmt" data-fmt="mermaid">
           <button type="button" class="df-paste-modal__fmt-head" aria-expanded="false">
             <span class="df-paste-modal__fmt-title">Mermaid <span class="df-badge df-badge--beta">Beta</span></span>
@@ -983,13 +999,19 @@ function renderPasteLoadPane({ pane, footer, close, replaceState }) {
       const c = tctx.modules.persistence.describeContextJson?.(t);
       return { kind: 'context', name: c?.name || 'Context definition', mappings: (c?.mappings || []).filter((m) => m.rows).length, nodes: c?.nodes || 0 };
     }
+    // A Data 360 BATCH TRANSFORM (1.28.2): one transform's GET. A streaming or hidden system one is recognised but
+    // refused here, with the reason, rather than falling through to "not recognised".
+    if (tctx.modules.persistence.looksLikeTransformJson?.(t)) {
+      const x = tctx.modules.persistence.describeTransformJson?.(t) || {};
+      return x.error ? { kind: 'error', error: x.error } : { kind: 'transform', label: x.label || 'Data transform', cards: x.cards || 0 };
+    }
     if (t[0] === '{' || t[0] === '[') {
       const d = tctx.modules.persistence.describePastedJSON(t);
       return d.ok ? { kind: 'json', rawType: d.rawType, diagramType: d.diagramType, single: !!d.single, typed: !!d.typed } : { kind: 'error', error: d.error };
     }
     const v = tctx.modules.mermaidImport.validateMermaid(t);
     if (v.ok) return { kind: 'mermaid', mtype: v.type };
-    return { kind: 'error', error: 'Not recognised as Diagramforce JSON, a Salesforce Flow, Data 360 mappings, a Data 360 data graph, a role hierarchy, Salesforce objects, a context definition, or a supported Mermaid diagram.' };
+    return { kind: 'error', error: 'Not recognised as Diagramforce JSON, a Salesforce Flow, Data 360 mappings, a Data 360 data graph, a role hierarchy, Salesforce objects, a context definition, a Data 360 transform, or a supported Mermaid diagram.' };
   };
   const validate = () => {
     resetHighlight();
@@ -1049,6 +1071,13 @@ function renderPasteLoadPane({ pane, footer, close, replaceState }) {
       if (det) det.textContent = `${d.objects} ${d.source === 'dmo' ? 'DMOs' : 'objects'}, ${d.fields} fields → Data Model`;
       return;
     }
+    if (d.kind === 'transform') {
+      const col = pane.querySelector('.df-paste-modal__fmt[data-fmt="transform"]');
+      col?.classList.add('is-on');
+      const det = col?.querySelector('.df-paste-modal__fmt-detected');
+      if (det) det.textContent = `${d.label}: ${d.cards} step${d.cards === 1 ? '' : 's'} → Flow`;
+      return;
+    }
     if (d.kind === 'context') {
       const col = pane.querySelector('.df-paste-modal__fmt[data-fmt="context"]');
       col?.classList.add('is-on');
@@ -1098,6 +1127,7 @@ function renderPasteLoadPane({ pane, footer, close, replaceState }) {
     else if (mode === 'roles') ok = await tctx.modules.persistence.loadRoleHierarchy(input.value, null, { includePortal: !!portalCb?.checked });
     else if (mode === 'objects') ok = await tctx.modules.persistence.loadObjectsSource(input.value, null);
     else if (mode === 'context') ok = await tctx.modules.persistence.loadContextDefinition(input.value, null);
+    else if (mode === 'transform') ok = await tctx.modules.persistence.loadDataTransform(input.value, null);
     else if (mode === 'json') ok = await tctx.modules.persistence.loadJSONText(input.value, 'Pasted');
     else if (mode === 'mermaid') ok = tctx.modules.mermaidImport.importMermaidText(input.value, { target: mtargetSel?.value });
     if (ok) close();

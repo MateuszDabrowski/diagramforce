@@ -2,7 +2,7 @@
 // Loads self-hosted SVG sprite files, inlines them into the page,
 // and provides a searchable catalog of all available icons.
 
-import { sanitizeCssColor } from './util.js?v=1.28.1';
+import { sanitizeCssColor } from './util.js?v=1.28.2';
 
 const SPRITE_CATEGORIES = ['standard', 'utility', 'action', 'custom', 'doctype'];
 const iconRegistry = []; // [{ category, name, id }]
@@ -39,7 +39,11 @@ export async function init() {
       const symbols = svg.querySelectorAll('symbol');
       const seenIds = new Set(iconRegistry.map(i => i.id));
       symbols.forEach(sym => {
-        if (seenIds.has(sym.id)) return; // skip duplicates across sprites
+        // A duplicate id across sprites keeps the FIRST sprite's symbol for that id (standard wins). The later one
+        // was unreachable - getElementById returns the first - so it is renamed `<category>-<id>` instead, which
+        // keeps the glyph addressable without listing it twice in the icon picker. The Data 360 transform cards use
+        // `utility-data_lake_objects` and `utility-aggregate`, whose utility glyphs match the Data 360 canvas.
+        if (seenIds.has(sym.id)) { sym.id = `${category}-${sym.id}`; aliasIds.push(sym.id); return; }
         seenIds.add(sym.id);
         iconRegistry.push({
           category,
@@ -102,6 +106,9 @@ export function registerStencilIcons(stencilSvgs) {
 // box and computes a cropped viewBox with consistent ~15% padding so all icons
 // appear the same visual size when rendered at the same pixel dimensions.
 const normalizedViewBoxes = new Map();
+// Symbols renamed `<category>-<id>` at load (a duplicate id; see loadIcons). Not in the picker's registry, but drawn by
+// id (the Data 360 transform cards), so the viewBox pass must fit them like every other symbol.
+const aliasIds = [];
 
 // Writes, then reads, then writes: every clone goes in first and every getBBox runs after, so the browser lays the
 // clones out once. Measuring one clone at a time (via innerHTML) forced a fresh layout per icon, about 1,500 at boot
@@ -116,7 +123,7 @@ export function normalizeViewBoxes() {
   svg.style.cssText = 'position:absolute;left:-9999px;top:-9999px;overflow:hidden';
 
   const probes = [];
-  for (const icon of iconRegistry) {
+  for (const icon of [...iconRegistry, ...aliasIds.map((id) => ({ id }))]) {
     const sym = document.getElementById(icon.id);
     if (!sym) continue;
     const box = document.createElementNS(NS, 'svg');

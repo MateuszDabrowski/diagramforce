@@ -283,6 +283,13 @@
   border-radius: 50%;
   padding: 4px;
 }
+/* Data 360 transform Append / Join: a diamond chip, its glyph turned back upright. */
+.df-stencil__item-icon--diamond {
+  transform: rotate(45deg) scale(0.78);
+  border-radius: 3px;
+  padding: 4px;
+}
+.df-stencil__item-icon--diamond svg { transform: rotate(-45deg); }
 /* The play triangle's bbox-centre sits left of its optical centre; nudge it right (the canvas card does the
    same via iconDx, but the stencil <use> can't). Applies only to the Start triangle, not the End square. */
 .df-stencil__item-icon--tri svg {

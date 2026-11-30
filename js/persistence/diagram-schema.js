@@ -154,6 +154,8 @@ export const ALLOWED_CELL_TYPES = new Set([
   'df.FlowRollback',
   'df.FlowStage',
   'df.FlowPlaceholder',
+  // Data 360 batch transform nodes (1.28.2), on the Flow canvas
+  'df.FlowDtInput', 'df.FlowDtFilter', 'df.FlowDtTransform', 'df.FlowDtAppend', 'df.FlowDtJoin', 'df.FlowDtAggregate', 'df.FlowDtUpdate', 'df.FlowDtOutput',
   // Generic (df.* net-new shapes; sf.* legacy kept for save back-compat)
   'df.Pill', 'df.Legend', 'df.Table', 'df.Placeholder', 'df.Venn',
   // JointJS link

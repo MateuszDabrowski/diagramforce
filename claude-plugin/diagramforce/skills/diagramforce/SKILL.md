@@ -217,7 +217,7 @@ Envelope:
 ```json
 {
   "version": 1,
-  "appVersion": "1.28.1",
+  "appVersion": "1.28.2",
   "title": "Human-readable diagram name",
   "diagramType": "architecture",
   "graph": { "cells": [ /* elements first, then links */ ] }
@@ -674,6 +674,22 @@ node scripts/validate-diagram.mjs diagram.json
 
 With no `--mappings` it draws the definition's default mapping. The same response pastes into the app's **Load** dialog,
 which asks which mappings to draw.
+
+### DATA 360 BATCH TRANSFORMS
+
+A batch data transform becomes a `flow` diagram: a card per step (`df.FlowDt*`: Input, Filter, Transform, Append, Join,
+Aggregate, Update, Output) laid out as on the transform canvas, left to right, each card holding its settings (filter
+conditions, formulas, join keys, aggregations, the output's write mode). One GET carries the whole transform:
+
+```bash
+sf api request rest "/services/data/v64.0/ssot/data-transforms" -o <org>              # which transforms exist
+sf api request rest "/services/data/v64.0/ssot/data-transforms/<name>" -o <org> > tx.json
+node scripts/transform-to-diagramforce.mjs tx.json diagram.json
+node scripts/validate-diagram.mjs diagram.json
+```
+
+Only BATCH transforms draw: a STREAMING one is SQL, and a system one (`cdp_sys_...`, `STL_HIDDEN`) has no steps; the
+script says which. The same response pastes into the app's **Load** dialog (the Data 360 transform card).
 
 ### One retrieve, two importers
 

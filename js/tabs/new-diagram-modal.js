@@ -3,12 +3,12 @@
 // from tbctx.modules + the forward-refs (importDiagramAsTab/setTabGroup/createDiagramOfType/getGroup) at CALL
 // time; never imports the facade back.
 
-import { EMBED } from '../embed-flag.js?v=1.28.1';
-import { tbctx } from './context.js?v=1.28.1';
-import { DIAGRAM_TYPES } from './diagram-types.js?v=1.28.1';
-import { getOfficialTemplates, loadOfficialTemplate, renderOfficialThumbnail } from '../official-templates.js?v=1.28.1';
-import { normalizeDiagramType } from '../persistence.js?v=1.28.1';
-import { showError, trapFocus } from '../feedback.js?v=1.28.1';
+import { EMBED } from '../embed-flag.js?v=1.28.2';
+import { tbctx } from './context.js?v=1.28.2';
+import { DIAGRAM_TYPES } from './diagram-types.js?v=1.28.2';
+import { getOfficialTemplates, loadOfficialTemplate, renderOfficialThumbnail } from '../official-templates.js?v=1.28.2';
+import { normalizeDiagramType } from '../persistence.js?v=1.28.2';
+import { showError, trapFocus } from '../feedback.js?v=1.28.2';
 
 /** Close the open New Diagram modal the way its own close does (focus trap released, focus restored). Use this, not
  *  `.remove()`: a removed overlay whose trap stayed on the stack would keep Tab wrapping into a detached dialog. */
