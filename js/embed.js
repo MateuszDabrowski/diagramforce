@@ -12,7 +12,7 @@
 //   - the address is kept (share-orchestration.js stripAddress), so the frame survives a reload;
 //   - the theme follows the OS, or the host page's `&theme=light|dark` (theme-boot.js).
 // "Open in Diagramforce" opens the same diagram in the full editor, in a new tab.
-import { EMBED } from './embed-flag.js?v=1.29.0';
+import { EMBED } from './embed-flag.js?v=1.29.2';
 
 export { EMBED };
 

@@ -4,11 +4,11 @@
 //
 // The translation is transform-convert.js, shared with the Claude plugin's CLI. Nothing to ask: a transform is drawn
 // whole, so this module only reads the paste, says what it holds, and toasts what was drawn.
-import { looksLikeDataTransformJson, describeDataTransform, transformToDiagram } from './transform-convert.js?v=1.29.0';
-import { stripHttpPreamble } from './flow-xml.js?v=1.29.0';
-import { loadJSONText } from './json-pipeline.js?v=1.29.0';
-import { pctx } from './context.js?v=1.29.0';
-import { showToast } from '../feedback.js?v=1.29.0';
+import { looksLikeDataTransformJson, describeDataTransform, transformToDiagram } from './transform-convert.js?v=1.29.2';
+import { stripHttpPreamble } from './flow-xml.js?v=1.29.2';
+import { loadJSONText } from './json-pipeline.js?v=1.29.2';
+import { pctx } from './context.js?v=1.29.2';
+import { showToast } from '../feedback.js?v=1.29.2';
 
 /** The request the Load dialog's format card quotes. */
 export const TRANSFORM_REQUEST_EXAMPLE = '/services/data/v64.0/ssot/data-transforms/<name>';

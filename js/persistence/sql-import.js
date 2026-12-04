@@ -1,10 +1,10 @@
 // sql-import.js - the Load dialog's SQL route (1.29.0): a pasted, picked or dropped SQL query becomes a Data Mapping of
 // its tables, columns and joins with the join Venn beside it (sql-convert.js).
-import { looksLikeSql, readQueryLineage } from '../sql-lineage.js?v=1.29.0';
-import { buildSqlDiagram } from './sql-convert.js?v=1.29.0';
-import { loadJSONText } from './json-pipeline.js?v=1.29.0';
-import { pctx } from './context.js?v=1.29.0';
-import { showToast } from '../feedback.js?v=1.29.0';
+import { looksLikeSql, readQueryLineage } from '../sql-lineage.js?v=1.29.2';
+import { buildSqlDiagram } from './sql-convert.js?v=1.29.2';
+import { loadJSONText } from './json-pipeline.js?v=1.29.2';
+import { pctx } from './context.js?v=1.29.2';
+import { showToast } from '../feedback.js?v=1.29.2';
 
 export const looksLikeSqlText = (text) => looksLikeSql(text);
 

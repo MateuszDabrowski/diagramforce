@@ -208,7 +208,9 @@ function conditionReader(toks, byRef, keyColumns) {
 /**
  * The OUTER query's FROM (the first FROM at parenthesis depth 0: a CTE's or a subquery's sits deeper): its tables in
  * order, each later one's join kind ('inner' | 'left' | 'right' | 'full' | 'cross' | 'comma') and ON span ({ s, e }
- * token indexes, or null), `from` the FROM's index and `end` the index after the FROM clause. Or { error } with a code
+ * token indexes, or null), `clauses` each join's whole condition with its keyword (ON ... or USING (...), { s, e }, or
+ * null: the join caption prints it), `starts` each table's first token (its JOIN or comma for a later one), `from` the
+ * FROM's index and `end` the index after the FROM clause. Or { error } with a code
  * - 'nofrom', 'notable', 'group' (a join in parentheses), 'apply', 'joinnotable', 'nojoin' (with the `word`) - that
  * each caller words for itself. Shared by the join Venn (readJoinQuery) and the SQL lineage (sql-lineage.js).
  */
@@ -221,7 +223,7 @@ export function readFrom(toks) {
     else if (depth === 0 && isWord(tk, 'FROM')) { from = i; break; }
   }
   if (from < 0) return { error: 'nofrom' };
-  const tables = [], kinds = [], ons = [];
+  const tables = [], kinds = [], ons = [], clauses = [], starts = [from + 1];
   const isGroup = (i) => isOp(toks[i], '(') && !(toks[i + 1]?.t === 'word' && ['SELECT', 'WITH'].includes(toks[i + 1].up));
   let i = from + 1;
   if (isGroup(i)) return { error: 'group' };
@@ -234,6 +236,7 @@ export function readFrom(toks) {
     if (tk.t === 'word' && CLAUSE_END.has(tk.up)) break;
     if (isWord(tk, 'CROSS', 'OUTER') && isWord(toks[i + 1], 'APPLY')) return { error: 'apply' };
     let kind = null;
+    const start = i;
     if (tk.t === 'op' && tk.v === ',') { kind = 'comma'; i++; }
     else if (tk.t === 'word' && JOIN_WORDS.has(tk.up)) {
       // [NATURAL] [INNER | CROSS | LEFT [OUTER] | RIGHT [OUTER] | FULL [OUTER]] JOIN
@@ -250,10 +253,11 @@ export function readFrom(toks) {
     if (isGroup(i)) return { error: 'group' };
     const ref = readTableRef(toks, i);
     if (!ref) return { error: 'joinnotable' };
-    tables.push(ref.ref); kinds.push(kind); i = ref.i;
-    let on = null;
+    tables.push(ref.ref); kinds.push(kind); starts.push(start); i = ref.i;
+    let on = null, clause = null;
+    const kw = i;
     // The join's condition: ON <expr> or USING (...), up to the next join, comma, clause or the end.
-    if (isWord(toks[i], 'USING')) { i++; if (isOp(toks[i], '(')) i = skipParens(toks, i); }
+    if (isWord(toks[i], 'USING')) { i++; if (isOp(toks[i], '(')) i = skipParens(toks, i); clause = { s: kw, e: i }; }
     else if (isWord(toks[i], 'ON')) {
       i++;
       const s = i;
@@ -265,10 +269,11 @@ export function readFrom(toks) {
         i++;
       }
       on = { s, e: i };
+      clause = { s: kw, e: i };
     }
-    ons.push(on);
+    ons.push(on); clauses.push(clause);
   }
-  return { from, tables, kinds, ons, end: i };
+  return { from, tables, kinds, ons, clauses, starts, end: i };
 }
 
 /**
@@ -335,6 +340,7 @@ export function readJoinQuery(sql) {
   // UNION, which belongs to another query). The conditions joined by AND, each its own; a WHERE of alternatives (OR),
   // or a mix, is one condition.
   const conds = [];
+  let whereSpan = null;
   if (isWord(toks[i], 'WHERE')) {
     const s = i + 1;
     let e = s, d = 0;
@@ -344,6 +350,7 @@ export function readJoinQuery(sql) {
       else if (isOp(t, ')')) { if (d === 0) break; d--; }
       else if (d === 0 && ((t.t === 'word' && CLAUSE_END.has(t.up)) || isOp(t, ';'))) break;
     }
+    if (e > s) whereSpan = { s, e };
     const { parts, ops } = splitTop(toks, s, e);
     const spans = ops.every((o) => o === 'AND') ? parts : [{ s, e }];
     for (const sp of spans) {
@@ -417,5 +424,35 @@ export function readJoinQuery(sql) {
     where, notes: [...new Set(notes)],
     // The drawn tables' places in the FROM, for a caller that draws all of them (sql-convert.js colours their cards).
     kept: keep,
+    caption: joinCaption(text, toks, read, keep, whereSpan),
   };
+}
+
+const JOIN_KEYWORD = Object.assign(Object.create(null), { inner: 'INNER JOIN', left: 'LEFT JOIN', right: 'RIGHT JOIN', full: 'FULL JOIN' });
+const spanText = (text, toks, s, e) => (e > s ? text.slice(toks[s].at, toks[e - 1].end).replace(/\s+/g, ' ').trim() : '');
+const reEscape = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** The join caption a Venn prints under its sets (1.29.1; owner, 2026-12-04: the diagram should show the query that
+ *  explains the Venn): the FROM, each join with its ON or USING, and the WHERE, as written but one to a line, whitespace
+ *  collapsed. A join reads as its type ("JOIN" as INNER JOIN), each table as its set is named (setLabel, also where an
+ *  ON or the WHERE qualifies a column with the table's own name), a subquery as "(…)" with its alias, and a table the
+ *  Venn leaves out (past four) carries a SQL comment saying so. */
+function joinCaption(text, toks, read, keep, whereSpan) {
+  const { tables, kinds, clauses } = read;
+  const renames = tables.filter((t) => !t.subquery && setLabel(t.name) !== t.name)
+    .map((t) => [new RegExp(`(^|[^\\w.])${reEscape(t.name)}(?=\\s*\\.)`, 'gi'), setLabel(t.name)]);
+  const short = (x) => renames.reduce((acc, [re, label]) => acc.replace(re, `$1${label}`), x);
+  const ref = (t) => `${t.subquery ? '(…)' : setLabel(t.name)}${t.alias ? ` ${t.alias}` : ''}`;
+  const lines = [`FROM ${ref(tables[0])}`];
+  kinds.forEach((kind, j) => {
+    const t = tables[j + 1];
+    const out = keep.includes(j + 1) ? '' : '  -- not in the Venn';
+    // A comma join stays on the line before, as written: "FROM A, B", its condition in the WHERE.
+    if (kind === 'comma' && !/ {2}-- /.test(lines[lines.length - 1])) { lines[lines.length - 1] += `, ${ref(t)}${out}`; return; }
+    const head = kind === 'comma' ? `, ${ref(t)}` : `${JOIN_KEYWORD[kind] || 'JOIN'} ${ref(t)}`;
+    const clause = clauses?.[j] ? ` ${short(spanText(text, toks, clauses[j].s, clauses[j].e))}` : '';
+    lines.push(`${head}${clause}${out}`);
+  });
+  if (whereSpan) lines.push(`WHERE ${short(spanText(text, toks, whereSpan.s, whereSpan.e))}`);
+  return lines.join('\n');
 }

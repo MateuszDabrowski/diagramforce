@@ -6,9 +6,9 @@
 // A panel, not a dialog: it sits in the canvas's top-right corner and leaves the canvas live, so a click on a thread
 // frames it while the list stays open. It re-renders from the graph on every comment change (add, remove, reply,
 // resolve, a tab switch), keeping an open reply's draft and focus across the re-render.
-import * as comments from './comments.js?v=1.29.0';
-import { parseMarkdown } from './markdown.js?v=1.29.0';
-import { kbd } from './keyboard.js?v=1.29.0';
+import * as comments from './comments.js?v=1.29.2';
+import { parseMarkdown } from './markdown.js?v=1.29.2';
+import { kbd } from './keyboard.js?v=1.29.2';
 
 let graph = null;
 let panel = null;

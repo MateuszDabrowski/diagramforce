@@ -18,13 +18,13 @@
 //   - Show comments: one View toggle writes `hidden` on every comment, so it saves with the diagram and exports,
 //     share links and embeds follow it (owner: "follow Show comments").
 // The author is the Drive account's name when one is connected, else a name asked once and kept in this browser.
-import * as history from './history.js?v=1.29.0';
+import * as history from './history.js?v=1.29.2';
 // selection is INJECTED (deps.selectedIds), not imported: the context menu imports this module, and selection.js imports
 // the context menu.
-import { buildModal } from './feedback.js?v=1.29.0';
-import { cctx } from './canvas/context.js?v=1.29.0';   // leaf context object: fitToCells to frame a thread
-import { ganttTimelineFor } from './gantt-layout.js?v=1.29.0';
-import { getIconDataUri } from './icons.js?v=1.29.0';
+import { buildModal } from './feedback.js?v=1.29.2';
+import { cctx } from './canvas/context.js?v=1.29.2';   // leaf context object: fitToCells to frame a thread
+import { ganttTimelineFor } from './gantt-layout.js?v=1.29.2';
+import { getIconDataUri } from './icons.js?v=1.29.2';
 
 /** A comment's colours: a cool blue beside the Note's yellow, so the two read apart at a glance. */
 export const COMMENT_STYLE = Object.freeze({ fill: '#E8F1FC', stroke: '#8AB0E6', ink: '#1D3A63', text: '#29476E' });
