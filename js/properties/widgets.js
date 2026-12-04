@@ -2,19 +2,19 @@
 // extracted from properties.js. They read the live graph/paper/selection via prctx (context.js) at CALL time,
 // take their target `parent` element as an argument, and never import the facade back. The renderers +
 // finishStandardProps + buildCellActions (still in the facade) import these.
-import { prctx, asUndoBatch } from './context.js?v=1.28.2';
-import * as history from '../history.js?v=1.28.2';
-import { copy as clipboardCopy, cloneElementWithConnectors, countConnectedConnectors, countConnectors } from '../clipboard.js?v=1.28.2';
-import { wrapSelectionWithMarker } from '../markdown.js?v=1.28.2';
-import { COLOR_SCHEMA } from './color-schema.js?v=1.28.2';
-import { confirmModal, showToast } from '../feedback.js?v=1.28.2';
-import { getAllIcons, getIconDataUri } from '../icons.js?v=1.28.2';
-import { Z_TIER_SPAN, tierNameForType, zTierBase } from '../canvas.js?v=1.28.2';
-import { getPalette, addToPalette, removeFromPalette, onPaletteChange, PALETTE_MAX_SLOTS } from '../brand-palette.js?v=1.28.2';
-import { escHtml } from '../util.js?v=1.28.2';
-import { saveCellAsShape } from '../templates.js?v=1.28.2';
-import { TYPE_LABELS } from './type-meta.js?v=1.28.2';
-import { RACI_ROLES } from '../shapes/raci.js?v=1.28.2';
+import { prctx, asUndoBatch } from './context.js?v=1.29.0';
+import * as history from '../history.js?v=1.29.0';
+import { copy as clipboardCopy, cloneElementWithConnectors, countConnectedConnectors, countConnectors } from '../clipboard.js?v=1.29.0';
+import { wrapSelectionWithMarker } from '../markdown.js?v=1.29.0';
+import { COLOR_SCHEMA } from './color-schema.js?v=1.29.0';
+import { confirmModal, showToast } from '../feedback.js?v=1.29.0';
+import { getAllIcons, getIconDataUri } from '../icons.js?v=1.29.0';
+import { Z_TIER_SPAN, tierNameForType, zTierBase } from '../canvas.js?v=1.29.0';
+import { getPalette, addToPalette, removeFromPalette, onPaletteChange, PALETTE_MAX_SLOTS } from '../brand-palette.js?v=1.29.0';
+import { escHtml } from '../util.js?v=1.29.0';
+import { saveCellAsShape } from '../templates.js?v=1.29.0';
+import { TYPE_LABELS } from './type-meta.js?v=1.29.0';
+import { RACI_ROLES } from '../shapes/raci.js?v=1.29.0';
 
 /** One undo batch per TYPING RUN: opened by the first keystroke, closed on blur or after a pause. It used to open on
  *  FOCUS and close only on blur - but clicking a shape does not blur the panel input (JointJS prevents the default on
@@ -617,7 +617,8 @@ export function addDate(parent, label, value, onChange, opts = {}) {
   // Hidden native date picker — used only for its calendar popup. Out of the tab order and the accessibility tree: it
   // was an invisible Tab stop announced as the field's label (review S4-6).
   const picker = document.createElement('input');
-  picker.type = 'date';
+  // `opts.time` (a Gantt hour view, 1.29.0): the field takes a time too, 'DD/MM/YYYY HH:MM', stored 'YYYY-MM-DDTHH:MM'.
+  picker.type = opts.time ? 'datetime-local' : 'date';
   picker.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;opacity:0;pointer-events:none;';
   picker.tabIndex = -1;
   picker.setAttribute('aria-hidden', 'true');
@@ -626,7 +627,7 @@ export function addDate(parent, label, value, onChange, opts = {}) {
   const display = document.createElement('input');
   display.type = 'text';
   display.className = 'df-properties__input';
-  display.placeholder = 'DD/MM/YYYY';
+  display.placeholder = opts.time ? 'DD/MM/YYYY HH:MM' : 'DD/MM/YYYY';
   display.style.flex = '1';
 
   // Calendar icon button
@@ -638,24 +639,27 @@ export function addDate(parent, label, value, onChange, opts = {}) {
 
   // Convert YYYY-MM-DD to DD/MM/YYYY for display
   function toDisplay(isoVal) {
-    if (isoVal && /^\d{4}-\d{2}-\d{2}$/.test(isoVal)) {
-      const [y, m, d] = isoVal.split('-');
-      return `${d}/${m}/${y}`;
-    }
+    const m = isoVal && /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}:\d{2}))?$/.exec(isoVal);
+    if (m) return `${m[3]}/${m[2]}/${m[1]}${m[4] ? ` ${m[4]}` : ''}`;
     return isoVal || '';
   }
 
   // Parse DD/MM/YYYY (or YYYY-MM-DD) to YYYY-MM-DD; null unless it is a real calendar day. The shape check alone
   // stored 31/02/2026 as '2026-02-31', which V8 reads as 3 March and JavaScriptCore rejects (review J1-8).
   function toISO(displayVal) {
-    const s = displayVal.trim();
+    let s = displayVal.trim();
+    // An optional time after the date (' 10:15' or 'T10:15'): only where the field takes one.
+    let hh = null, mm = null;
+    const tm = opts.time && s.match(/^(.*?)[ T](\d{1,2}):(\d{2})$/);
+    if (tm) { s = tm[1].trim(); hh = +tm[2]; mm = +tm[3]; if (hh > 23 || mm > 59) return null; }
     let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/), y, mo, d;
     if (m) [d, mo, y] = [+m[1], +m[2], +m[3]];
     else if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/))) [y, mo, d] = [+m[1], +m[2], +m[3]];
     else return null;
     const dt = new Date(y, mo - 1, d);
     if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
-    return `${String(y).padStart(4, '0')}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const day = `${String(y).padStart(4, '0')}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    return hh == null ? day : `${day}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
   }
 
   display.value = toDisplay(value);

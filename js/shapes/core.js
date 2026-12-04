@@ -1,11 +1,11 @@
 // Core / architecture shapes (SimpleNode/Container/TextLabel/Pill/Legend/Table/Line/Image/Link/Note) + Zone (CLEANUP S3). registerCore() is called by shapes.js register(); it defines the block's
 // JointJS shapes/views. Reads the shared leaves (ports/markdown-fo/fields/context) + app modules; never the facade.
 
-import { SVG_NS_SHAPES, ensureMarkdownFO } from './markdown-fo.js?v=1.28.2';
-import { portGroups, portItems } from './ports.js?v=1.28.2';
-import { sanitizeCssColor, textUnits } from '../util.js?v=1.28.2';
-import { getIconDataUri } from '../icons.js?v=1.28.2';
-import { raciPillsWidth, renderRaciPills } from './raci.js?v=1.28.2';
+import { SVG_NS_SHAPES, ensureMarkdownFO } from './markdown-fo.js?v=1.29.0';
+import { portGroups, portItems } from './ports.js?v=1.29.0';
+import { sanitizeCssColor, textUnits } from '../util.js?v=1.29.0';
+import { getIconDataUri } from '../icons.js?v=1.29.0';
+import { raciPillsWidth, renderRaciPills } from './raci.js?v=1.29.0';
 
 // The Placeholder's ? glyph and its dashed rule read as "undecided", so the ink is a deliberate mid-grey rather
 // than the theme's node-text: it must stay legible on BOTH the light and dark card without ever looking like a
@@ -1271,22 +1271,98 @@ export function registerCore() {
   joint.shapes.sf.NoteView = joint.dia.ElementView.extend({
     initialize() {
       joint.dia.ElementView.prototype.initialize.apply(this, arguments);
-      this.listenTo(this.model, 'change:attrs change:size', () => this._renderMarkdown());
+      // change:comment: a review comment's replies render under its text (1.29.0).
+      this.listenTo(this.model, 'change:attrs change:size change:comment', () => this._renderMarkdown());
     },
     render() {
       joint.dia.ElementView.prototype.render.apply(this, arguments);
       this._renderMarkdown();
+      this.renderComment();
       return this;
     },
     update() {
       joint.dia.ElementView.prototype.update.apply(this, arguments);
       this._renderMarkdown();
+      this.renderComment();
+    },
+    // A COMMENT (a Note with a `comment` prop, js/comments.js): hidden by View > Show comments, faded once resolved, and
+    // joined to its shape by a dashed line drawn HERE, in the Note's own group. The line exports with the comment and
+    // hides with it, and no router, layout, table or check ever sees a link. Attributes, not CSS classes, because an
+    // image export serialises the SVG without the app's stylesheet. js/comments.js calls this again whenever the
+    // comment or its shape moves, resizes, or comes and goes.
+    renderComment() {
+      const c = this.model.get('comment');
+      const el = this.el;
+      if (c?.hidden) el.setAttribute('display', 'none'); else el.removeAttribute('display');
+      if (c?.resolved) el.setAttribute('opacity', '0.55'); else el.removeAttribute('opacity');
+      let line = el.querySelector(':scope > path.df-comment-tether');
+      let dot = el.querySelector(':scope > circle.df-comment-tether-dot');
+      const target = c?.for ? this.model.graph?.getCell(c.for) : null;
+      const a = this.model.getBBox();
+      let from, to;
+      if (target?.isLink?.()) {
+        // A comment on a CONNECTOR points at the middle of its routed path, marked with a dot.
+        let mid = null;
+        try { mid = this.paper?.findViewByModel(target)?.getPointAtRatio?.(0.5) || null; } catch { mid = null; }
+        if (!mid || a.containsPoint(mid)) { line?.remove(); dot?.remove(); return; }
+        from = a.intersectionWithLineFromCenterToPoint(mid) || a.center();
+        to = mid;
+      } else {
+        dot?.remove(); dot = null;
+        const b = target?.isElement?.() ? target.getBBox() : null;
+        // No line to a missing shape, and none when the comment sits ON its shape (there is nothing to point across).
+        if (!b || a.intersect(b)) { line?.remove(); return; }
+        from = a.intersectionWithLineFromCenterToPoint(b.center()) || a.center();
+        to = b.intersectionWithLineFromCenterToPoint(a.center()) || b.center();
+      }
+      if (!line) {
+        line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        line.setAttribute('class', 'df-comment-tether');
+        line.setAttribute('fill', 'none');
+        line.setAttribute('stroke-width', '1.5');
+        line.setAttribute('stroke-dasharray', '5 4');
+        line.setAttribute('stroke-linecap', 'round');
+        line.setAttribute('pointer-events', 'none');
+        el.insertBefore(line, el.firstChild);   // under the comment's body
+      }
+      const o = this.model.position();
+      const ink = this.model.attr('body/stroke') || '#8AB0E6';
+      line.setAttribute('stroke', ink);
+      line.setAttribute('d', `M ${from.x - o.x} ${from.y - o.y} L ${to.x - o.x} ${to.y - o.y}`);
+      if (target?.isLink?.()) {
+        if (!dot) {
+          dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          dot.setAttribute('class', 'df-comment-tether-dot');
+          dot.setAttribute('r', '3.5');
+          dot.setAttribute('pointer-events', 'none');
+          el.insertBefore(dot, line.nextSibling);
+        }
+        dot.setAttribute('fill', ink);
+        dot.setAttribute('cx', String(to.x - o.x));
+        dot.setAttribute('cy', String(to.y - o.y));
+      }
+    },
+    // The text the card shows: the description, and on a review comment its replies under it, each led by
+    // "↳ **Author** · 1 Dec 2026" (1.29.0). Composed here for display only: the description stays the one field the
+    // inline editor and the panel edit, and the replies stay in `comment.replies`.
+    _displayText() {
+      const m = this.model;
+      const text = m.attr('subtitle/text') ?? '';
+      const replies = m.get('comment')?.replies;
+      if (!Array.isArray(replies) || !replies.length) return text;
+      const date = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
+      const lines = replies.filter((r) => r && typeof r === 'object').map((r) => {
+        const who = String(r.author || '').replace(/\*/g, '') || 'Reply';
+        const when = r.createdAt ? ` · ${date(r.createdAt)}` : '';
+        return `↳ **${who}**${when}\n${String(r.text ?? '')}`;
+      });
+      return [text, ...lines].filter((t) => t !== '').join('\n\n');
     },
     _renderMarkdown() {
       const m = this.model;
       const { width, height } = m.size();
       const subtitle = m.attr('subtitle') || {};
-      const text = subtitle.text ?? '';
+      const text = this._displayText();
       const fontSize = subtitle.fontSize ?? 11;
       const fontFamily = subtitle.fontFamily ?? 'system-ui, -apple-system, sans-serif';
       const fill = subtitle.fill ?? '#795548';
@@ -1318,7 +1394,7 @@ export function registerCore() {
       if (this._fitting) return;
       const m = this.model;
       const { width, height } = m.size();
-      const text = m.attr('subtitle/text') || '';
+      const text = this._displayText();
       const key = width + '|' + text;
       if (key === this._lastFitKey) return;
       const content = this.el.querySelector('foreignObject[data-md="subtitle"] [data-md-content]');
@@ -1344,7 +1420,7 @@ export function registerCore() {
       const content = this.el.querySelector('foreignObject[data-md="subtitle"] [data-md-content]');
       const needed = content ? content.scrollHeight : 0;
       const target = Math.max(120, Math.round((needed || 24) + 48));
-      this._lastFitKey = width + '|' + (m.attr('subtitle/text') || '');   // keep the passive fit from re-firing
+      this._lastFitKey = width + '|' + this._displayText();   // keep the passive fit from re-firing
       this._fitting = true;
       try { m.resize(width, target); } finally { this._fitting = false; }
     },

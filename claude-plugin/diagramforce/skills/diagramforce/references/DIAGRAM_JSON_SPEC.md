@@ -4,7 +4,7 @@
 >
 > The app lives at **[diagramforce.com](https://diagramforce.com/)** — this is the only canonical URL. When you point a user to the app (e.g. "paste this JSON via Load ▸ Paste"), always use that address. The former host `diagramforce.mateuszdabrowski.pl` still 301-redirects here, so old links keep working, but never hand it to a user as the address. There is **no** `diagramforce.app`.
 >
-> **Spec snapshot: v1.28.2** — matches the app's current `appVersion`; set `"appVersion": "1.28.2"` in generated files.
+> **Spec snapshot: v1.29.0** — matches the app's current `appVersion`; set `"appVersion": "1.29.0"` in generated files.
 >
 > **Validate before importing.** Run the bundled `validate-diagram.mjs` (a zero-dependency CLI - `node scripts/validate-diagram.mjs your-diagram.json` in the Claude plugin's skill, `npm run validate -- your-diagram.json` in the repo) to catch the
 > issues the loader heals or **drops** rather than erroring on: a cell whose `type` isn't a real shape (dropped on
@@ -26,7 +26,7 @@
 ```json
 {
   "version": 1,
-  "appVersion": "1.28.2",
+  "appVersion": "1.29.0",
   "timestamp": 1712700000000,
   "title": "My Diagram",
   "diagramType": "architecture",
@@ -49,7 +49,7 @@
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `version` | number | Yes | Always `1` |
-| `appVersion` | string | Yes | Semver string, currently `"1.28.2"`. A file with NO `appVersion` opens behind a compatibility warning (it counts as a major-version gap); an older 1.x version loads silently Set the exact current version, never a guessed newer one: a file newer than the running app that also holds a shape type the app does not know opens with a warning asking for a reload, and that tab's Google Drive saves pause until the whole diagram is back (1.26.8). |
+| `appVersion` | string | Yes | Semver string, currently `"1.29.0"`. A file with NO `appVersion` opens behind a compatibility warning (it counts as a major-version gap); an older 1.x version loads silently Set the exact current version, never a guessed newer one: a file newer than the running app that also holds a shape type the app does not know opens with a warning asking for a reload, and that tab's Google Drive saves pause until the whole diagram is back (1.26.8). |
 | `timestamp` | number | No | Unix timestamp in milliseconds |
 | `title` | string | Yes | Diagram name (shown as tab title) |
 | `diagramType` | string | Yes | One of: `"architecture"`, `"process"`, `"flow"`, `"datamodel"`, `"datamapping"`, `"org"`, `"gantt"`, `"sequence"`. **Must match the shapes you use** (see [Diagram Types](#diagram-types)). Aliases (case-insensitive) are accepted - `"data"`, `"mapping"`, `"organisation"`/`"organization"`, `"salesforceflow"`/`"flowbuilder"`/`"sfflow"` - but write the canonical forms |
@@ -65,8 +65,8 @@
 > (produced by the app's Export Manager), but you normally won't generate them:
 >
 > ```json
-> { "schema": "diagramforce-export", "version": 1, "appVersion": "1.28.2", "exportedAt": 1712700000000,
->   "diagrams": [ { "name": "...", "diagramType": "architecture", "graph": { "cells": [] }, "viewport": null, "appVersion": "1.28.2" } ],
+> { "schema": "diagramforce-export", "version": 1, "appVersion": "1.29.0", "exportedAt": 1712700000000,
+>   "diagrams": [ { "name": "...", "diagramType": "architecture", "graph": { "cells": [] }, "viewport": null, "appVersion": "1.29.0" } ],
 >   "templates": [ { "name": "...", "diagramType": "architecture", "cells": [] } ] }
 > ```
 >
@@ -99,10 +99,10 @@
 > or `null`.
 >
 > ```json
-> { "schema": "diagramforce-export", "version": 1, "appVersion": "1.28.2", "exportedAt": 1712700000000,
+> { "schema": "diagramforce-export", "version": 1, "appVersion": "1.29.0", "exportedAt": 1712700000000,
 >   "kind": "group",
 >   "groups": [ { "name": "Project A", "icon": null, "color": "#27ae60" } ],
->   "diagrams": [ { "name": "...", "diagramType": "architecture", "group": "Project A", "graph": { "cells": [] }, "viewport": null, "appVersion": "1.28.2" } ] }
+>   "diagrams": [ { "name": "...", "diagramType": "architecture", "group": "Project A", "graph": { "cells": [] }, "viewport": null, "appVersion": "1.29.0" } ] }
 > ```
 >
 > A `kind:"group"` bundle imports **differently** from a generic one: it
@@ -155,11 +155,19 @@
 
 > **`df.Table`** (since v1.17.3) — a grid of **markdown, multi-line** cells. Top-level props: `rows` (an array of row arrays of cell strings, e.g. `[["**Layer**","What"],["Data 360","Unifies\nidentity"]]` — each cell supports the same markdown subset as a description: `**bold**` / `*italic*` / `~~strike~~` / `` `code` `` + `\n` line breaks); optional `tableLabel` (a caption rendered above the grid, left-aligned); `highlightFirstRow` (bool, default `true`) + `highlightFirstCol` (bool, default `false`) tint + bold the leading row / column; `plainCells` (bool, default `false`) renders cells LITERALLY instead of as inline markdown - turn it on when the cells hold **code**, because a Salesforce formula's `*` operators are markdown italic markers and `{!a} * {!b} * 2` otherwise renders as `{!a} <em> {!b} </em> 2` with the operators silently deleted (v1.22.0); `fontSize` (default `13`); `tableFill`; `tableBorder` (tints BOTH the outer border AND the inner grid lines — the "Grid & Border" control); and `tableTextColor` (cell text + the label; `''` → `var(--text-primary)`). The label renders one notch larger than the cells (`fontSize + 2`). The number of columns is the widest row's length; ragged input is padded to a rectangle on load, and a manual resize re-applies a per-column minimum width. The view MEASURES each cell's wrapped markdown to give rows **variable height** (so a multi-line cell grows its row), and resizes the model. The outer `body` rect is a transparent selection + Shape-state frame (the visible table is view-drawn from `tableFill`/`tableBorder`). Cells are edited in the "Edit in Table" overlay (Save / Cancel, +Row / +Column strips, row-× / column-×). *(Replaces the pre-v1.17.3 `headerRow` boolean — old tables migrate it to `highlightFirstRow` on load.)*
 
-> **`df.Venn`** (v1.27.0) - a Venn diagram of **2 or 3 sets** that shows ONE of two things, set by `vennMode`: **`"join"`** draws the rows a SQL join returns, as circles, and **`"overlaps"`** draws what the sets have in common, as ellipses (with three sets, the petal layout: three long ellipses along the sides of a triangle). Omit `vennMode` and a Venn with `joins` shows the join, any other the overlaps. A generic shape: use it on any diagram type, typically beside the data model or mapping a query reads. Shared props: `sets` (2 or 3 `{label, color}` entries in order - sets A, B and C, or the tables of a join; `color` is a hex from the palette, the set's outline is drawn in it and its area tinted with it; a set's own area always shows its `label`, which can hold `\n` line breaks and `**bold**` lines - bold is per line, so wrap EACH line: `"**SALESFORCE**\n**IMPORT**"`, as `"**SALESFORCE\nIMPORT**"` shows its asterisks and the validator warns); `highlightColor` (default `#DA4E55`: the join's result, or a highlighted area); `fontSize` (default `14`). **Join** (`vennMode: "join"`): `joins` holds SQL join types, ONE PER PAIR read left to right (`inner`, `left`, `right`, `full`, `leftExcluding`, `rightExcluding`, `fullExcluding`), so 1 for two tables and 2 for three: `(A join1 B) join2 C`. Every region the join returns is drawn in the highlight colour and nothing else is marked: the overlap an EXCLUDING join drops stays plain. With three tables, only the first join shows that join's result whatever the third table holds (step 1 of a three-table explanation). `regions` is not drawn in a join. **Overlaps** (`vennMode: "overlaps"`): `regions` is keyed by the letters of the sets an area lies in - `A`, `B`, `C` for a set's own area, `AB`, `AC`, `BC`, `ABC` for the overlaps. Any area takes `fill`: `"on"` to highlight it in the highlight colour, or a hex. An overlap also takes `label`, its text (`\n` and `**bold**` as above); a set's own area is labelled by the set's name instead. `sharedCentre` (three sets, default `true`) set to `false` leaves no area in all three sets while each pair still overlaps. Default size `360 x 260`; the sets fit the box and keep their shape. **For a join cheat sheet**, name the tables with their aliases and pair each Venn with a `df.Table` (`plainCells: true`) or `sf.TextLabel` holding the SQL:
+> **`df.Venn`** (v1.27.0; four sets and a WHERE v1.29.0) - a Venn diagram of **2 to 4 sets** that shows ONE of two things, set by `vennMode`: **`"join"`** draws the rows a SQL join returns, as circles, and **`"overlaps"`** draws what the sets have in common, as ellipses (with three sets, the petal layout: three long ellipses along the sides of a triangle). **Four sets draw four ellipses in either mode** (the only shape that gives all 15 combinations an area) and name each set OUTSIDE its ellipse, as each set's own area is a thin crescent. Omit `vennMode` and a Venn with `joins` shows the join, any other the overlaps. A generic shape: use it on any diagram type, typically beside the data model or mapping a query reads. Shared props: `sets` (2 to 4 `{label, color}` entries in order - sets A, B, C and D, or the tables of a join; `color` is a hex from the palette, the set's outline is drawn in it and its area tinted with it; a set's own area always shows its `label`, which can hold `\n` line breaks and `**bold**` lines - bold is per line, so wrap EACH line: `"**SALESFORCE**\n**IMPORT**"`, as `"**SALESFORCE\nIMPORT**"` shows its asterisks and the validator warns); `highlightColor` (default `#DA4E55`: the join's result, or a highlighted area); `fontSize` (default `14`). **Join** (`vennMode: "join"`): `joins` holds SQL join types, ONE PER PAIR read left to right (`inner`, `left`, `right`, `full`, `leftExcluding`, `rightExcluding`, `fullExcluding`), so 1 for two tables, 2 for three and 3 for four: `((A join1 B) join2 C) join3 D`. A join returns COMBINATIONS of rows: INNER gives the rows so far with the new table, LEFT keeps them and adds that, RIGHT gives that and the new table alone, FULL all three - so after `A INNER JOIN B`, a `FULL JOIN C` adds C alone, never A and C without B. Every region the join returns is drawn in the highlight colour; the overlap a hand-picked EXCLUDING join drops stays plain. With a later join left out (`["inner"]` for three tables), the Venn shows the first join's result whatever the other tables hold (step 1 of a longer explanation). `regions` is not drawn in a join. Optional, as "Fill from SQL" writes them (v1.29.0): **`joinOn`**, one string per join, the letters of the EARLIER tables its `ON` compares (`["A", "B"]` for `s LEFT JOIN se ON se.k = s.k LEFT JOIN o ON o.k = se.k`: a row without B cannot gain C, so A + C without B is never drawn; `""` or unset = any row can match); and **`where`**, the WHERE's conditions joined by `AND`, one object each, its tables by letter: `{ "text": "o.k IS NULL", "without": "C" }` (true only in rows with no C - a key IS NULL, the anti-join), `{ "text": "s.Status = 'active'", "needs": "A" }` (any comparison on a table's column: true only in rows that have it), `{ "text": "…", "anyOf": [{ "needs": "D" }, { "without": "B" }] }` (conditions joined by OR; each alternative takes `needs` and `without`), `{ "text": "ISNULL(c.x, '') = ''", "filters": "D" }` (reads a table in a way rows with and without it can meet), or `{ "text": "…" }` alone (a condition the Venn cannot read: listed, not drawn). A region the WHERE removes is drawn HATCHED in the highlight colour; a table whose rows a condition only filters (it removes no area, like `needs` on a table every row has) gets a DASHED outline; and a legend under the sets names the marks used ("returned rows", "removed by the WHERE", "filtered by the WHERE") - only when the WHERE marks something, so a cheat sheet keeps its plain look. Prefer a `where` with `text` over an EXCLUDING join when you document a real query: it shows the rows the WHERE removes. **Overlaps** (`vennMode: "overlaps"`): `regions` is keyed by the letters of the sets an area lies in - `A`, `B`, `C`, `D` for a set's own area, `AB`, `AC`, `BC`, `ABC`, … `ABCD` for the overlaps. Any area takes `fill`: `"on"` to highlight it in the highlight colour, or a hex. An overlap also takes `label`, its text (`\n` and `**bold**` as above); a set's own area is labelled by the set's name instead. `sharedCentre` (three sets, default `true`) set to `false` leaves no area in all three sets while each pair still overlaps. Default size `360 x 260`; give four sets at least `480 x 340`, plus about 30 px for a legend. The sets fit the box and keep their shape. **For a join cheat sheet**, name the tables with their aliases and pair each Venn with a `df.Table` (`plainCells: true`) or `sf.TextLabel` holding the SQL:
 > ```json
 > { "id": "join-left-excl", "type": "df.Venn", "position": { "x": 40, "y": 40 }, "size": { "width": 320, "height": 220 },
 >   "vennMode": "join", "sets": [{ "label": "sub", "color": "#1D73C9" }, { "label": "de", "color": "#BE5C2A" }],
 >   "joins": ["leftExcluding"] }
+> ```
+> **For a real query's result**, write its WHERE as `where` (the SQL in `text`), so the rows it removes show:
+> ```json
+> { "id": "unopened", "type": "df.Venn", "position": { "x": 40, "y": 40 }, "size": { "width": 480, "height": 372 },
+>   "vennMode": "join", "sets": [{ "label": "_Subscribers", "color": "#1D73C9" }, { "label": "_Sent", "color": "#BE5C2A" },
+>     { "label": "_Open", "color": "#B652A7" }, { "label": "_Click", "color": "#008B46" }],
+>   "joins": ["left", "left", "left"], "joinOn": ["A", "B", "AB"],
+>   "where": [{ "text": "o.SubscriberKey IS NULL", "without": "C" }, { "text": "s.Status = 'active'", "needs": "A" }] }
 > ```
 > **For what things have in common**, name the sets after the things compared and label the overlaps with what they share: `"vennMode": "overlaps", "sets": [{ "label": "SQL Query\nActivity", "color": "#DA4E55" }, { "label": "DESelect\nSegment", "color": "#BE5C2A" }, ...], "regions": { "AB": { "label": "**POWERFUL**" } }`.
 
@@ -569,6 +577,7 @@ Leave `icon/href` as `""` for a text-only node. A node whose `body/fill` is a br
 | **Integrations & APIs** | `data_streams` (REST / SOAP / Bulk / Streaming API) · `data_mapping` (GraphQL) · `topic2` (Pub/Sub) · `record_update` (Change Data Capture) · `event` (Platform Events) · `broadcast` (Event Relay) · `connected_apps` (Private Connect) · `database` (SFTP) |
 | **Activation Channels** | `email` · `sms` (SMS / LINE) · `whatsapp` · `page` (Website) · `live_chat` (Chat) · `social` (Social Media Ads) · `push` (Mobile Push) · `notification` (Web Push) · `voice_call` (Voice / IVR) · `store` (Point of Sale) · `agent_astro` (Agent) |
 | **Other common SLDS** | `data_lake_objects` (Data Lake) · `segments` (Personalization) · `einstein` · `campaign` · `advertising` · `macros` (Automation) · `desktop_and_phone` (Web App) · `phone_portrait` (Mobile) · `light_bulb` (Note) · `apex` · `integration` · `record` |
+| **Agentforce** (the agent map) | `agent_astro` (Agent) · `topic` (Topic) · `topic2` (Asset-library topic) · `actions_and_buttons` (Standard action) · `flow` (Flow) · `apex` (Apex class) · `prompt_builder` (Prompt template) · `knowledge` (Retriever) · `data_streams` (External service, API, MCP tool) · `slack` (Slack action) |
 | **Data Model / Data Mapping headers** (`sf.DataObject` `headerIcon/href`) | `individual` (Individual / Unified Individual) · `contact` (CRM Contact/Lead) · `email` · `sms` (Phone / SMS) · `push` (Mobile App / Contact Point App) · `phone_portrait` (Device) · `apps` (Software Application) · `record_consent` (Consent / Subscription Consent / Preference Centre) · `broadcast` (Communication Subscription) · `topic2` (Channel Type) · `record` (Status / Purpose / Legal Basis lookups) · `address` (Contact Point Address) · `account` (Account / Account junctions) · `data_lake_objects` (DLO) · `data_mapping` (Data Stream / Unified Link) |
 | **Flow elements** (`df.Flow*` - AUTO-applied, do not set) | Each `df.Flow*` class bakes its own white SLDS glyph on load. Never set an icon on a flow card. |
 
@@ -752,6 +761,31 @@ Post-it style sticky note.
   `"iconCleared": true`.
 
 No ports.
+
+**Review comments (v1.29.0).** A Note with a top-level `comment` object is a comment on a shape: the app draws a
+dashed line from it to that shape, moves it with the shape, and shows its author and date as the header. Put the
+comment's text in `subtitle.text`; leave `label` to the app (it is rewritten from `comment`).
+
+```json
+{
+  "id": "c1", "type": "sf.Note", "position": { "x": 420, "y": 80 }, "size": { "width": 240, "height": 120 },
+  "comment": { "for": "orders-api", "author": "Ana", "createdAt": "2026-11-30T09:00:00Z", "resolved": false, "hidden": false },
+  "attrs": { "subtitle": { "text": "Is this still synchronous after the queue change?" } }
+}
+```
+
+- `for` is the id of the commented shape or connector (on a connector, the line ends on its middle); `null` makes it
+  a comment on nothing.
+- `resolved: true` fades it and puts a tick before its header. `hidden: true` hides it, and the app writes the
+  same value on every comment (View > Show Comments); hidden comments stay out of exports, share links and embeds.
+- Place it beside its shape: it keeps that offset when the shape moves, and Auto Layout leaves it out.
+- On a Gantt bar, milestone or marker, place it ABOVE the timeline, centred over the element, its bottom 40 px
+  above the timeline's top edge (stack more comments upward, 16 px apart): it follows the element sideways only.
+- The app colours a new comment blue (`body.fill` `#E8F1FC`, `body.stroke` `#8AB0E6`); any Note colours work.
+- `replies` (optional) holds the thread: `[{ "author": "Bo", "createdAt": "2026-11-30T10:00:00Z", "text": "Yes, it is." }]`.
+  The card draws each reply under the comment's text, led by "↳ **Bo** · 30 Nov 2026", and grows to fit, so size the
+  card about 40 px taller per short reply or leave the height to the app. A thread is one card: never a second Note
+  for a reply.
 
 ### sf.Image (since v1.9)
 
@@ -1437,7 +1471,7 @@ The date-ruler backbone: a header row of period columns (days / weeks / months) 
 **Default size:** `960 x 48`, **z:** `1000` (container tier). No ports. The height auto-grows to fit its rows.
 
 **Properties (all top-level, not under `attrs`):**
-- `viewMode` — `"day"`, `"week"`, or `"month"` (column granularity). Default `"week"`.
+- `viewMode` — `"hour"` (since v1.29.0), `"day"`, `"week"`, or `"month"` (column granularity). Default `"week"`. In `"hour"` view one column is an hour, `numPeriods` counts hours (e.g. 36 = a day and a half), every bar, milestone and marker date may carry a time, `"YYYY-MM-DDTHH:MM"` (local, no zone), and drag snaps to 15 minutes. A date without a time is midnight. The timeline's own `startDate` may carry a time too: the axis then begins at that hour. Use it for anything planned by the hour: a go-live cutover, a data pipeline's scheduled runs.
 - `numPeriods` — number of columns (default `12`; stencil presets: day `14`, week `12`, month `12`).
 - `startDate` / `endDate` — `"YYYY-MM-DD"`. The view snaps `startDate` to the configured `weekStartDay` (week) or the 1st (month). `startDate` is the **origin** every bar's dates are measured from. **`numPeriods` sets the axis length, not `endDate`.** `endDate` is the timeline's End Date, **inclusive**: the last day the axis draws, the day before its right edge (right edge = the snapped origin + `numPeriods`: day → +N days, week → +N×7 days, month → +N months). The loader re-derives it from `startDate` + `numPeriods`, so you may omit it; to make a chart run through a given date, set `numPeriods` to cover it. A bar's `endDate` (below) is the bar's right edge instead, so a bar that fills the axis ends the day after the timeline's `endDate`.
 - `todayDate` — `"YYYY-MM-DD"` (optional). Draws a full-height dashed **today line** at that date's column (omit / blank = no line). Data-first: the line's x is derived from the date.
@@ -1481,7 +1515,8 @@ A scheduled bar. **The dates are the source of truth** — `startDate`/`endDate`
 
 **Properties (top-level):**
 - `taskLabel` — the bar's label.
-- `startDate` / `endDate` — `"YYYY-MM-DD"`. Position + width derive from these against the timeline's axis. `endDate` is the bar's right edge: `2026-06-01` to `2026-06-15` spans 14 days (1-14 Jun).
+- `startDate` / `endDate` — `"YYYY-MM-DD"`, or `"YYYY-MM-DDTHH:MM"` on an `"hour"` timeline. Position + width derive from these against the timeline's axis. `endDate` is the bar's right edge: `2026-06-01` to `2026-06-15` spans 14 days (1-14 Jun); `2026-06-01T10:00` to `2026-06-01T10:30` is a half-hour run.
+- `repeat` (optional, since v1.29.0) — `{ "every": 360, "from": "06:00", "to": "22:00", "days": [1,2,3,4,5] }`: the bar's own dates are the first run, and a run is drawn every `every` minutes (5 at least) to the timeline's right edge, only those starting inside the daily `from`-`to` window (omit both for all day) and on the listed weekdays (0 = Sunday; omit for every day). Runs too close to tell apart draw as one band. Use it for scheduled jobs: a data stream every 15 minutes, a segment publish every 12 hours, a ruleset daily at 02:00.
 - `order` — integer row slot (0-based). The bar's Y derives from it; any group headers above it shift it down a row. **Emit it** — an `order`less bar keeps its manual Y while the panel rows it last, so it paints in the wrong row (an old diagram, or one built by dropping stencil tasks, is auto-healed on load: `order` is back-filled from each bar's current Y order).
 - `groupId` — id of a `timeline.groups[]` entry, or omit / `null` for ungrouped. A grouped bar takes its group's `color` on load; set top-level `colorManual: true` (and `attrs.progressBar.fill`) to keep a colour of your own.
 - `progress` — `0`–`100` (fills the progress bar).
@@ -1952,7 +1987,7 @@ Individual DMO has no email or phone field - contact points are their own object
 
 ```json
 {
-  "version": 1, "appVersion": "1.28.2", "title": "Contact to Individual and Contact Point Email", "diagramType": "datamapping",
+  "version": 1, "appVersion": "1.29.0", "title": "Contact to Individual and Contact Point Email", "diagramType": "datamapping",
   "graph": { "cells": [
     {"id": "zone-src", "type": "sf.Zone", "position": {"x": 40, "y": 40}, "size": {"width": 356, "height": 212}, "z": 0, "layerStage": "source", "embeds": ["obj-src"], "attrs": {"body": {"fill": "rgba(29,115,201,0.05)", "stroke": "#1D73C9"}, "label": {"text": "Source", "fill": "#1D73C9"}}},
     {"id": "obj-src", "type": "sf.DataObject", "position": {"x": 88, "y": 88}, "size": {"width": 260, "height": 116}, "z": 2000, "parent": "zone-src", "objectName": "Salesforce Contact", "headerColor": "#1D73C9", "fields": [{"label": "Id", "apiName": "Id", "type": "ID", "keyType": "pk", "fid": "s_id", "required": true}, {"label": "Email", "apiName": "Email", "type": "Email", "keyType": null, "fid": "s_email"}, {"label": "First Name", "apiName": "FirstName", "type": "Text", "keyType": null, "fid": "s_fname"}]},
@@ -1986,7 +2021,7 @@ nothing.
 
 ```json
 {
-  "version": 1, "appVersion": "1.28.2", "title": "Customer lineage - Raw to Staging to Mart", "diagramType": "datamapping",
+  "version": 1, "appVersion": "1.29.0", "title": "Customer lineage - Raw to Staging to Mart", "diagramType": "datamapping",
   "graph": { "cells": [
     {"id": "zone-raw", "type": "sf.Zone", "position": {"x": 40, "y": 40}, "size": {"width": 356, "height": 234}, "z": 0, "embeds": ["raw-cust"], "attrs": {"body": {"fill": "rgba(29,115,201,0.05)", "stroke": "#1D73C9"}, "label": {"text": "Raw", "fill": "#1D73C9"}}},
     {"id": "raw-cust", "type": "sf.DataObject", "position": {"x": 88, "y": 88}, "size": {"width": 260, "height": 138}, "z": 2000, "parent": "zone-raw", "objectName": "raw.customers", "headerColor": "#1D73C9", "fields": [{"label": "customer_id", "apiName": "customer_id", "type": "int", "keyType": "pk", "fid": "r_id", "required": true}, {"label": "email", "apiName": "email", "type": "varchar(255)", "keyType": null, "fid": "r_email"}, {"label": "first_name", "apiName": "first_name", "type": "varchar(100)", "keyType": null, "fid": "r_first"}, {"label": "last_name", "apiName": "last_name", "type": "varchar(100)", "keyType": null, "fid": "r_last"}]},
@@ -2054,7 +2089,7 @@ their cadence on the line. *(Validated with `validate-diagram.mjs`; rendered in-
 ```json
 {
   "version": 1,
-  "appVersion": "1.28.2",
+  "appVersion": "1.29.0",
   "title": "Order-to-Cash System Landscape",
   "diagramType": "architecture",
   "graph": {
@@ -2087,7 +2122,7 @@ row), so the Table view reports it as a field-level `Many:1`.
 
 ```json
 {
-  "version": 1, "appVersion": "1.28.2", "title": "Account-Contact ERD", "diagramType": "datamodel",
+  "version": 1, "appVersion": "1.29.0", "title": "Account-Contact ERD", "diagramType": "datamodel",
   "graph": { "cells": [
     {"id": "obj-account", "type": "sf.DataObject", "position": {"x": 100, "y": 100}, "size": {"width": 480, "height": 160}, "z": 2000, "objectName": "Account", "headerColor": "#1D73C9", "fields": [{"label": "Id", "apiName": "Id", "type": "ID", "keyType": "pk", "fid": "a_id", "required": true}, {"label": "Name", "apiName": "Name", "type": "Text", "keyType": null, "fid": "a_name", "required": true, "length": 255}, {"label": "Industry", "apiName": "Industry", "type": "Picklist", "keyType": null, "fid": "a_industry", "required": false, "sampleValues": "Technology, Manufacturing"}, {"label": "Annual Revenue", "apiName": "AnnualRevenue", "type": "Currency", "keyType": null, "fid": "a_revenue", "required": false}, {"label": "Owner", "apiName": "OwnerId", "type": "Lookup", "keyType": "fk", "fid": "a_owner", "required": true}]},
     {"id": "obj-contact", "type": "sf.DataObject", "position": {"x": 720, "y": 100}, "size": {"width": 480, "height": 160}, "z": 2000, "objectName": "Contact", "headerColor": "#B652A7", "fields": [{"label": "Id", "apiName": "Id", "type": "ID", "keyType": "pk", "fid": "c_id", "required": true}, {"label": "Name", "apiName": "Name", "type": "Text", "keyType": null, "fid": "c_name", "required": true, "length": 255}, {"label": "Email", "apiName": "Email", "type": "Email", "keyType": null, "fid": "c_email", "required": false, "sampleValues": "jane@acme.com, sam@globalmedia.com"}, {"label": "Account", "apiName": "AccountId", "type": "Lookup", "keyType": "fk", "fid": "c_account", "required": false}, {"label": "Title", "apiName": "Title", "type": "Text", "keyType": null, "fid": "c_title", "required": false, "length": 128}]},
@@ -2108,7 +2143,7 @@ swaps port direction. *(Validated with `validate-diagram.mjs`; rendered in-app.)
 ```json
 {
   "version": 1,
-  "appVersion": "1.28.2",
+  "appVersion": "1.29.0",
   "title": "Account Lookup",
   "diagramType": "sequence",
   "graph": {
@@ -2138,7 +2173,7 @@ full-height today line; a `sf.GanttMarker` (`markerDate`) is a separate dated ma
 ```json
 {
   "version": 1,
-  "appVersion": "1.28.2",
+  "appVersion": "1.29.0",
   "title": "Implementation Plan",
   "diagramType": "gantt",
   "graph": {
@@ -2160,6 +2195,52 @@ full-height today line; a `sf.GanttMarker` (`markerDate`) is a separate dated ma
 }
 ```
 
+### Data latency timeline (Gantt, hour view)
+
+"When is a new lead usable in Marketing Cloud?" is a Gantt in the **hour view** (v1.29.0). The official template
+**Data 360 Latency Timeline** is a worked example. With org access, `scripts/latency-to-diagramforce.mjs` builds it
+from the org's own schedules (the five list GETs); by hand, build it in five parts:
+
+1. **One timeline in hours, starting at the event:** `viewMode: "hour"`, `startDate` the hour the record is created
+   (`"2026-12-07T10:00"` for 10:15: the axis starts on the hour), so the event is the first thing on the left and no
+   run before it competes for the reader's eye. `numPeriods` 24 to 48, width = `taskListWidth` + `numPeriods` x 54.
+2. **One row per job, named by its element:** "Lapsed buyers · standard segment", "Individual · identity resolution",
+   grouped by stage (Ingest, Unify, Insights, Segment, Activate). A bar's dates are its FIRST run and `repeat` is its
+   cadence: a CRM data stream `{ "every": 15 }`, a daily ruleset `{ "every": 1440 }`, a rapid segment
+   `{ "every": 60, "from": "06:00", "to": "22:00" }`. Give each bar its first run AT OR AFTER `startDate`: a bar dated
+   earlier is cut at the axis edge and shows only a "◀" mark there. With no cadence from the user, use the table below.
+3. **The record as its own bar:** ungrouped (so it sits last), from the run that brings it into Data 360 to the moment
+   it is usable,
+   `progress: 100` and `showProgress: false` so it draws solid without a percentage, `colorManual: true` and
+   `attrs.progressBar.fill` amber `#D17E0B`.
+4. **Its path:** a `sf.GanttMilestone` on the record's row at the moment it is created (`"10:15"`, just left of its
+   bar), one on each stage's row at the run that picks the record up, labelled with the time (`"03:00"`), and one at
+   the end of the record's bar labelled `"Usable 09:00"`. A milestone's `position.y` = the timeline's
+   `position.y` + 48 (+ 40 with a `timelineDescription`) + row x `rowHeight` + 12, where `row` counts each group
+   header as a row (a group's header, its bars by `order`, the next group, then the ungrouped bars). Join consecutive
+   milestones with `standard.Link`s from `port-right` to `port-left`, `router: { "name": "normal" }`,
+   `connector: { "name": "straight" }`, and `attrs.line` `{ "stroke": "var(--brand-amber-line)", "strokeDasharray":
+   "6 4", "targetMarker": { "fill": "var(--brand-amber-line)", "stroke": "none" } }`. Not `ganttDep`: the path is
+   one record's journey, not a schedule dependency between tasks. The creation milestone is not linked: the path
+   starts at the first run, rows above it.
+5. **What each bar is:** a review comment per element, `comment.for` on its path milestone (or its bar when the path
+   skips it), above the timeline (Review comments under [sf.Note](#sfnote)). The FIRST comment is on the creation
+   milestone and says this is the moment the timeline follows. Keep the left edge for it: fold the first stage into
+   its text, and date the rows off the path so their first run sits further right.
+
+Walking the path: at each stage, the record waits for the first run that starts after the previous stage is done.
+Identity resolution's daily run usually dominates, so say which run the record missed, in a comment.
+
+| Stage | Cadence (Salesforce Data 360 docs, release 264) |
+|---|---|
+| Data stream, batch | Hourly; daily at an hour; weekly; monthly (UTC). Cloud storage: every 5, 15 or 30 minutes |
+| Data stream, CRM connector | A batch every 10-15 minutes, or streaming once eligible |
+| Ingestion API, streaming | Micro-batches about every 3 minutes |
+| Identity resolution | At most once a day per ruleset, at a varying time; skipped when nothing changed |
+| Calculated insight | Every 1, 6, 12 or 24 hours |
+| Segment publish | Standard every 12 or 24 hours; rapid every 1 or 4 hours within a daily window |
+| Activation | With each publish of its segment |
+
 ### Process / BPMN
 
 A richer BPMN flow: an **exclusive** gateway (`×`) branches on approval; the Yes path forks two tasks through a
@@ -2171,7 +2252,7 @@ fill/stroke; flows OMIT `targetMarker` (the loader adds the arrow). *(Validated 
 ```json
 {
   "version": 1,
-  "appVersion": "1.28.2",
+  "appVersion": "1.29.0",
   "title": "Access Request Process",
   "diagramType": "process",
   "graph": {
@@ -2214,7 +2295,7 @@ A **segment-triggered marketing flow**: a Data Cloud segment membership starts i
 ```json
 {
   "version": 1,
-  "appVersion": "1.28.2",
+  "appVersion": "1.29.0",
   "title": "Welcome Campaign (segment-triggered)",
   "diagramType": "flow",
   "graph": {
@@ -2263,7 +2344,7 @@ on **Load → Paste**. *(Validated with `validate-diagram.mjs`; rendered in-app.
 ```json
 {
   "version": 1,
-  "appVersion": "1.28.2",
+  "appVersion": "1.29.0",
   "title": "Project Phoenix - Delivery Teams",
   "diagramType": "org",
   "graph": {

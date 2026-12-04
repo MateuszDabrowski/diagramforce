@@ -1,13 +1,13 @@
 // Load manager (CLEANUP S4) — the Load Manager modal (Browser / Drive library / File / Paste-import panes) + its row/expiry/type helpers + the mermaid type map. Reads tctx.modules; imports showSaveManagerModal (save-manager) + renderDriveSignIn (context) - one-way slice edges.
-import { buildModal, confirmModal, showError, showToast } from '../feedback.js?v=1.28.2';
-import { dedupeSharedInWorkingCopies, isDeviceOnly, listedFileNotOwned } from '../persistence/drive-sync-logic.js?v=1.28.2';
-import { SPLIT_CHEVRON_SVG, bindSplitHeads, deviceOnlyChipHtml, driveChipsHtml, groupSelectHtml, refreshSplitTableCounts, setTriStateCheckbox, sharePillHtml, splitTableHeadHtml, storageRowHtml, tabRowChipsHtml } from '../storage-ui.js?v=1.28.2';
-import { countDiagramShapes, escHtml, formatBytes, formatRelativeTime, gaugeLevel, isViewForkTab, tabInGroup } from '../util.js?v=1.28.2';
-import { btn, renderDriveSignIn, tctx } from './context.js?v=1.28.2';
-import { showSaveManagerModal } from './save-manager.js?v=1.28.2';
-import { pickerBlockedInSlot, SLOT_PICKER_NOTE } from '../persistence/host-env.js?v=1.28.2';
-import { isPresenting, exit as exitPresent } from '../present.js?v=1.28.2';
-import { noteError } from '../diagnostics.js?v=1.28.2';
+import { buildModal, confirmModal, showError, showToast } from '../feedback.js?v=1.29.0';
+import { dedupeSharedInWorkingCopies, isDeviceOnly, listedFileNotOwned } from '../persistence/drive-sync-logic.js?v=1.29.0';
+import { SPLIT_CHEVRON_SVG, bindSplitHeads, deviceOnlyChipHtml, driveChipsHtml, groupSelectHtml, refreshSplitTableCounts, setTriStateCheckbox, sharePillHtml, splitTableHeadHtml, storageRowHtml, tabRowChipsHtml } from '../storage-ui.js?v=1.29.0';
+import { countDiagramShapes, escHtml, formatBytes, formatRelativeTime, gaugeLevel, isViewForkTab, tabInGroup } from '../util.js?v=1.29.0';
+import { btn, renderDriveSignIn, tctx } from './context.js?v=1.29.0';
+import { showSaveManagerModal } from './save-manager.js?v=1.29.0';
+import { pickerBlockedInSlot, SLOT_PICKER_NOTE } from '../persistence/host-env.js?v=1.29.0';
+import { isPresenting, exit as exitPresent } from '../present.js?v=1.29.0';
+import { noteError } from '../diagnostics.js?v=1.29.0';
 
 function formatImportSummary({ opened = 0, imported = 0, skipped = 0, templates = 0, templatesSkipped = 0, templatesFull = 0, templatesInvalid = 0 } = {}) {
   const noun = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -541,7 +541,7 @@ function renderDriveLoadPane({ pane, footer, close }) {
 
 /** What a dropped or picked file may be. Mirrors the `accept` on the Load modal's file input, so the picker and
  *  a drop refuse exactly the same things - a file the picker greys out must not sneak in past a drop. */
-const OPENABLE_EXTENSIONS = new Set(['dgf', 'json', 'xml', 'flow-meta.xml', 'mmd', 'mermaid', 'txt']);
+const OPENABLE_EXTENSIONS = new Set(['dgf', 'json', 'xml', 'flow-meta.xml', 'mmd', 'mermaid', 'txt', 'sql']);
 // The View menu's checkbox glyph (box + tick, the same SVG as its toggle items), for a `.df-check` label: it follows
 // a real, invisible <input type="checkbox">, which keeps native keyboard, focus and `change` handling.
 const CHECK_GLYPH = '<svg class="df-toolbar__checkbox df-check__box" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="df-toolbar__checkbox-tick" d="M4.5 8l2.5 2.5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -571,6 +571,10 @@ export async function openDroppedFile(f, close) {
   else if (P.looksLikeObjectsQueryJson?.(text)) await P.loadObjectsSource(text, base);
   else if (P.looksLikeContextJson?.(text)) await P.loadContextDefinition(text, base);
   else if (P.looksLikeTransformJson?.(text)) await P.loadDataTransform(text, base);
+  else if (P.looksLikeAgentJson?.(text)) await P.loadAgentMap(text, base);
+  else if (P.looksLikeInsightJson?.(text)) await P.loadInsightLineage(text, base);
+  else if (P.looksLikeLatencyJson?.(text)) await P.loadLatencyTimeline(text, null);
+  else if (P.looksLikeSqlText?.(text)) await P.loadSqlQuery(text, base);
   else if (looksLikeJson(text)) {
     // Gated as the Paste box gates it (review D8): a JSON that is no diagram says so, instead of the Compatibility
     // Warning its missing appVersion raised first, then "No graph data found".
@@ -586,13 +590,14 @@ export async function openDroppedFile(f, close) {
  *  everything else is Mermaid or nothing this app opens. */
 const looksLikeJson = (text) => /^\s*[{[]/.test(text);
 const isMermaidText = (text) => !!tctx.modules.mermaidImport?.validateMermaid(text)?.ok;
-const notOpenable = (name) => `Could not open "${name}": it is not a Diagramforce diagram, Salesforce metadata this app reads, or Mermaid source.`;
+const notOpenable = (name) => `Could not open "${name}": it is not a Diagramforce diagram, Salesforce metadata this app reads, a SQL query, or Mermaid source.`;
 
 /** One of the six Salesforce formats the Paste chain routes before Diagramforce JSON (they are JSON or XML too). */
 function isSalesforceText(text) {
   const P = tctx.modules.persistence;
   return !!(P.isFlowSourceText?.(text) || P.looksLikeMappingJson?.(text) || P.looksLikeDataGraphJson?.(text) || P.looksLikeRoleQueryJson?.(text)
-    || P.looksLikeObjectsQueryJson?.(text) || P.looksLikeContextJson?.(text) || P.looksLikeTransformJson?.(text));
+    || P.looksLikeObjectsQueryJson?.(text) || P.looksLikeContextJson?.(text) || P.looksLikeTransformJson?.(text) || P.looksLikeAgentJson?.(text)
+    || P.looksLikeInsightJson?.(text) || P.looksLikeLatencyJson?.(text));
 }
 
 /** The File tab with Replace current tab ticked: the picked file replaces the open tab's content, as a paste does,
@@ -603,6 +608,7 @@ async function replaceFromFile(f, close) {
   if (!file) return;
   const P = tctx.modules.persistence;
   if (isSalesforceText(file.text)) { showError(notReplaceable('Salesforce metadata')); return; }
+  if (P.looksLikeSqlText?.(file.text)) { showError(notReplaceable('a SQL query')); return; }
   if (!looksLikeJson(file.text)) { showError(isMermaidText(file.text) ? notReplaceable('Mermaid') : notOpenable(f.name)); return; }
   const blocker = replaceBlocker(P.describePastedJSON(file.text), tctx.modules.tabs.getReplaceTarget?.());
   if (blocker) { showError(blocker); return; }
@@ -648,14 +654,14 @@ async function readOpenableFile(f) {
   const ext = (/\.(flow-meta\.xml|[a-z0-9]+)$/i.exec(f.name) || [])[1]?.toLowerCase() || '';
   if (ext && !OPENABLE_EXTENSIONS.has(ext)) {
     showError(`Diagramforce cannot open .${ext} files. Drop a Diagramforce .dgf or .json export, `
-      + 'Salesforce metadata as .xml or .json, or Mermaid source (.mmd).');
+      + 'Salesforce metadata as .xml or .json, a SQL query (.sql), or Mermaid source (.mmd).');
     return null;
   }
   let text;
   try { text = await f.text(); } catch { showError('Could not read that file.'); return null; }
   // Strip the whole compound extension so "Move_Opp_to_Quote.flow-meta.xml" titles the tab
   // "Move_Opp_to_Quote", not "Move_Opp_to_Quote.flow-meta".
-  return { text, base: f.name.replace(/\.(flow-meta\.xml|dgf|json|xml|mmd|mermaid|txt)$/i, '') };
+  return { text, base: f.name.replace(/\.(flow-meta\.xml|dgf|json|xml|mmd|mermaid|txt|sql)$/i, '') };
 }
 
 // --- Drop a file anywhere on the app window ---------------------------------------------------------------
@@ -734,8 +740,8 @@ function renderFileLoadPane({ pane, footer, close, replaceState }) {
     <div class="df-load-file" tabindex="0" role="button" aria-label="Choose a file or drop it here">
       <svg class="df-load-file__icon" aria-hidden="true"><use href="#upload"></use></svg>
       <p class="df-load-file__title">Drop a diagram file here, or click to choose</p>
-      <p class="df-load-file__sub">A Diagramforce <strong>.dgf</strong> or <strong>.json</strong> export - single diagram, group bundle, or templates.<br>Or Salesforce metadata: a Flow (<strong>.flow-meta.xml</strong> or its Tooling API JSON), Data 360 mappings, a Data 360 data graph, a role hierarchy query result, a FieldDefinition query result for objects, Data 360 DMO metadata, a context definition, or a Data 360 batch transform.<br>Or Mermaid source: a <strong>.mmd</strong> file.</p>
-      <input type="file" class="df-load-file__input" accept=".dgf,.json,.xml,.mmd,.mermaid,.txt,application/json,text/xml" hidden>
+      <p class="df-load-file__sub">A Diagramforce <strong>.dgf</strong> or <strong>.json</strong> export - single diagram, group bundle, or templates.<br>Or Salesforce metadata: a Flow (<strong>.flow-meta.xml</strong> or its Tooling API JSON), Data 360 mappings, a Data 360 data graph, a role hierarchy query result, a FieldDefinition query result for objects, Data 360 DMO metadata, a context definition, a Data 360 batch transform, or Agentforce agents (a query result or an agent's metadata file).<br>Or a SQL query: a <strong>.sql</strong> file. Or Mermaid source: a <strong>.mmd</strong> file.</p>
+      <input type="file" class="df-load-file__input" accept=".dgf,.json,.xml,.mmd,.mermaid,.txt,.sql,application/json,text/xml" hidden>
     </div>`;
   // Replace current tab (only while the open tab has content): the picked file replaces its content in place.
   const target = tctx.modules.tabs.getReplaceTarget?.();
@@ -895,6 +901,71 @@ function renderPasteLoadPane({ pane, footer, close, replaceState }) {
             </div>
           </div>
         </div>
+        <div class="df-paste-modal__fmt" data-fmt="agents">
+          <button type="button" class="df-paste-modal__fmt-head" aria-expanded="false">
+            <span class="df-paste-modal__fmt-title">Agentforce agents</span>
+            <span class="df-paste-modal__fmt-lead">Agents, topics, actions and what they call</span>
+            <svg class="df-paste-modal__fmt-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 L6 8 L9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="df-paste-modal__fmt-detected" aria-live="polite"></div>
+          <div class="df-paste-modal__fmt-body" hidden>
+            <div class="df-paste-modal__fmt-sub">Becomes an Architecture diagram: each agent, its topics with their actions, and the flows, Apex classes and prompt templates the actions call, each drawn once however many actions call it.</div>
+            <div class="df-paste-modal__fmt-how"><strong>Every agent, with its details.</strong> One request returns every agent with its topics, their descriptions and instructions, its actions, and the names of the Apex classes and flows they call. Copy it, save it as <code>agents-request.json</code>, and send it with the Salesforce CLI:
+              <button type="button" class="df-modal__btn df-agent-copy" title="Copy the request body: five queries in one composite request.">Copy the request</button>
+              <code class="df-paste-modal__url df-paste-modal__url--wrap">sf api request rest "${escHtml(tctx.modules.persistence.AGENT_COMPOSITE?.path || '')}" --method POST --body @agents-request.json</code>
+              <span class="df-paste-modal__fmt-note">Paste the whole response; Load asks which agents to draw. In <a href="https://workbench.developerforce.com" target="_blank" rel="noopener">Workbench</a> <strong>REST Explorer</strong>, POST the request to the same path. Topics from the asset library are not in it, and prompt templates keep their record id (they cannot be queried).</span>
+            </div>
+            <div class="df-paste-modal__fmt-how"><strong>One agent, by name.</strong> Retrieve its metadata and paste the planner file:
+              <code class="df-paste-modal__url df-paste-modal__url--wrap">sf project retrieve start -m "GenAiPlannerBundle:&lt;AgentApiName&gt;"</code>
+              <span class="df-paste-modal__fmt-note">Paste the <code>.genAiPlannerBundle</code> file, or the agent's <code>.aiAgentDefinitionVersion-meta.xml</code>. Paste a <code>.genAiPlugin-meta.xml</code> after it to show the actions of a topic from the asset library.</span>
+            </div>
+          </div>
+        </div>
+        <div class="df-paste-modal__fmt" data-fmt="insight">
+          <button type="button" class="df-paste-modal__fmt-head" aria-expanded="false">
+            <span class="df-paste-modal__fmt-title">Data 360 calculated insight</span>
+            <span class="df-paste-modal__fmt-lead">Its SQL as lineage, with the join Venn</span>
+            <svg class="df-paste-modal__fmt-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 L6 8 L9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="df-paste-modal__fmt-detected" aria-live="polite"></div>
+          <div class="df-paste-modal__fmt-body" hidden>
+            <div class="df-paste-modal__fmt-sub">Becomes a Data Mapping: the objects the insight's SQL reads with the columns it uses, the insight with each column marked dimension or measure and traced to its sources, and the join Venn. Load asks which insight when the response holds several.</div>
+            <div class="df-paste-modal__fmt-how"><strong>How to get it.</strong> One <strong>GET</strong> with the Salesforce CLI, or in <a href="https://workbench.developerforce.com" target="_blank" rel="noopener">Workbench</a> <strong>REST Explorer</strong>:
+              ${(tctx.modules.persistence.INSIGHT_COMMANDS || []).map((c) => `<code class="df-paste-modal__url df-paste-modal__url--wrap">${escHtml(c.command)}</code>`).join('')}
+              <span class="df-paste-modal__fmt-note">Paste the whole response: every insight, or one by its API name.</span>
+            </div>
+          </div>
+        </div>
+        <div class="df-paste-modal__fmt" data-fmt="latency">
+          <button type="button" class="df-paste-modal__fmt-head" aria-expanded="false">
+            <span class="df-paste-modal__fmt-title">Data 360 latency</span>
+            <span class="df-paste-modal__fmt-lead">When a new record is usable</span>
+            <svg class="df-paste-modal__fmt-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 L6 8 L9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="df-paste-modal__fmt-detected" aria-live="polite"></div>
+          <div class="df-paste-modal__fmt-body" hidden>
+            <div class="df-paste-modal__fmt-sub">Becomes a Gantt timeline in hours: the data stream a record arrives through, identity resolution, calculated insights, the segment and its activation, each job repeating on its schedule in the org, and the record's path through the first run of each. Load asks for the path and when the record is created.</div>
+            <div class="df-paste-modal__fmt-how"><strong>How to get it.</strong> Five <strong>GET</strong>s with the Salesforce CLI, or in <a href="https://workbench.developerforce.com" target="_blank" rel="noopener">Workbench</a> <strong>REST Explorer</strong>:
+              <button type="button" class="df-modal__btn df-latency-copy" title="Copy the five commands, one per line.">Copy the commands</button>
+              ${(tctx.modules.persistence.LATENCY_COMMANDS || []).map((c) => `<code class="df-paste-modal__url df-paste-modal__url--wrap">${escHtml(c.command)}</code>`).join('')}
+              <span class="df-paste-modal__fmt-note">Paste the five responses one after another, or save them in one file and drop it. Without the data streams there is no path to draw; the other four are optional.</span>
+            </div>
+          </div>
+        </div>
+        <div class="df-paste-modal__fmt" data-fmt="sql">
+          <button type="button" class="df-paste-modal__fmt-head" aria-expanded="false">
+            <span class="df-paste-modal__fmt-title">SQL query</span>
+            <span class="df-paste-modal__fmt-lead">Tables, columns and joins, with the join Venn</span>
+            <svg class="df-paste-modal__fmt-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 L6 8 L9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="df-paste-modal__fmt-detected" aria-live="polite"></div>
+          <div class="df-paste-modal__fmt-body" hidden>
+            <div class="df-paste-modal__fmt-sub">Becomes a Data Mapping: a card per table with the columns the query reads, a line for each join between those columns, the result columns with where each comes from, and beside them a Venn of the rows the joins and the WHERE return.</div>
+            <div class="df-paste-modal__fmt-how"><strong>Any SELECT.</strong> Paste a query from a Marketing Cloud SQL Query Activity, Data 360 or a warehouse, or an <code>INSERT ... SELECT</code>, whose target names the result.
+              <span class="df-paste-modal__fmt-note">Without the tables' schema, cards list only the columns the query names, with no types, and <code>SELECT *</code> shows as one row. Write columns as <code>alias.column</code> so each lands on its table. The Venn draws up to four tables.</span>
+            </div>
+          </div>
+        </div>
         <div class="df-paste-modal__fmt" data-fmt="mermaid">
           <button type="button" class="df-paste-modal__fmt-head" aria-expanded="false">
             <span class="df-paste-modal__fmt-title">Mermaid <span class="df-badge df-badge--beta">Beta</span></span>
@@ -955,6 +1026,18 @@ function renderPasteLoadPane({ pane, footer, close, replaceState }) {
   const mtarget = pane.querySelector('.df-paste-modal__mtarget');
   const mtargetSel = pane.querySelector('.df-paste-modal__mtarget-sel');
   const portalCb = pane.querySelector('.df-paste-modal__roles-portal-cb');
+  // Data 360 latency: copy the five GET commands, one per line.
+  pane.querySelector('.df-latency-copy')?.addEventListener('click', async () => {
+    const lines = (tctx.modules.persistence.LATENCY_COMMANDS || []).map((c) => c.command).join('\n');
+    try { await navigator.clipboard.writeText(lines); showToast('Commands copied. Add your org with -o <alias>, run them, and paste the five responses.', 'success'); }
+    catch { showToast('Could not copy: your browser blocked the clipboard.', 'error'); }
+  });
+  // Agentforce: copy the one composite request (agent-import.js AGENT_COMPOSITE) for the user to save and send.
+  pane.querySelector('.df-agent-copy')?.addEventListener('click', async () => {
+    const body = tctx.modules.persistence.AGENT_COMPOSITE?.body?.() || '';
+    try { await navigator.clipboard.writeText(body); showToast('Request copied. Save it as agents-request.json and send it with the command below.', 'success'); }
+    catch { showToast('Could not copy: your browser blocked the clipboard.', 'error'); }
+  });
   const errColor = 'var(--color-danger)';
   let mode = null;
 
@@ -1005,13 +1088,34 @@ function renderPasteLoadPane({ pane, footer, close, replaceState }) {
       const x = tctx.modules.persistence.describeTransformJson?.(t) || {};
       return x.error ? { kind: 'error', error: x.error } : { kind: 'transform', label: x.label || 'Data transform', cards: x.cards || 0 };
     }
+    // AGENTFORCE AGENTS (1.29.0): an agent query result (every agent, so Load asks which) or one agent's metadata file.
+    if (tctx.modules.persistence.looksLikeAgentJson?.(t)) {
+      const x = tctx.modules.persistence.describeAgentPayload?.(t) || {};
+      return x.error ? { kind: 'error', error: x.error } : { kind: 'agents', ...x };
+    }
+    // A DATA 360 CALCULATED INSIGHT (1.29.0): the insight list or one insight's GET, before the latency lists, whose
+    // paste holds an insight list too (insightsIn refuses a paste holding anything else).
+    if (tctx.modules.persistence.looksLikeInsightJson?.(t)) {
+      const x = tctx.modules.persistence.describeInsightPayload?.(t) || {};
+      return x.error ? { kind: 'error', error: x.error } : { kind: 'insight', ...x };
+    }
+    // DATA 360 LATENCY (1.29.0): the five list GETs, one after another, or any of them (the stream list is required).
+    if (tctx.modules.persistence.looksLikeLatencyJson?.(t)) {
+      const x = tctx.modules.persistence.describeLatencyPayload?.(t) || {};
+      return x.error ? { kind: 'error', error: x.error } : { kind: 'latency', ...x };
+    }
+    // A SQL QUERY (1.29.0): a SELECT, WITH or INSERT with a FROM - never JSON, XML or Mermaid.
+    if (tctx.modules.persistence.looksLikeSqlText?.(t)) {
+      const x = tctx.modules.persistence.describeSqlPayload?.(t) || {};
+      return x.error ? { kind: 'error', error: x.error } : { kind: 'sql', ...x };
+    }
     if (t[0] === '{' || t[0] === '[') {
       const d = tctx.modules.persistence.describePastedJSON(t);
       return d.ok ? { kind: 'json', rawType: d.rawType, diagramType: d.diagramType, single: !!d.single, typed: !!d.typed } : { kind: 'error', error: d.error };
     }
     const v = tctx.modules.mermaidImport.validateMermaid(t);
     if (v.ok) return { kind: 'mermaid', mtype: v.type };
-    return { kind: 'error', error: 'Not recognised as Diagramforce JSON, a Salesforce Flow, Data 360 mappings, a Data 360 data graph, a role hierarchy, Salesforce objects, a context definition, a Data 360 transform, or a supported Mermaid diagram.' };
+    return { kind: 'error', error: 'Not recognised as Diagramforce JSON, a Salesforce Flow, Data 360 mappings, a Data 360 data graph, a role hierarchy, Salesforce objects, a context definition, a Data 360 transform, Agentforce agents, a Data 360 calculated insight, Data 360 jobs, a SQL query, or a supported Mermaid diagram.' };
   };
   const validate = () => {
     resetHighlight();
@@ -1025,7 +1129,7 @@ function renderPasteLoadPane({ pane, footer, close, replaceState }) {
     // Ticked, only a Diagramforce diagram of the tab's type can go; anything else says why (the card still lights).
     const blocker = !replacing ? null
       : d.kind === 'json' ? replaceBlocker({ ok: true, ...d }, target)
-      : notReplaceable(d.kind === 'mermaid' ? 'Mermaid' : 'Salesforce metadata');
+      : notReplaceable(d.kind === 'mermaid' ? 'Mermaid' : d.kind === 'sql' ? 'a SQL query' : 'Salesforce metadata');
     loadBtn.disabled = !!blocker;
     status.textContent = blocker || '';
     if (d.kind === 'flow') {
@@ -1078,6 +1182,36 @@ function renderPasteLoadPane({ pane, footer, close, replaceState }) {
       if (det) det.textContent = `${d.label}: ${d.cards} step${d.cards === 1 ? '' : 's'} → Flow`;
       return;
     }
+    if (d.kind === 'agents') {
+      const col = pane.querySelector('.df-paste-modal__fmt[data-fmt="agents"]');
+      col?.classList.add('is-on');
+      const det = col?.querySelector('.df-paste-modal__fmt-detected');
+      const who = d.label || `${d.agents} agents`;
+      if (det) det.textContent = `${who}: ${d.topics} topic${d.topics === 1 ? '' : 's'}, ${d.actions} action${d.actions === 1 ? '' : 's'} → Architecture`;
+      return;
+    }
+    if (d.kind === 'insight') {
+      const col = pane.querySelector('.df-paste-modal__fmt[data-fmt="insight"]');
+      col?.classList.add('is-on');
+      const det = col?.querySelector('.df-paste-modal__fmt-detected');
+      if (det) det.textContent = `${d.label || `${d.insights} insights`} → Data Mapping`;
+      return;
+    }
+    if (d.kind === 'latency') {
+      const col = pane.querySelector('.df-paste-modal__fmt[data-fmt="latency"]');
+      col?.classList.add('is-on');
+      const det = col?.querySelector('.df-paste-modal__fmt-detected');
+      const n = (k, one, many) => (d[k] ? `${d[k]} ${d[k] === 1 ? one : many}` : null);
+      if (det) det.textContent = `${[n('streams', 'stream', 'streams'), n('rulesets', 'ruleset', 'rulesets'), n('insights', 'insight', 'insights'), n('segments', 'segment', 'segments'), n('activations', 'activation', 'activations')].filter(Boolean).join(', ')} → Gantt`;
+      return;
+    }
+    if (d.kind === 'sql') {
+      const col = pane.querySelector('.df-paste-modal__fmt[data-fmt="sql"]');
+      col?.classList.add('is-on');
+      const det = col?.querySelector('.df-paste-modal__fmt-detected');
+      if (det) det.textContent = `${d.tables} table${d.tables === 1 ? '' : 's'}, ${d.joins} join${d.joins === 1 ? '' : 's'}, ${d.outputs} result column${d.outputs === 1 ? '' : 's'} → Data Mapping`;
+      return;
+    }
     if (d.kind === 'context') {
       const col = pane.querySelector('.df-paste-modal__fmt[data-fmt="context"]');
       col?.classList.add('is-on');
@@ -1128,6 +1262,10 @@ function renderPasteLoadPane({ pane, footer, close, replaceState }) {
     else if (mode === 'objects') ok = await tctx.modules.persistence.loadObjectsSource(input.value, null);
     else if (mode === 'context') ok = await tctx.modules.persistence.loadContextDefinition(input.value, null);
     else if (mode === 'transform') ok = await tctx.modules.persistence.loadDataTransform(input.value, null);
+    else if (mode === 'agents') ok = await tctx.modules.persistence.loadAgentMap(input.value, null);
+    else if (mode === 'insight') ok = await tctx.modules.persistence.loadInsightLineage(input.value, null);
+    else if (mode === 'latency') ok = await tctx.modules.persistence.loadLatencyTimeline(input.value, null);
+    else if (mode === 'sql') ok = await tctx.modules.persistence.loadSqlQuery(input.value, null);
     else if (mode === 'json') ok = await tctx.modules.persistence.loadJSONText(input.value, 'Pasted');
     else if (mode === 'mermaid') ok = tctx.modules.mermaidImport.importMermaidText(input.value, { target: mtargetSel?.value });
     if (ok) close();

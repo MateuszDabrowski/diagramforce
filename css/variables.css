@@ -21,6 +21,9 @@
      the app grey (#F5F6F7) and still reads green. DARK keeps the brand green (theme.css). Success FILLS keep the brand
      green with ink text (5.8:1). */
   --brand-green-text: #1C7C44;
+  /* Brand blue as TEXT (1.29.0 menu section captions): 4.8:1 on white; theme.css lifts it in DARK, where the base blue
+     reads at only 3.2:1 on the menu surfaces. */
+  --brand-blue-text: var(--brand-blue);
   --brand-primary: var(--brand-blue);   /* the primary brand hue, theme-stable (does NOT flip like --color-primary) — used for focus rings / brand hovers */
 
   /* Cloud-sync status — theme-stable semantic hues. Deliberately NOT --color-primary

@@ -1329,6 +1329,8 @@
    token the What's New links use, underline on hover matching .df-about__link. */
 .df-ai__view { font-size: 13px; color: var(--color-primary); text-decoration: none; }
 .df-ai__view:hover, .df-ai__view:focus-visible { text-decoration: underline; }
+.df-ai__jump { color: var(--color-primary); text-decoration: none; }
+.df-ai__jump:hover, .df-ai__jump:focus-visible { text-decoration: underline; }
 /* .df-modal__btn is authored for <button>; Download is an <a> so it needs these to sit right. */
 .df-ai__actions .df-modal__btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 /* The marketplace route (1.28.0): numbered steps, the name to type in code, then the two alternatives under a small
@@ -2058,6 +2060,62 @@
 /* Separator between logical action groups (clones | converts | order | size | delete) in the right-click menu (#6). */
 .df-ctx-menu__sep { height: 1px; margin: 4px 8px; background: var(--border-color); }
 
+/* ── Action-menu layout (js/menu-layout.js, 1.29.0) ──────────────
+   Shared by the canvas right-click menu and the tab menu: a row of icon TILES (the common actions), labelled
+   SECTIONS (a small muted icon + label on the left, plain-text options on the right) and the Delete / Close END row.
+   Options reuse each host menu's item class for colour, hover and danger; these rules only lay them out. */
+.df-menu { width: max-content; max-width: min(360px, calc(100vw - 16px)); }
+.df-menu__tiles { display: flex; gap: 2px; padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid var(--border-color); }
+.df-menu > .df-menu__tiles:last-child { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+.df-menu .df-menu__tile {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px 6px;
+  text-align: center;
+  font-size: var(--font-size-xs, 11px);
+}
+.df-menu__icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--text-muted); }
+.df-menu__icon svg { width: 14px; height: 14px; }
+.df-menu__tile .df-menu__icon svg { width: 18px; height: 18px; }
+.df-menu button:hover:not(:disabled) .df-menu__icon,
+.df-menu button:focus-visible .df-menu__icon,
+.df-menu .df-ctx-menu__item--danger .df-menu__icon,
+.df-menu .df-tab-pop__item--danger .df-menu__icon { color: inherit; }
+/* Sections read apart from each other (owner, 2026-11-30: "it all blends"): a gap between them, and a label set as
+   a small uppercase caption in the brand blue, icon included, so it never reads as one more option or tile. */
+.df-menu__section { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: start; }
+.df-menu__section + .df-menu__section { margin-top: 4px; }
+.df-menu__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 0 0 8px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 16px;
+  color: var(--brand-blue-text);
+  white-space: nowrap;
+}
+.df-menu__label-icon { display: inline-flex; flex-shrink: 0; }
+.df-menu__label-icon svg { width: 13px; height: 13px; }
+.df-menu__items { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; }
+.df-menu .df-menu__option { display: inline-flex; align-items: center; gap: 6px; width: auto; padding: 5px 8px; line-height: 18px; }
+.df-menu .df-menu__option--full { flex-basis: 100%; }
+.df-menu__line { display: flex; flex-wrap: wrap; align-items: center; }   /* one line of a section's options (menu-layout.js `br`) */
+/* A section whose options each take a line (the Clone variants) stacks them in a column. As a wrapping row its
+   max-content width was every option side by side, which stretched the whole menu to its 360 px cap. */
+.df-menu__items--stack { flex-direction: column; align-items: flex-start; }
+.df-menu .df-menu__option.is-checked::after { float: none; margin-left: 0; }
+.df-menu__dot { color: var(--text-muted); user-select: none; }
+.df-menu .df-menu__end { display: flex; align-items: center; gap: 9px; padding: 6px 8px; }
+
 /* ── Touch-drag ghost for stencil items on touch devices ─────── */
 .df-touch-drag-ghost {
   position: fixed;
@@ -2540,4 +2598,48 @@
 .df-dmo-pick__n { font-variant-numeric: tabular-nums; text-align: right; }
 .df-dmo-pick__picked { margin: 6px 0 10px; font-size: 12px; color: var(--text-secondary); }
 @media (max-width: 520px) { .df-dmo-pick__api { display: none; } .df-dmo-pick__row { grid-template-columns: auto minmax(0, 1fr) 4ch; } }
+/* Data 360 latency: the record's path (js/persistence/latency-import.js, 1.29.0). One labelled control per stage,
+   with what the org holds under it. */
+.df-latency-pick__pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 0 0 10px; }
+.df-latency-pick__row { margin: 0 0 10px; }
+.df-latency-pick__label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.df-latency-pick__label :is(input, select), .df-latency-pick__sched :is(select, input) {
+  font: inherit; font-weight: 400; font-size: var(--font-size-sm); color: var(--text-primary); min-width: 0;
+  padding: 6px 8px; background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 6px;
+}
+.df-latency-pick__sched { margin: 4px 0 0; font-size: 12px; color: var(--text-secondary); }
+.df-latency-pick__sched:empty { display: none; }
+.df-latency-pick__sched :is(select, input) { padding: 2px 6px; font-size: 12px; }
+.df-latency-pick__list { max-height: min(20vh, 160px); }
+.df-latency-pick .df-dmo-pick__row { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 520px) { .df-latency-pick__pair { grid-template-columns: minmax(0, 1fr); } }
 .df-share__embed-note { margin: 0 0 var(--spacing-sm); color: var(--text-secondary); font-size: var(--font-size-sm); line-height: 1.45; }
+
+/* The one-time "Your name on comments" prompt (js/comments.js). */
+.df-comment-author__intro { margin: 0 0 10px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.df-comment-author__input {
+  width: 100%; box-sizing: border-box; padding: 7px 10px; font: inherit; color: var(--text-primary);
+  background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 6px;
+}
+.df-comment-author__input:focus { outline: none; border-color: var(--brand-primary); }
+.df-comment-author .df-modal__footer { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ── Fill the Venn from SQL (renderers-venn.js openSqlFill, 1.29.0) ── */
+.df-venn-sql__intro { margin: 0 0 10px; color: var(--text-secondary); line-height: 1.45; }
+.df-venn-sql__intro code { font-size: 0.95em; }
+.df-venn-sql__input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 180px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  resize: vertical;
+  tab-size: 2;
+}
+.df-venn-sql__input:focus { outline: 2px solid var(--selection-color); outline-offset: -1px; }
+.df-venn-sql__error { margin: 8px 0 0; color: var(--color-danger, #c23934); }

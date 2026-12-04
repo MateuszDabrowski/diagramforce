@@ -5,19 +5,21 @@
 // renderFieldEditor (field-editor, the DataObject field list), startImageAddFlow (image-component), reading graph +
 // the panel DOM refs + the showProperties dispatch + the df.Table openTableEditorModal overlay via prctx; never
 // imports the facade. The showProperties() dispatch imports all 14 render*Props back.
-import * as history from '../history.js?v=1.28.2';
-import { prctx } from './context.js?v=1.28.2';
-import { updateContainerHeaderLayout, updateDataObjectHeaderLayout, updateNoteIconLayout, updateSimpleNodeLayout } from '../canvas.js?v=1.28.2';
-import { SVG as COMPONENT_SVG, contrastTextColor, getStencilSvgDataUri, resizeDataObjectToFit } from '../components.js?v=1.28.2';
-import { startImageAddFlow } from '../image-component.js?v=1.28.2';
-import { recolorCellIcon } from './color-schema.js?v=1.28.2';
-import { DASH_BY_LINE_STYLE, BRACKET_PATHS, BRACKET_LABEL_X } from '../persistence/diagram-schema.js?v=1.28.2';
-import { convertFromIcon, convertToContainer, convertToIcon, convertToNode, convertPlaceholderToNode } from './convert.js?v=1.28.2';
-import { renderFieldEditor } from './field-editor.js?v=1.28.2';
-import { finishStandardProps } from './render-core.js?v=1.28.2';
-import { TABLE_TAB_TYPES, addActionBtn, addAutoSizeBtn, addChipInput, addCloneBtn, addColor, addDeleteBtn, addIconPicker, addNumber, addNumberPair, addOrderButtons, addRaciPicker, addSegmented, addSelect, addText, addTextarea, section, showRowsInTable, wireMarkdownShortcuts } from './widgets.js?v=1.28.2';
+import * as history from '../history.js?v=1.29.0';
+import { isComment, commentHeader, setResolved, detach as detachComment, rememberAuthor, replyHeader, editReply, deleteReply } from '../comments.js?v=1.29.0';
+import * as commentsList from '../comments-list.js?v=1.29.0';
+import { prctx } from './context.js?v=1.29.0';
+import { updateContainerHeaderLayout, updateDataObjectHeaderLayout, updateNoteIconLayout, updateSimpleNodeLayout } from '../canvas.js?v=1.29.0';
+import { SVG as COMPONENT_SVG, contrastTextColor, getStencilSvgDataUri, resizeDataObjectToFit } from '../components.js?v=1.29.0';
+import { startImageAddFlow } from '../image-component.js?v=1.29.0';
+import { recolorCellIcon } from './color-schema.js?v=1.29.0';
+import { DASH_BY_LINE_STYLE, BRACKET_PATHS, BRACKET_LABEL_X } from '../persistence/diagram-schema.js?v=1.29.0';
+import { convertFromIcon, convertToContainer, convertToIcon, convertToNode, convertPlaceholderToNode } from './convert.js?v=1.29.0';
+import { renderFieldEditor } from './field-editor.js?v=1.29.0';
+import { finishStandardProps } from './render-core.js?v=1.29.0';
+import { TABLE_TAB_TYPES, addActionBtn, addAutoSizeBtn, addChipInput, addCloneBtn, addColor, addDeleteBtn, addIconPicker, addNumber, addNumberPair, addOrderButtons, addRaciPicker, addSegmented, addSelect, addText, addTextarea, addToggle, section, showRowsInTable, wireMarkdownShortcuts } from './widgets.js?v=1.29.0';
 // Cycle-safe: tabs.js never imports the properties stack (see renderers-flow.js).
-import { getActiveTabType } from '../tabs.js?v=1.28.2';
+import { getActiveTabType } from '../tabs.js?v=1.29.0';
 
 /** df.Placeholder — Label + Description, and deliberately nothing else.
  *  No icon picker and no background colour: the ? glyph and the dashed rule ARE the shape's meaning, and letting
@@ -348,17 +350,78 @@ export function renderLinkElementProps(cell) {
   finishStandardProps(cell, { sizeMode: 'pair', autoSize: true });
 }
 
+/** A connector's name: its label, else "Connector from A to B". */
+function linkName(l) {
+  const label = l.labels?.()?.[0]?.attrs?.text?.text;
+  if (label) return label;
+  const end = (k) => { const c = l.graph?.getCell(l.get(k)?.id); return c ? String(shapeName(c)).replace(/\s+/g, ' ').trim() : '?'; };
+  return `Connector from ${end('source')} to ${end('target')}`;
+}
+/** A shape's name, for the comment panel's "On" line. */
+const shapeName = (t) => (t.isLink?.() ? linkName(t) : null) || t.get('name') || t.get('objectName') || t.get('personName') || t.get('taskLabel') || t.get('tableLabel')
+  || t.attr('label/text') || t.attr('headerLabel/text') || t.attr('nameLabel/text') || t.get('type');
+
+/** A review comment's own section (1.29.0, js/comments.js): the shape it is on, its author and date, Resolved. Its
+ *  header line on the card is DERIVED from these, so the Note's Label field is not offered for a comment. */
+function renderCommentSection(cell) {
+  const c = cell.get('comment') || {};
+  const sec = section(prctx.bodyEl, 'Comment');
+  const target = c.for ? cell.graph?.getCell(c.for) : null;
+  const on = document.createElement('p');
+  on.className = 'df-properties__comment-on';
+  on.textContent = target ? `On: ${String(shapeName(target)).replace(/\s+/g, ' ').trim()}` : 'Not on a shape';
+  sec.appendChild(on);
+  if (target) {
+    addActionBtn(sec, 'Select shape', () => prctx.selection?.selectOnly?.(target.id));
+    addActionBtn(sec, 'Detach from shape', () => { detachComment(cell); prctx.showProperties?.(cell); });
+  }
+  const setComment = (patch) => {
+    history.startBatch();
+    try { cell.prop('comment', { ...cell.get('comment'), ...patch }); }
+    finally { history.endBatch(); }
+    prctx.titleEl.textContent = commentHeader(cell.get('comment'));
+  };
+  addText(sec, 'Author', c.author || '', (v) => { const name = String(v || '').trim(); setComment({ author: name }); rememberAuthor(name); }, cell);
+  if (c.createdAt) {
+    const d = new Date(c.createdAt);
+    const when = document.createElement('p');
+    when.className = 'df-properties__comment-on';
+    when.textContent = Number.isNaN(d.getTime()) ? '' : `Added ${d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`;
+    sec.appendChild(when);
+  }
+  addToggle(sec, 'Resolved', !!c.resolved, (v) => setResolved(cell, v));
+
+  // Replies (1.29.0): each edited in place, saved as typed; emptied and left, it is removed. A new reply goes through
+  // the comments list, which keeps the whole thread in view while you write.
+  const replies = Array.isArray(c.replies) ? c.replies : [];
+  const rsec = section(prctx.bodyEl, replies.length ? `Replies (${replies.length})` : 'Replies');
+  replies.forEach((r, i) => {
+    const ta = addTextarea(rsec, replyHeader(r), r.text, (v) => editReply(cell, i, v, { quiet: true }));
+    ta.addEventListener('blur', () => { if (!ta.value.trim()) { deleteReply(cell, i); } });
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'df-properties__reply-delete';
+    del.textContent = 'Delete reply';
+    del.title = 'Remove this reply from the thread.';
+    del.addEventListener('click', () => deleteReply(cell, i));
+    ta.parentElement.appendChild(del);
+  });
+  addActionBtn(rsec, 'Reply', () => commentsList.open({ replyTo: cell }));
+}
+
 export function renderNoteProps(cell) {
+  const comment = isComment(cell);
+  if (comment) renderCommentSection(cell);
   // Content
   const content = section(prctx.bodyEl, 'Content');
-  addText(content, 'Label', cell.attr('label/text'), v => {
+  if (!comment) addText(content, 'Label', cell.attr('label/text'), v => {
     cell.attr('label/text', v);
     prctx.titleEl.textContent = v || '';
   }, cell);
   // CR-6.1: the multi-line Description gets the markdown shortcuts + hint.
   // The single-line Label heading stays plain text — markdown there would
   // be inconsistent with the ellipsis/truncation behaviour.
-  const descInput = addTextarea(content, 'Description', cell.attr('subtitle/text'),
+  const descInput = addTextarea(content, comment ? 'Comment' : 'Description', cell.attr('subtitle/text'),
     v => cell.attr('subtitle/text', v));
   wireMarkdownShortcuts(descInput, content);
   // Item 1.2: the icon picker also records whether the user CLEARED the icon (`iconCleared`), so the on-load

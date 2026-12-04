@@ -1,16 +1,16 @@
 // Pre-built Salesforce architecture components
 // Each component is a config object describing a diagram element
 
-import { getIconDataUri } from './icons.js?v=1.28.2';
-import { getVisibleDataObjectFields } from './shapes.js?v=1.28.2';
-import { orderToY } from './gantt-layout.js?v=1.28.2';
-import { axisEndDate, periodDate, addDaysISO, localISODate } from './gantt-scale.js?v=1.28.2';
-import { sanitizeCssColor } from './util.js?v=1.28.2';
-import { SEQ_ROLE_ACCENT, BPMN_EVENT_STYLE, BPMN_GATEWAY_GLYPH } from './persistence/diagram-schema.js?v=1.28.2';
+import { getIconDataUri } from './icons.js?v=1.29.0';
+import { getVisibleDataObjectFields } from './shapes.js?v=1.29.0';
+import { orderToY } from './gantt-layout.js?v=1.29.0';
+import { axisEndDate, periodDate, addDaysISO, localISODate } from './gantt-scale.js?v=1.29.0';
+import { sanitizeCssColor } from './util.js?v=1.29.0';
+import { SEQ_ROLE_ACCENT, BPMN_EVENT_STYLE, BPMN_GATEWAY_GLYPH } from './persistence/diagram-schema.js?v=1.29.0';
 // S9: the shared stencil kit (SVG glyph map + node/container builders + GENERIC_SHAPES) that every
 // *_CATEGORIES array below is built from, extracted to ./components/stencil-kit.js.
-import { node, SVG, GENERIC_SHAPES } from './components/stencil-kit.js?v=1.28.2';
-import { FLOW_ELEMENTS } from './shapes/flow.js?v=1.28.2';
+import { node, SVG, GENERIC_SHAPES } from './components/stencil-kit.js?v=1.29.0';
+import { FLOW_ELEMENTS } from './shapes/flow.js?v=1.29.0';
 export { SVG };   // re-export for properties.js / tabs.js / properties/renderers-core.js
 
 /** Convert inline stencilSvg markup to a data URI for use as a canvas icon.
@@ -373,6 +373,7 @@ export const GANTT_CATEGORIES = [
     id: 'gantt-elements',
     label: 'Gantt Elements',
     components: [
+      { type: 'sf.GanttTimeline',  label: 'Hour Timeline',   stencilSvg: ganttSVG.timeline, viewMode: 'hour', numPeriods: 24 },
       { type: 'sf.GanttTimeline',  label: 'Day Timeline',    stencilSvg: ganttSVG.timeline, viewMode: 'day', numPeriods: 14 },
       { type: 'sf.GanttTimeline',  label: 'Week Timeline',   stencilSvg: ganttSVG.timeline, viewMode: 'week', numPeriods: 12 },
       { type: 'sf.GanttTimeline',  label: 'Month Timeline',  stencilSvg: ganttSVG.timeline, viewMode: 'month', numPeriods: 12 },
@@ -708,7 +709,8 @@ export function createGanttBarsFor(timeline) {
   // panel edge (mirrors the fresh-diagram seed's week-earlier start).
   const origStart = new Date((timeline.get('startDate') || todayIso) + 'T00:00:00');
   const shifted = new Date(origStart);
-  if (vm === 'day') shifted.setDate(origStart.getDate() - 1);
+  if (vm === 'hour') { /* hour view: the plan runs through today from midnight; nothing to shift */ }
+  else if (vm === 'day') shifted.setDate(origStart.getDate() - 1);
   // Month: from the 1st, or the 29th-31st overflowed back into the same month (30 Mar - 1 month = 2 Mar) and Today
   // fell before the plan.
   else if (vm === 'month') { shifted.setDate(1); shifted.setMonth(origStart.getMonth() - 1); }

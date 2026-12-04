@@ -6,10 +6,10 @@
 // The graph interface used here is narrow: getElements() / getLinks() / getCell(id) /
 // getConnectedLinks(cell), and per-cell .id / .get(prop) / .attr(path) / .prop(name) / .labels().
 // A test fake implementing just those drives every builder below.
-import { keyImpliesRequired } from '../field-model.js?v=1.28.2';
-import { ganttRowLayout, ganttDependencies } from '../gantt-layout.js?v=1.28.2';
-import { durationDays } from '../gantt-scale.js?v=1.28.2';
-import { FLOW_ELEMENTS } from '../shapes/flow.js?v=1.28.2';
+import { keyImpliesRequired } from '../field-model.js?v=1.29.0';
+import { ganttRowLayout, ganttDependencies } from '../gantt-layout.js?v=1.29.0';
+import { durationDays, durationMinutes, repeatLabel } from '../gantt-scale.js?v=1.29.0';
+import { FLOW_ELEMENTS } from '../shapes/flow.js?v=1.29.0';
 
 // ── Property evaluation helpers (graph-free — operate on a passed cell) ──────
 export const fidOfPort = port => (typeof port === 'string' && port.startsWith('field-'))
@@ -288,6 +288,9 @@ export function buildGanttData(graph) {
       if (lr.kind !== 'bar') continue;
       const bar = lr.bar;
       const start = bar.get('startDate') || '', end = bar.get('endDate') || '';
+      // An hour-view timeline (1.29.0) counts hours: "1.5h", not "0d".
+      const hourly = tl.get('viewMode') === 'hour';
+      const mins = (start && end) ? durationMinutes(start, end) : null;
       const dur = (start && end) ? durationDays(start, end) : null;
       const deps = ganttDependencies(bar).map(d => ganttDepLabel(labelOf(d.predecessorId), d.depType, d.lag)).join(', ');
       const g = bar.get('groupId') ? groups.find(x => x.id === bar.get('groupId')) : null;
@@ -296,7 +299,9 @@ export function buildGanttData(graph) {
         _barId: bar.id, _tlId: tl.id,
         name: bar.get('taskLabel') || bar.attr('label/text') || 'Task',
         start, end,
-        duration: (dur != null) ? `${dur}d` : '',
+        duration: [hourly ? (mins != null ? `${+(mins / 60).toFixed(2)}h` : '') : (dur != null) ? `${dur}d` : '',
+          repeatLabel(bar.get('repeat'))].filter(Boolean).join(', '),   // a repeating bar says how often (1.29.0)
+        _hourly: hourly,
         progress: (prog != null && prog !== '') ? `${prog}%` : '',
         assignee: bar.get('assignee') || '',
         dependencies: deps || '—',

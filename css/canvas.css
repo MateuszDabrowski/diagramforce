@@ -50,6 +50,16 @@
   stroke-width: 2 !important;
 }
 
+/* A comment on the selected shape or connector (comments.js markSelectionComments): its line solid in the selection
+   colour, while every other comment fades (owner's pick, 2026-12-04). Page CSS only: an export carries none. */
+.joint-element.df-comment--faded { opacity: 0.3; }
+.joint-element.df-comment--for-selected .df-comment-tether {
+  stroke: var(--selection-color);
+  stroke-width: 2;
+  stroke-dasharray: none;
+}
+.joint-element.df-comment--for-selected .df-comment-tether-dot { fill: var(--selection-color); }
+
 /* Line shape selection — highlight the line, not the hit area */
 .joint-element.selected line[joint-selector="line"] {
   stroke: var(--selection-color) !important;
@@ -335,6 +345,145 @@ foreignObject[data-md] del { text-decoration: line-through; }
   pointer-events: all;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 20%, transparent);
 }
+
+/* ── Comments panel (js/comments-list.js, 1.29.0) ─────────────────
+   A panel in the canvas's top-right corner, not a dialog: the canvas stays live, so a click on a thread frames it
+   while the list stays open. Threads in reading order; replies indented under a rule, as on the canvas card. */
+.df-comments-panel {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 40;
+  width: min(340px, calc(100% - 16px));
+  max-height: calc(100% - 16px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-md, 8px);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+  font-size: var(--font-size-sm);
+  touch-action: auto;
+  animation: df-motion-pop var(--df-motion-fast) var(--df-ease-out);
+  transform-origin: top right;
+}
+.df-comments-panel__head { display: flex; align-items: baseline; gap: 8px; padding: 10px 6px 6px 14px; }
+.df-comments-panel__title { margin: 0; font-size: var(--font-size-md); font-weight: 600; }
+.df-comments-panel__count { color: var(--text-muted); font-size: var(--font-size-xs); }
+.df-comments-panel__close {
+  margin-left: auto;
+  align-self: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--border-radius-sm);
+  background: none;
+  color: var(--text-secondary);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.df-comments-panel__close:hover { background: var(--toolbar-button-hover); color: var(--text-primary); }
+.df-comments-panel__filter { display: flex; gap: 4px; padding: 0 12px 8px; }
+.df-comments-panel__filter-option {
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  padding: 2px 10px;
+  cursor: pointer;
+}
+.df-comments-panel__filter-option.is-active { background: var(--brand-blue); border-color: var(--brand-blue); color: #fff; }
+.df-comments-panel__hidden {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 10px 8px;
+  padding: 6px 6px 6px 10px;
+  border-radius: var(--border-radius-sm);
+  background: var(--bg-surface-raised);
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+}
+.df-comments-panel__list {
+  list-style: none;
+  margin: 0;
+  padding: 0 8px 8px;
+  overflow-y: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.df-comments-panel__empty { padding: 12px 6px; color: var(--text-muted); }
+.df-comment-thread { border: 1px solid var(--border-color); border-radius: var(--border-radius-sm); background: var(--bg-surface-raised); }
+.df-comment-thread.is-resolved { opacity: 0.65; }
+.df-comment-thread__main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px 4px;
+  border: 0;
+  border-radius: var(--border-radius-sm) var(--border-radius-sm) 0 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.df-comment-thread__main:hover { background: var(--toolbar-button-hover); }
+.df-comment-thread__on {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--brand-blue-text);
+}
+.df-comment-thread__meta { font-size: var(--font-size-xs); color: var(--text-muted); }
+.df-comment-thread__text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.35; }
+.df-comment-thread__replies {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 2px 10px 0 14px;
+  padding: 0 0 0 8px;
+  border-left: 2px solid var(--border-color);
+}
+.df-comment-thread__reply-item { display: flex; flex-direction: column; gap: 1px; }
+.df-comment-thread__actions { display: flex; justify-content: flex-end; gap: 4px; padding: 4px 8px 6px; }
+.df-comment-thread__action {
+  padding: 3px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+.df-comment-thread__action:hover { background: var(--toolbar-button-hover); color: var(--text-primary); }
+.df-comment-thread__action--primary { background: var(--brand-blue); border-color: var(--brand-blue); color: #fff; }
+.df-comment-thread__action--primary:hover { background: var(--brand-blue); color: #fff; filter: brightness(1.1); }
+.df-comment-thread__reply { padding: 6px 8px 0; }
+.df-comment-thread__reply textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  font: inherit;
+  resize: vertical;
+}
+.df-comment-thread__reply textarea:focus { outline: 2px solid var(--selection-color); outline-offset: -1px; }
 
 /* ── Animated connector flow ─────────────────────────────────── */
 /* Safari propagates stroke-dasharray into SVG <marker> content at the

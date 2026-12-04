@@ -63,6 +63,8 @@ const _clone = (v) => (v == null ? v : JSON.parse(JSON.stringify(v)));
 // (the End Date and axis growth, every bar's row), so applyToAllGanttTimelines
 // records `weekStartDay` / `showProjectSummary` with its own recordCommand.
 const CONTENT_PROPS = [
+  // A Note's review comment (1.29.0, js/comments.js): its shape, author, date, resolved and hidden, as one object.
+  'comment',
   // DataObject
   'objectName', 'category', 'headerColor',
   // ...and its collapse. Only the SIDE EFFECT was recorded before - the `change:size` from _autoResize - so
@@ -88,6 +90,7 @@ const CONTENT_PROPS = [
   // Gantt content
   'taskLabel', 'assignee', 'progress', 'barColor', 'colorManual', 'milestoneDate', 'markerDate', 'pointDown',
   'startDate', 'endDate', 'todayDate', 'numPeriods', 'timelineTitle', 'timelineDescription', 'userTextColor',
+  'repeat',   // a Gantt bar's repeating runs (1.29.0)
   // Sequence
   'participantRole', 'lifelinePortCount', 'showBottomLabel', 'showLifeline',
   'fragmentType', 'fragmentLabel', 'condition', 'elseCondition',
@@ -108,7 +111,7 @@ const CONTENT_PROPS = [
   // undoing the width alone left "Phase 1" inside a 32px circle (audit 2026-09-23).
   'pillText',
   // df.Venn (1.27.0): what it shows, its sets, the open centre, SQL joins, region fills + overlap text, highlight colour.
-  'vennMode', 'sets', 'sharedCentre', 'joins', 'regions', 'highlightColor',
+  'vennMode', 'sets', 'sharedCentre', 'joins', 'joinOn', 'where', 'regions', 'highlightColor',
   // Container/Zone/BPMN grouper: a user-pinned SIZE — set by a resize-handle drag, cleared by Auto size.
   // Opts the frame out of the embedding content-hug so a deliberately tall lane survives a child drag.
   'manualSize',

@@ -1,27 +1,29 @@
 // Toolbar — wires all button clicks to module actions
 // Also keeps undo/redo button states in sync
 
-import { diagramEmbedsImages } from './image-component.js?v=1.28.2';
-import { showToast, trapFocus, buildModal } from './feedback.js?v=1.28.2';
-import { resizeDataObjectToFit } from './components.js?v=1.28.2';
-import { isAutoSizingEnabled, setAutoSizingEnabled, refitAllParents, isConnectorGroupingEnabled, setConnectorGroupingEnabled, rerouteAllLinks, isCrossingBumpsEnabled, setCrossingBumpsEnabled, isFocusDimmingEnabled, setFocusDimmingEnabled, isGridVisible, DATAMODEL_COLUMN_GAP } from './canvas.js?v=1.28.2';
-import { escHtml, compareSemver } from './util.js?v=1.28.2';
+import { diagramEmbedsImages } from './image-component.js?v=1.29.0';
+import { showToast, trapFocus, buildModal } from './feedback.js?v=1.29.0';
+import { resizeDataObjectToFit } from './components.js?v=1.29.0';
+import { isAutoSizingEnabled, setAutoSizingEnabled, refitAllParents, isConnectorGroupingEnabled, setConnectorGroupingEnabled, rerouteAllLinks, isCrossingBumpsEnabled, setCrossingBumpsEnabled, isFocusDimmingEnabled, setFocusDimmingEnabled, isGridVisible, DATAMODEL_COLUMN_GAP } from './canvas.js?v=1.29.0';
+import * as comments from './comments.js?v=1.29.0';
+import * as commentsList from './comments-list.js?v=1.29.0';
+import { escHtml, compareSemver } from './util.js?v=1.29.0';
 // The version, via the persistence CONTEXT leaf rather than persistence.js itself: persistence.js imports the
 // toolbar, so importing it back here would close a cycle. context.js has zero imports by design.
-import { pctx } from './persistence/context.js?v=1.28.2';
-import { showWhatsNewNow } from './whats-new.js?v=1.28.2';
-import { openDiagnosticsModal } from './toolbar/diagnostics-report.js?v=1.28.2';
-import { kbd, SHORTCUT_GROUPS, MOUSE_TIPS, RIGHT_CLICK_TIPS } from './keyboard.js?v=1.28.2';
-import { tctx, btn, setupDropdown } from './toolbar/context.js?v=1.28.2';
-import { setupSyncControl } from './toolbar/sync-control.js?v=1.28.2';
-import { showLoadManagerModal, showLoadModal, showDriveLibraryModal, showPasteImportModal, initWindowFileDrop } from './toolbar/load-manager.js?v=1.28.2';
-import { showSaveManagerModal } from './toolbar/save-manager.js?v=1.28.2';
-import { setShapeStateApplier, compareActiveWithTab, openReviewPicker } from './toolbar/review.js?v=1.28.2';
+import { pctx } from './persistence/context.js?v=1.29.0';
+import { showWhatsNewNow } from './whats-new.js?v=1.29.0';
+import { openDiagnosticsModal } from './toolbar/diagnostics-report.js?v=1.29.0';
+import { kbd, SHORTCUT_GROUPS, MOUSE_TIPS, RIGHT_CLICK_TIPS } from './keyboard.js?v=1.29.0';
+import { tctx, btn, setupDropdown } from './toolbar/context.js?v=1.29.0';
+import { setupSyncControl } from './toolbar/sync-control.js?v=1.29.0';
+import { showLoadManagerModal, showLoadModal, showDriveLibraryModal, showPasteImportModal, initWindowFileDrop } from './toolbar/load-manager.js?v=1.29.0';
+import { showSaveManagerModal } from './toolbar/save-manager.js?v=1.29.0';
+import { setShapeStateApplier, compareActiveWithTab, openReviewPicker } from './toolbar/review.js?v=1.29.0';
 // Re-export for app.js: setShapeStateApplier (app.js:144) + compareActiveWithTab (app.js:170, optional-chained - a missing re-export silently kills tab right-click Compare).
-export { setShapeStateApplier, compareActiveWithTab } from './toolbar/review.js?v=1.28.2';
-import { setViewMode, updateDisplayMenuVisibility, updateDisplayToggleLabels, updateGanttToggleLabels, updateSequenceToggleLabels, refreshDisplayDotIndicator, refreshViewMenuState, isDisplayFlagOn, applyDisplayFlagToAll, dataObjectsAllCollapsed, getGanttTimelineSetting, applyToAllGanttTimelines } from './toolbar/display-options.js?v=1.28.2';
-import { startFlowAnimation, stopFlowAnimation } from './toolbar/flow-animation.js?v=1.28.2';
-import { noteError } from './diagnostics.js?v=1.28.2';
+export { setShapeStateApplier, compareActiveWithTab } from './toolbar/review.js?v=1.29.0';
+import { setViewMode, updateDisplayMenuVisibility, updateDisplayToggleLabels, updateGanttToggleLabels, updateSequenceToggleLabels, refreshDisplayDotIndicator, refreshViewMenuState, isDisplayFlagOn, applyDisplayFlagToAll, dataObjectsAllCollapsed, getGanttTimelineSetting, applyToAllGanttTimelines } from './toolbar/display-options.js?v=1.29.0';
+import { startFlowAnimation, stopFlowAnimation } from './toolbar/flow-animation.js?v=1.29.0';
+import { noteError } from './diagnostics.js?v=1.29.0';
 
 let modules = {};
 // The diagram type's own Auto Layout, as the View menu offers it (set in init; null before it). The suggestion prompt
@@ -278,6 +280,28 @@ export function init(_modules) {
     refreshFocusDimLabel();
     modules.selection?.refreshDimming?.();
   });
+
+  // Show Comments (1.29.0): writes `hidden` on every review comment (js/comments.js), so the choice saves with the diagram
+  // and exports, share links and embeds follow it. Offered only while the diagram HAS comments; the count names the
+  // open (unresolved) ones.
+  const btnComments = document.getElementById('btn-display-comments');
+  const btnCommentsList = document.getElementById('btn-comments-list');
+  const refreshCommentsItem = () => {
+    if (!btnComments) return;
+    const sum = comments.commentsSummary();
+    if (btnCommentsList) btnCommentsList.style.display = sum.total ? '' : 'none';   // All Comments: the list, beside it
+    btnComments.style.display = sum.total ? '' : 'none';
+    btnComments.classList.toggle('is-checked', sum.total > 0 && !sum.hidden);
+    const count = btnComments.querySelector('.df-display-comments__count');
+    if (count) count.textContent = sum.total ? ` (${sum.open} open)` : '';
+  };
+  btnComments?.addEventListener('click', () => {
+    comments.setCommentsHidden(!comments.commentsSummary().hidden);
+    refreshCommentsItem();
+  });
+  btnCommentsList?.addEventListener('click', () => commentsList.toggle());
+  modules.graph?.on('add remove reset change:comment', () => refreshCommentsItem());
+  refreshCommentsItem();
 
   // "Show Tab Group Labels" (default ON) — off hides the group-pill name (icon + count only) via a body
   // class. Pure presentation; persisted in localStorage. Applied on init so it survives reloads.
@@ -772,10 +796,16 @@ function openShortcutsModal() {
 /** The marketplace the plugin is published in (1.28.0): github.com/MateuszDabrowski/claude, name `mateuszdabrowski`.
  *  It reads the plugin folder from the prod repo, so each promote publishes the new version. */
 export const AI_MARKETPLACE = 'MateuszDabrowski/claude';
-// Owner calls (2026-11-29): the marketplace leads, for its updates; the file upload (a fixed copy, for control over what
-// gets installed) and the JSON spec (for other models) are the alternatives, each COLLAPSED under a title that names who
-// it is for, so a reader who does not use Claude sees an option for them without scrolling. "If you don't use Claude"
-// comes first: a small phone (360 x 740) shows only the first title above the fold.
+// Owner calls: the UPLOAD leads (2026-12-01, reversing 2026-11-29's "the marketplace leads"). Updating from a
+// marketplace in the Claude app is buried - Plugins > the marketplace at the very bottom > Add > Manage marketplaces >
+// ... > Check for updates > back > the plugin > Update - where an upload is the same three steps every time, and the
+// skill already says when a newer version is out. The marketplace stays for Claude Code, where updating is one command.
+// The alternatives are each COLLAPSED under a title that names who it is for; "If you don't use Claude" comes first: a
+// small phone (360 x 740) shows only the first title above the fold.
+const AI_PLUGIN = {
+  id: 'skill', file: 'claude-plugin/diagramforce.plugin',
+  view: 'https://github.com/MateuszDabrowski/diagramforce/tree/main/claude-plugin/diagramforce',
+};
 const AI_ASSETS = [
   {
     id: 'spec',
@@ -785,15 +815,6 @@ const AI_ASSETS = [
     file: 'DIAGRAM_JSON_SPEC.md',
     view: 'https://github.com/MateuszDabrowski/diagramforce/blob/main/DIAGRAM_JSON_SPEC.md',
     downloadLabel: 'Download spec',
-  },
-  {
-    id: 'skill',
-    who: 'If you use Claude but want to update by hand',
-    title: 'Upload the plugin yourself',
-    blurb: 'For control over what gets installed: the file is this release, and nothing changes until you upload a newer one. In Claude, open Plugins, then Add > Upload plugin, and choose the file. A newer file replaces the old one.',
-    file: 'claude-plugin/diagramforce.plugin',
-    view: 'https://github.com/MateuszDabrowski/diagramforce/tree/main/claude-plugin/diagramforce',
-    downloadLabel: 'Download plugin',
   },
 ];
 const AI_DL_KEY = (id) => `df.ai.downloaded.${id}`;
@@ -827,29 +848,43 @@ function openAiModal() {
       </div>
     </details>`;
   };
-  // The main route: what the plugin does, then three steps with the one thing to type, and a Copy button for it.
-  // Not "automatic": Claude Code leaves auto-update off for a marketplace that is not Anthropic's, and Claude Desktop
-  // (measured 2026-11-30, on two accounts) kept a 1.27.3 install as "On latest version" after 1.28.1 shipped, through a
-  // restart. Removing the plugin and adding the marketplace again installed 1.28.1. The owner expects that to be a delay
-  // or an early bug, not the design, so re-adding is the FALLBACK here, not the method; 1.28.2 tests whether it arrives.
-  const market = `
+  // The main route: what the plugin does, then the upload in three steps, and how an update works. A copy taken in this
+  // browser that is behind the release is flagged here (aiStaleNote).
+  const main = `
     <section class="df-ai__item df-ai__item--main">
       <h3 class="df-ai__title">Build diagrams with Claude</h3>
       <p class="df-ai__blurb">Describe a diagram, show Claude a screenshot, or point it at your Salesforce org, and the free Diagramforce plugin hands back a diagram ready to open.</p>
       <ol class="df-ai__steps">
-        <li>In Claude, open <strong>Plugins &gt; Add &gt; Add marketplace</strong>.</li>
-        <li>Enter <code class="df-ai__code">${escHtml(AI_MARKETPLACE)}</code></li>
-        <li>Install <strong>Diagramforce</strong>.</li>
+        <li>Download the plugin.</li>
+        <li>In Claude, open <strong>Plugins &gt; Add &gt; Upload plugin</strong>.</li>
+        <li>Choose <code class="df-ai__code">diagramforce.plugin</code>.</li>
       </ol>
-      <p class="df-ai__blurb">The marketplace always holds the latest release, so there is no file to download.<span class="df-ai__desk"> If Claude stays on an older version, remove Diagramforce and add the marketplace again. In Claude Code, run <code class="df-ai__code">claude plugin marketplace add ${escHtml(AI_MARKETPLACE)}</code>, then update with <code class="df-ai__code">claude plugin update diagramforce@mateuszdabrowski</code>.</span></p>
+      <p class="df-ai__blurb df-ai__desk">To update, do the same with the newer file: it replaces the old one. Claude says when a newer version is out.</p>
+      <p class="df-ai__blurb df-ai__desk">Diagramforce is also in a plugin marketplace, for Claude Code and the Claude app: <a href="#" class="df-ai__jump" data-ai-jump="code">install from the marketplace</a>.</p>
+      ${aiStaleNote(AI_PLUGIN.id)}
       <div class="df-ai__actions">
-        <a class="df-ai__view" href="https://github.com/${escHtml(AI_MARKETPLACE)}" target="_blank" rel="noopener">View on GitHub</a>
-        <button type="button" class="df-modal__btn df-modal__btn--accent df-ai__copy">Copy marketplace</button>
+        <a class="df-ai__view" href="${escHtml(AI_PLUGIN.view)}" target="_blank" rel="noopener">View on GitHub</a>
+        <a class="df-modal__btn df-modal__btn--accent df-ai__dl" href="./${escHtml(AI_PLUGIN.file)}" download data-ai="${escHtml(AI_PLUGIN.id)}">Download plugin</a>
       </div>
     </section>`;
+  // The marketplace, for whoever prefers one: in Claude Code an update is one command (auto-update is off for a
+  // marketplace that is not Anthropic's until turned on in /plugin); in the Claude app its update path is the long one,
+  // which is why the upload leads (owner, 2026-12-01). The main section points here (owner, 2026-12-04: "upload, with a
+  // hint that there is also marketplace, and then the LLM spec alternative").
+  const code = `
+    <details class="df-ai__item df-ai__more" data-ai-more="code">
+      <summary class="df-ai__who">If you prefer a marketplace</summary>
+      <h3 class="df-ai__title">Install from the marketplace</h3>
+      <p class="df-ai__blurb"><strong>Claude Code:</strong> run <code class="df-ai__code">claude plugin marketplace add ${escHtml(AI_MARKETPLACE)}</code>, then <code class="df-ai__code">claude plugin install diagramforce@mateuszdabrowski</code>. Update with <code class="df-ai__code">claude plugin update diagramforce@mateuszdabrowski</code>, or turn on auto-update for the marketplace in <code class="df-ai__code">/plugin</code> &gt; Marketplaces.</p>
+      <p class="df-ai__blurb"><strong>Claude app:</strong> add the marketplace by its name (Copy marketplace) in <strong>Plugins</strong>, the marketplace at the very bottom, <strong>Add &gt; Manage marketplaces</strong>. It updates from the same place: <strong>... &gt; Check for updates</strong>, then <strong>Update</strong> on Diagramforce.</p>
+      <div class="df-ai__actions">
+        <a class="df-ai__view" href="https://github.com/${escHtml(AI_MARKETPLACE)}" target="_blank" rel="noopener">View on GitHub</a>
+        <button type="button" class="df-modal__btn df-modal__btn--link-outline df-ai__copy">Copy marketplace</button>
+      </div>
+    </details>`;
   const { body, footer, close } = buildModal({
     title: 'Diagram with AI', width: '500px', className: 'df-ai-modal',
-    bodyHtml: market + `<div class="df-ai__alts">${AI_ASSETS.map(section).join('')}</div>`,
+    bodyHtml: main + `<div class="df-ai__alts">${AI_ASSETS.map(section).join('')}${code}</div>`,
     footerHtml: '<button class="df-modal__btn df-ai__done" style="margin-left:auto">Got it</button>',
   });
   // Stamp on click, not on some "download finished" event - there isn't one for a `download` anchor, and a
@@ -861,12 +896,20 @@ function openAiModal() {
   copy?.addEventListener('click', () => {
     const done = () => { copy.textContent = 'Copied'; setTimeout(() => { copy.textContent = 'Copy marketplace'; }, 1500); };
     const failed = () => {
-      // Select the name so a manual copy is one keystroke away.
-      const code = body.querySelector('.df-ai__code');
-      try { const r = document.createRange(); r.selectNodeContents(code); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } catch { /* no selection API */ }
+      // Select the command holding the name so a manual copy is one keystroke away.
+      const codeEl = body.querySelector('[data-ai-more="code"] .df-ai__code');
+      try { const r = document.createRange(); r.selectNodeContents(codeEl); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } catch { /* no selection API */ }
       showToast('Could not copy automatically. The name is selected: copy it with Cmd+C or Ctrl+C.', 'warning');
     };
     try { navigator.clipboard.writeText(AI_MARKETPLACE).then(done, failed); } catch { failed(); }
+  });
+  // The main section's marketplace hint opens that section and brings it into view.
+  body?.querySelector('.df-ai__jump')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    const more = body.querySelector(`[data-ai-more="${e.currentTarget.dataset.aiJump}"]`);
+    if (!more) return;
+    more.open = true;
+    more.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
   footer?.querySelector('.df-ai__done')?.addEventListener('click', () => close());
 }
@@ -892,6 +935,22 @@ const SF_META = [
   {
     title: 'Data 360 Transforms',
     blurb: 'Fetch one batch data transform with a single REST call and paste it into Load. You get a Flow diagram with a card per step, laid out as on the transform canvas: inputs, filters, transforms, appends, joins, aggregates and outputs, each card holding its settings, such as filter conditions, join keys and formulas.',
+  },
+  {
+    title: 'Agentforce Agents',
+    blurb: 'Run one query and paste the result into Load, or paste one agent\'s retrieved metadata file. You get an Architecture diagram of each agent: its topics with their actions, and the flows, Apex classes and prompt templates the actions call, each drawn once so a shared flow shows every caller. The query covers every agent and names your own targets by record id; the metadata file names them.',
+  },
+  {
+    title: 'Data 360 Calculated Insights',
+    blurb: 'Fetch your calculated insights with one REST call and paste the response into Load, then pick one. You get a Data Mapping of its SQL: the data model objects it reads with the columns it uses, the insight with each column marked dimension or measure and traced to its sources, and a Venn of what its joins return.',
+  },
+  {
+    title: 'Data 360 Latency',
+    blurb: 'Run five read-only list requests and paste the responses into Load. Pick the data stream a record arrives through and the jobs it waits for (identity resolution, calculated insights, a segment and its activation) and when it is created. You get a Gantt timeline in hours: each job repeating on its schedule in the org, and the record\'s path to the moment it is usable, or to the job that never runs on its own.',
+  },
+  {
+    title: 'SQL Queries',
+    blurb: 'Paste a SELECT from a Marketing Cloud Query Activity, Data 360 or a warehouse into Load, or drop its .sql file. You get a Data Mapping with a card per table and the columns the query reads, a line for each join, the result columns with where each comes from, and a Venn of the rows the joins and the WHERE return.',
   },
   {
     title: 'Data 360 Mappings',

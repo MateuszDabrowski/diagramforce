@@ -1,9 +1,9 @@
 // Organisation-diagram shapes (OrgPerson) (CLEANUP S3). registerOrg() is called by shapes.js register(); it defines the block's
 // JointJS shapes/views. Reads the shared leaves (ports/markdown-fo/fields/context) + app modules; never the facade.
 
-import { portGroups, portItems } from './ports.js?v=1.28.2';
-import { renderRaciPills } from './raci.js?v=1.28.2';
-import { textUnits, sliceUnits } from '../util.js?v=1.28.2';
+import { portGroups, portItems } from './ports.js?v=1.29.0';
+import { renderRaciPills } from './raci.js?v=1.29.0';
+import { textUnits, sliceUnits } from '../util.js?v=1.29.0';
 
 export function registerOrg() {
   // --- OrgPerson ---
@@ -234,7 +234,9 @@ export function registerOrg() {
         displayText = '';
       } else if (iconText) {
         displayText = iconText;
-        m.attr('avatar/fill', '#1D73C9', { silent: true });
+        // The avatar takes the card's Accent (1.29.0), so a recoloured card colours its icon too; the default accent is
+        // the same blue, so a card left alone draws as before.
+        m.attr('avatar/fill', m.attr('accentBar/fill') || '#1D73C9', { silent: true });
         m.attr('avatarText/fill', '#FFFFFF', { silent: true });
         m.attr('avatarText/fontSize', iconText.length > 2 ? 14 : 18, { silent: true });
       } else {
@@ -377,7 +379,7 @@ export function registerOrg() {
         avatarEl.setAttribute('r', String(avatarR));
         avatarEl.setAttribute('cx', String(avatarCx));
         avatarEl.setAttribute('cy', String(avatarCy));
-        const fillColor = hasPhoto ? 'transparent' : iconText ? '#1D73C9' : '#E0E4E8';
+        const fillColor = hasPhoto ? 'transparent' : iconText ? (m.attr('accentBar/fill') || '#1D73C9') : '#E0E4E8';
         avatarEl.setAttribute('fill', fillColor);
       }
       const posEl = this.el.querySelector('[joint-selector="positionLabel"]');

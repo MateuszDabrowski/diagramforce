@@ -29,7 +29,7 @@
   <!-- Open Graph -->
   <meta property="og:title" content="Diagramforce">
   <meta property="og:description" content="Diagramforce is a free, browser-based editor purpose-built for creating diagrams covering all project needs. It supports architecture, data modeling and mapping, processes with BPMN, Salesforce Flow documentation (including marketing and campaign flows), org charts, Gantt timelines, and UML sequence diagrams. Everything runs locally in your browser. No sign-up, no server, no data leaves your machine.">
-  <meta property="og:image" content="https://diagramforce.com/assets/og-image.png?v=1.28.2">
+  <meta property="og:image" content="https://diagramforce.com/assets/og-image.png?v=1.29.0">
   <meta property="og:url" content="https://diagramforce.com">
   <meta property="og:type" content="website">
 
@@ -37,7 +37,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Diagramforce">
   <meta name="twitter:description" content="Diagramforce is a free, browser-based editor purpose-built for creating diagrams covering all project needs. It supports architecture, data modeling and mapping, processes with BPMN, Salesforce Flow documentation (including marketing and campaign flows), org charts, Gantt timelines, and UML sequence diagrams. Everything runs locally in your browser. No sign-up, no server, no data leaves your machine.">
-  <meta name="twitter:image" content="https://diagramforce.com/assets/og-image.png?v=1.28.2">
+  <meta name="twitter:image" content="https://diagramforce.com/assets/og-image.png?v=1.29.0">
 
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/favicon.png">
@@ -45,22 +45,22 @@
 
   <!-- Theme before first paint: classic + render-blocking on purpose, and before the stylesheets so it does not
        wait for them. Inline would be blocked by the CSP above. See js/theme-boot.js. -->
-  <script data-cfasync="false" src="js/theme-boot.js?v=1.28.2"></script>
+  <script data-cfasync="false" src="js/theme-boot.js?v=1.29.0"></script>
   <!-- Boot watchdog: classic, so it still runs when a module fails to load or parse and app.js never starts. It says
        so and offers Reload instead of leaving a dead toolbar. See js/boot-watchdog.js. -->
-  <script data-cfasync="false" src="js/boot-watchdog.js?v=1.28.2"></script>
+  <script data-cfasync="false" src="js/boot-watchdog.js?v=1.29.0"></script>
 
   <!-- App CSS (order matters) -->
   <!-- Note: JointJS v4 ships no separate stylesheet; vendored JS is loaded below. -->
-  <link rel="stylesheet" href="css/variables.css?v=1.28.2">
-  <link rel="stylesheet" href="css/theme.css?v=1.28.2">
-  <link rel="stylesheet" href="css/layout.css?v=1.28.2">
-  <link rel="stylesheet" href="css/toolbar.css?v=1.28.2">
-  <link rel="stylesheet" href="css/stencil.css?v=1.28.2">
-  <link rel="stylesheet" href="css/properties.css?v=1.28.2">
-  <link rel="stylesheet" href="css/tabs.css?v=1.28.2">
-  <link rel="stylesheet" href="css/canvas.css?v=1.28.2">
-  <link rel="stylesheet" href="css/modals.css?v=1.28.2">
+  <link rel="stylesheet" href="css/variables.css?v=1.29.0">
+  <link rel="stylesheet" href="css/theme.css?v=1.29.0">
+  <link rel="stylesheet" href="css/layout.css?v=1.29.0">
+  <link rel="stylesheet" href="css/toolbar.css?v=1.29.0">
+  <link rel="stylesheet" href="css/stencil.css?v=1.29.0">
+  <link rel="stylesheet" href="css/properties.css?v=1.29.0">
+  <link rel="stylesheet" href="css/tabs.css?v=1.29.0">
+  <link rel="stylesheet" href="css/canvas.css?v=1.29.0">
+  <link rel="stylesheet" href="css/modals.css?v=1.29.0">
 </head>
 <body>
   <!-- A8 (v1.12.0) — top-level page heading. Visually hidden but announced by
@@ -171,115 +171,128 @@
               <span>View</span>
               <svg class="df-toolbar__chevron" aria-hidden="true" viewBox="0 0 10 6"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
             </button>
-            <div class="df-toolbar__menu">
-              <button id="btn-present" class="df-toolbar__menu-item df-toolbar__menu-item--icon" title="This diagram alone, full screen, still editable - for a screen share (Ctrl+Enter). Esc leaves.">
-                <svg class="df-toolbar__icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="9" rx="1.5"/><path d="M8 11.5v2.5M5 14h6" stroke-linecap="round"/><path d="M6.5 5.5l3 1.5-3 1.5z" fill="currentColor" stroke="none"/></svg>
-                Present
-              </button>
-              <div class="df-toolbar__menu-separator" role="separator"></div>
-              <button id="btn-review-changes" class="df-toolbar__menu-item df-toolbar__menu-item--icon" title="Tint what changed vs another open tab or a saved version - nothing is modified">
-                <svg class="df-toolbar__icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="3" width="5" height="10" rx="1.4" stroke="currentColor" stroke-width="1.5"/><rect x="9" y="3" width="5" height="10" rx="1.4" stroke="currentColor" stroke-width="1.5"/></svg>
-                Compare with…
-              </button>
-              <div class="df-toolbar__menu-separator" role="separator"></div>
-              <button id="btn-display-group-labels" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" title="Show group names on tab-bar group pills (off = icon + count only)">
-                <svg class="df-toolbar__checkbox" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="df-toolbar__checkbox-tick" d="M4.5 8l2.5 2.5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                Tab Group Labels
-              </button>
-              <div class="df-toolbar__menu-separator" role="separator"></div>
-              <button id="btn-display-snap-grid" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" title="Show the dot grid and snap shapes to it while dragging">
+            <div class="df-toolbar__menu df-view-menu">
+              <div class="df-view-menu__tiles">
+                <button id="btn-present" class="df-toolbar__menu-item df-view-menu__tile" title="Show this diagram alone, full screen and still editable, for a screen share (Ctrl+Enter).">
+                <svg class="df-toolbar__icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="9" rx="1.5"/><path d="M8 11.5v2.5M5 14h6" stroke-linecap="round"/><path d="M6.5 5.5l3 1.5-3 1.5z" fill="currentColor" stroke="none"/></svg><span>Present</span></button>
+                <button id="btn-review-changes" class="df-toolbar__menu-item df-view-menu__tile" title="Tint what changed compared with another open tab or a saved version, without changing anything.">
+                <svg class="df-toolbar__icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="3" width="5" height="10" rx="1.4" stroke="currentColor" stroke-width="1.5"/><rect x="9" y="3" width="5" height="10" rx="1.4" stroke="currentColor" stroke-width="1.5"/></svg><span>Compare</span></button>
+              </div>
+              <div class="df-view-menu__section" role="group" aria-label="Canvas">
+                <div class="df-view-menu__head" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.2"/><circle cx="8" cy="3" r="1.2"/><circle cx="13" cy="3" r="1.2"/><circle cx="3" cy="8" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="13" cy="8" r="1.2"/><circle cx="3" cy="13" r="1.2"/><circle cx="8" cy="13" r="1.2"/><circle cx="13" cy="13" r="1.2"/></svg>Canvas</div>
+                <div class="df-view-menu__grid">
+                <button id="btn-display-snap-grid" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" title="Show the dot grid and snap shapes to it while dragging.">
                 <svg class="df-toolbar__checkbox" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="df-toolbar__checkbox-tick" d="M4.5 8l2.5 2.5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 Snap to Grid
               </button>
-              <button id="btn-display-auto-size" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle">
+                <button id="btn-display-auto-size" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" title="Grow containers and zones to fit the shapes inside them.">
                 <svg class="df-toolbar__checkbox" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="df-toolbar__checkbox-tick" d="M4.5 8l2.5 2.5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 Auto-Fit Containers
               </button>
-              <button id="btn-display-connector-grouping" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle">
+                <button id="btn-display-connector-grouping" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" title="Spread the connectors that share a side of a shape so they do not overlap.">
                 <svg class="df-toolbar__checkbox" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="df-toolbar__checkbox-tick" d="M4.5 8l2.5 2.5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 Distributed Connectors
               </button>
-              <button id="btn-display-crossing-bumps" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" title="EDA-style bump arcs where two connectors cross - makes non-connection explicit">
+                <button id="btn-display-crossing-bumps" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" title="Draw a small bump where two connectors cross, so a crossing never reads as a join.">
                 <svg class="df-toolbar__checkbox" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="df-toolbar__checkbox-tick" d="M4.5 8l2.5 2.5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 Crossing Bumps
               </button>
-              <button id="btn-display-focus-dimming" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" title="Dim shapes and connectors not connected to the current selection">
+                <button id="btn-display-focus-dimming" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" title="Dim the shapes and connectors not connected to the selection.">
                 <svg class="df-toolbar__checkbox" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="df-toolbar__checkbox-tick" d="M4.5 8l2.5 2.5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 Focus Dimming
               </button>
-              <button id="btn-display-object-rels" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" title="Show the header-level ER relationship links (hide to isolate field mappings)">
-                <svg class="df-toolbar__checkbox" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="df-toolbar__checkbox-tick" d="M4.5 8l2.5 2.5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                Object Relationships
-              </button>
-              <div id="display-auto-size-separator" style="border-top:1px solid var(--border-color);margin:4px 0"></div>
-              <button id="btn-display-api" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" title="Show each field's API name next to its label (when they differ)">
-                <svg class="df-toolbar__checkbox" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="df-toolbar__checkbox-tick" d="M4.5 8l2.5 2.5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                API Names
-              </button>
-              <button id="btn-display-lengths" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle">
-                <svg class="df-toolbar__checkbox" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="df-toolbar__checkbox-tick" d="M4.5 8l2.5 2.5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                Field Lengths
-              </button>
-              <button id="btn-display-keys-only" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle">
-                <svg class="df-toolbar__checkbox" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="df-toolbar__checkbox-tick" d="M4.5 8l2.5 2.5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                <span id="keys-only-label">Key Fields Only</span>
-              </button>
-              <button id="btn-display-collapse" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" title="Collapse every object to just its header (hide its fields); uncheck to expand them all">
-                <svg class="df-toolbar__checkbox" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="df-toolbar__checkbox-tick" d="M4.5 8l2.5 2.5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                Collapse Objects
-              </button>
-              <button id="btn-animate-flow" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" title="Animate a flowing direction along every connector (the PNG export then becomes an animated GIF)">
+                <button id="btn-animate-flow" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" title="Animate the direction of every connector, which also turns the PNG export into an animated GIF.">
                 <svg class="df-toolbar__checkbox" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="df-toolbar__checkbox-tick" d="M4.5 8l2.5 2.5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 Animate Connectors
               </button>
-              <div id="display-dm-separator" style="border-top:1px solid var(--border-color);margin:4px 0"></div>
-              <button id="btn-auto-layout-h" class="df-toolbar__menu-item df-toolbar__menu-item--icon">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1" y="5" width="3" height="6" rx="0.5" fill="currentColor" stroke="none"/><rect x="6.5" y="5" width="3" height="6" rx="0.5" fill="currentColor" stroke="none"/><rect x="12" y="5" width="3" height="6" rx="0.5" fill="currentColor" stroke="none"/><path d="M4 8h2.5M9.5 8h2.5"/></svg>
-                <span id="auto-layout-h-label">Horizontal Auto Layout</span>
+                <button id="btn-display-group-labels" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" title="Show group names on the tab bar's group pills, not just an icon and a count.">
+                <svg class="df-toolbar__checkbox" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="df-toolbar__checkbox-tick" d="M4.5 8l2.5 2.5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Tab Group Labels
               </button>
-              <button id="btn-auto-layout-v" class="df-toolbar__menu-item df-toolbar__menu-item--icon">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5" y="1" width="6" height="3" rx="0.5" fill="currentColor" stroke="none"/><rect x="5" y="6.5" width="6" height="3" rx="0.5" fill="currentColor" stroke="none"/><rect x="5" y="12" width="6" height="3" rx="0.5" fill="currentColor" stroke="none"/><path d="M8 4v2.5M8 9.5v2.5"/></svg>
-                Vertical Auto Layout
+                </div>
+              </div>
+              <div class="df-view-menu__section" role="group" aria-label="This diagram">
+                <div class="df-view-menu__head" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M9.5 1.5v3h3"/></svg>This diagram</div>
+                <div class="df-view-menu__grid">
+                <button id="btn-display-comments" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" style="display:none" title="Show or hide review comments, and leave hidden ones out of exports, share links and embeds.">
+                <svg class="df-toolbar__checkbox" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="df-toolbar__checkbox-tick" d="M4.5 8l2.5 2.5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Show Comments<span class="df-display-comments__count"></span>
               </button>
-              <button id="btn-auto-layout-layered" class="df-toolbar__menu-item df-toolbar__menu-item--icon" title="Experimental: ranks + barycentre alignment (children sit under their parents) - compare against the auto layouts above">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="6" y="1" width="4" height="3" rx="0.5" fill="currentColor" stroke="none"/><rect x="1" y="12" width="4" height="3" rx="0.5" fill="currentColor" stroke="none"/><rect x="6" y="12" width="4" height="3" rx="0.5" fill="currentColor" stroke="none"/><rect x="11" y="12" width="4" height="3" rx="0.5" fill="currentColor" stroke="none"/><path d="M8 4v3M3 12V9h10v3M8 9v-2"/></svg>
-                <span id="auto-layout-layered-label">Layered Auto Layout (beta)</span>
+                <button id="btn-comments-list" class="df-toolbar__menu-item df-toolbar__menu-item--icon" style="display:none" title="List every comment in this diagram with its replies, to walk a review and answer it.">
+                <svg class="df-toolbar__icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5A1.5 1.5 0 014 2h8a1.5 1.5 0 011.5 1.5v6A1.5 1.5 0 0112 11H7l-3 2.5V11a1.5 1.5 0 01-1.5-1.5z"/><path d="M5.5 5.5h5M5.5 8h3"/></svg>
+                All Comments
               </button>
-              <button id="btn-reface-connectors" class="df-toolbar__menu-item df-toolbar__menu-item--icon" title="Re-attach every connector to the side facing its target - left/right when boxes sit side by side, top/bottom when stacked. Connectors you routed by hand (with waypoints) are left untouched.">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1" y="4.5" width="4.5" height="7" rx="1"/><rect x="10.5" y="4.5" width="4.5" height="7" rx="1"/><path d="M5.5 8h5" stroke-linecap="round"/><path d="M8.6 6.4 10.5 8 8.6 9.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                Re-face Connectors
+                <button id="btn-display-object-rels" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" title="Show the object-level relationship links, or hide them to see only the field mappings.">
+                <svg class="df-toolbar__checkbox" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="df-toolbar__checkbox-tick" d="M4.5 8l2.5 2.5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Object Relationships
               </button>
-              <button id="btn-sequence-bottom-labels" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle">
+                <button id="btn-display-api" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" title="Show each field's API name next to its label where they differ.">
+                <svg class="df-toolbar__checkbox" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="df-toolbar__checkbox-tick" d="M4.5 8l2.5 2.5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                API Names
+              </button>
+                <button id="btn-display-lengths" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" title="Show each field's length next to its type.">
+                <svg class="df-toolbar__checkbox" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="df-toolbar__checkbox-tick" d="M4.5 8l2.5 2.5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Field Lengths
+              </button>
+                <button id="btn-display-keys-only" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" title="Show only the key fields, or only the mapped fields in a mapping diagram.">
+                <svg class="df-toolbar__checkbox" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="df-toolbar__checkbox-tick" d="M4.5 8l2.5 2.5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span id="keys-only-label">Key Fields Only</span>
+              </button>
+                <button id="btn-display-collapse" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" title="Collapse every object to its header, or uncheck to expand them all.">
+                <svg class="df-toolbar__checkbox" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="df-toolbar__checkbox-tick" d="M4.5 8l2.5 2.5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Collapse Objects
+              </button>
+                <button id="btn-sequence-bottom-labels" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" title="Repeat each participant's name at the bottom of its lifeline.">
                 <svg class="df-toolbar__checkbox" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="df-toolbar__checkbox-tick" d="M4.5 8l2.5 2.5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 Bottom Participant Labels
               </button>
-              <div id="display-sequence-separator" style="border-top:1px solid var(--border-color);margin:4px 0"></div>
-              <button id="btn-sequence-auto-layout" class="df-toolbar__menu-item df-toolbar__menu-item--icon" title="Align every lane so same-index ports sit at the same canvas Y">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M3 2v12M8 2v12M13 2v12" stroke-linecap="round"/><circle cx="3" cy="5" r="1.2" fill="currentColor" stroke="none"/><circle cx="8" cy="5" r="1.2" fill="currentColor" stroke="none"/><circle cx="13" cy="5" r="1.2" fill="currentColor" stroke="none"/><circle cx="3" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="8" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="13" cy="9" r="1.2" fill="currentColor" stroke="none"/></svg>
-                Auto Layout
-              </button>
-
-              <div id="display-gantt-separator" style="border-top:1px solid var(--border-color);margin:4px 0"></div>
-              <button id="btn-gantt-week-start" class="df-toolbar__menu-item df-toolbar__menu-item--icon" title="First day of the week (Week timeline grid split) - click to cycle Monday / Sunday / Saturday">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="3.5" width="12" height="10.5" rx="1.5"/><path d="M2 6.5h12M5.5 1.8v2.4M10.5 1.8v2.4" stroke-linecap="round"/></svg>
-                <span id="gantt-week-start-label">Week Starts: Monday</span>
-              </button>
-              <button id="btn-gantt-weekend-start" class="df-toolbar__menu-item df-toolbar__menu-item--icon" title="First day of the weekend - shades the non-working columns in the Day timeline (Saturday → Sat–Sun, Friday → Fri–Sat)">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="3.5" width="12" height="10.5" rx="1.5"/><path d="M2 6.5h12" stroke-linecap="round"/><rect x="9.5" y="7" width="4.5" height="6.5" fill="currentColor" stroke="none" opacity="0.35"/></svg>
-                <span id="gantt-weekend-start-label">Weekend Starts: Saturday</span>
-              </button>
-              <button id="btn-gantt-assignee" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle">
+                <button id="btn-gantt-assignee" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" title="Show each task's assignee on its bar.">
                 <svg class="df-toolbar__checkbox" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="df-toolbar__checkbox-tick" d="M4.5 8l2.5 2.5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 Task Assignees
               </button>
-              <button id="btn-gantt-progress" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle">
+                <button id="btn-gantt-progress" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" title="Show each task's progress percentage on its bar.">
                 <svg class="df-toolbar__checkbox" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="df-toolbar__checkbox-tick" d="M4.5 8l2.5 2.5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 Task Progress (%)
               </button>
-              <button id="btn-gantt-project-summary" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" title="Show a read-only overview row at the top of each timeline condensing every group summary bar, milestone and day marker into one lane">
+                <button id="btn-gantt-project-summary" class="df-toolbar__menu-item df-toolbar__menu-item--icon df-toolbar__menu-item--toggle" title="Show a read-only row at the top of each timeline that condenses its summary bars, milestones and markers.">
                 <svg class="df-toolbar__checkbox" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path class="df-toolbar__checkbox-tick" d="M4.5 8l2.5 2.5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 Timeline Summary
               </button>
+                <button id="btn-gantt-week-start" class="df-toolbar__menu-item df-toolbar__menu-item--icon" title="Choose the first day of the week for the week grid, cycling Monday, Sunday and Saturday.">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="3.5" width="12" height="10.5" rx="1.5"/><path d="M2 6.5h12M5.5 1.8v2.4M10.5 1.8v2.4" stroke-linecap="round"/></svg>
+                <span id="gantt-week-start-label">Week Starts: Monday</span>
+              </button>
+                <button id="btn-gantt-weekend-start" class="df-toolbar__menu-item df-toolbar__menu-item--icon" title="Choose the first day of the weekend, which shades the non-working days in the day timeline.">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="3.5" width="12" height="10.5" rx="1.5"/><path d="M2 6.5h12" stroke-linecap="round"/><rect x="9.5" y="7" width="4.5" height="6.5" fill="currentColor" stroke="none" opacity="0.35"/></svg>
+                <span id="gantt-weekend-start-label">Weekend Starts: Saturday</span>
+              </button>
+                </div>
+              </div>
+              <div class="df-view-menu__section" role="group" aria-label="Layout">
+                <div class="df-view-menu__head" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="6" y="1.5" width="4" height="3" rx="0.5"/><rect x="1.5" y="11.5" width="4" height="3" rx="0.5"/><rect x="10.5" y="11.5" width="4" height="3" rx="0.5"/><path d="M8 4.5V8M3.5 11.5V8h9v3.5"/></svg>Layout</div>
+                <div class="df-view-menu__grid">
+                <button id="btn-auto-layout-h" class="df-toolbar__menu-item df-toolbar__menu-item--icon" title="Arrange the shapes automatically, left to right.">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1" y="5" width="3" height="6" rx="0.5" fill="currentColor" stroke="none"/><rect x="6.5" y="5" width="3" height="6" rx="0.5" fill="currentColor" stroke="none"/><rect x="12" y="5" width="3" height="6" rx="0.5" fill="currentColor" stroke="none"/><path d="M4 8h2.5M9.5 8h2.5"/></svg>
+                <span id="auto-layout-h-label">Horizontal Auto Layout</span>
+              </button>
+                <button id="btn-auto-layout-v" class="df-toolbar__menu-item df-toolbar__menu-item--icon" title="Arrange the shapes automatically, top to bottom.">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5" y="1" width="6" height="3" rx="0.5" fill="currentColor" stroke="none"/><rect x="5" y="6.5" width="6" height="3" rx="0.5" fill="currentColor" stroke="none"/><rect x="5" y="12" width="6" height="3" rx="0.5" fill="currentColor" stroke="none"/><path d="M8 4v2.5M8 9.5v2.5"/></svg>
+                Vertical Auto Layout
+              </button>
+                <button id="btn-auto-layout-layered" class="df-toolbar__menu-item df-toolbar__menu-item--icon" title="Arrange the shapes in ranks, with children under their parents.">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="6" y="1" width="4" height="3" rx="0.5" fill="currentColor" stroke="none"/><rect x="1" y="12" width="4" height="3" rx="0.5" fill="currentColor" stroke="none"/><rect x="6" y="12" width="4" height="3" rx="0.5" fill="currentColor" stroke="none"/><rect x="11" y="12" width="4" height="3" rx="0.5" fill="currentColor" stroke="none"/><path d="M8 4v3M3 12V9h10v3M8 9v-2"/></svg>
+                <span id="auto-layout-layered-label">Layered Auto Layout (beta)</span>
+              </button>
+                <button id="btn-sequence-auto-layout" class="df-toolbar__menu-item df-toolbar__menu-item--icon" title="Align every lane so messages at the same step sit at the same height.">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M3 2v12M8 2v12M13 2v12" stroke-linecap="round"/><circle cx="3" cy="5" r="1.2" fill="currentColor" stroke="none"/><circle cx="8" cy="5" r="1.2" fill="currentColor" stroke="none"/><circle cx="13" cy="5" r="1.2" fill="currentColor" stroke="none"/><circle cx="3" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="8" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="13" cy="9" r="1.2" fill="currentColor" stroke="none"/></svg>
+                Auto Layout
+              </button>
+                <button id="btn-reface-connectors" class="df-toolbar__menu-item df-toolbar__menu-item--icon" title="Attach every connector to the side facing its target, leaving connectors you routed by hand as they are.">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1" y="4.5" width="4.5" height="7" rx="1"/><rect x="10.5" y="4.5" width="4.5" height="7" rx="1"/><path d="M5.5 8h5" stroke-linecap="round"/><path d="M8.6 6.4 10.5 8 8.6 9.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Re-face Connectors
+              </button>
+                </div>
+              </div>
             </div>
           </div>
         <!-- Diagram | Table view switch — Data Mapping only (toolbar.js toggles display;
@@ -800,8 +813,8 @@
        that mangled HTML. The attribute MUST precede `src` (Cloudflare requirement). Keeping it in
        the markup makes the app RL-proof regardless of edge config (this is the belt; an optional
        host-scoped "Rocket Loader: Off" Configuration Rule at Cloudflare is the braces). -->
-  <script data-cfasync="false" defer src="assets/vendor/joint.min.js?v=1.28.2"></script>
-  <script data-cfasync="false" defer src="assets/vendor/pako.min.js?v=1.28.2"></script>
-  <script data-cfasync="false" type="module" src="js/app.js?v=1.28.2"></script>
+  <script data-cfasync="false" defer src="assets/vendor/joint.min.js?v=1.29.0"></script>
+  <script data-cfasync="false" defer src="assets/vendor/pako.min.js?v=1.29.0"></script>
+  <script data-cfasync="false" type="module" src="js/app.js?v=1.29.0"></script>
 </body>
 </html>

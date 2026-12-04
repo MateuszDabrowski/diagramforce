@@ -36,14 +36,16 @@ and org data nowhere.
 
 ## Install and update
 
-**From the marketplace (recommended):** in Claude, open **Plugins**, then **Add > Add marketplace**, enter
-`MateuszDabrowski/claude`, and install **diagramforce**. The marketplace always holds the latest release. If the
-Claude app stays on an older version, remove Diagramforce and add the marketplace again. In Claude
-Code: `claude plugin marketplace add MateuszDabrowski/claude`, then `claude plugin install diagramforce@mateuszdabrowski`.
-
-**From the file:** open **Plugins**, then **Add > Upload plugin**, and choose `diagramforce.plugin` from
+**In the Claude app (recommended):** download `diagramforce.plugin` from
 [the repository](https://github.com/MateuszDabrowski/diagramforce/tree/main/claude-plugin) or from the app's
-**? Help > Diagram with AI**. Uploading a newer file under the same name replaces the old one.
+**? Help > Diagram with AI**, then open **Plugins > Add > Upload plugin** and choose it. To update, upload the newer
+file the same way: it replaces the old one. The skill says when a newer version is out.
+
+**In Claude Code:** `claude plugin marketplace add MateuszDabrowski/claude`, then
+`claude plugin install diagramforce@mateuszdabrowski`. Update with `claude plugin update diagramforce@mateuszdabrowski`,
+or turn on auto-update for the marketplace in `/plugin` > Marketplaces. A marketplace added in the Claude app updates
+from **Plugins**, the marketplace at the very bottom, **Add > Manage marketplaces**, **... > Check for updates**, then
+**Update** on Diagramforce.
 
 ## Links
 

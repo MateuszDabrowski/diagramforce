@@ -1,40 +1,44 @@
 // Persistence — named saves, JSON import/export, PNG/GIF export
 // (Auto-save is handled by the tabs module now.)
 
-import { showToast, showImportNotes } from './feedback.js?v=1.28.2';
-import { pctx } from './persistence/context.js?v=1.28.2';
-export { assertPctxWired } from './persistence/context.js?v=1.28.2';   // S8 wiring self-check (app.js calls it at end of init)
+import { showToast, showImportNotes } from './feedback.js?v=1.29.0';
+import { pctx } from './persistence/context.js?v=1.29.0';
+export { assertPctxWired } from './persistence/context.js?v=1.29.0';   // S8 wiring self-check (app.js calls it at end of init)
 
 // ── Facade (Phase 3, Slice 1): image export + share orchestration now live in
 // sub-modules; re-exported here so the public surface is unchanged. ──
-export { exportWEBP, exportPNG, exportSVG, renderImage, copyCellsAsPng, isGifEncodingInProgress, setGifEncodingListener, exportGIF } from './persistence/image-export.js?v=1.28.2';
-export { shareAsURL, copyShareURL, shareGroupToDrive, loadFromURL, hasPendingUrlLoad, copyTabJSON } from './persistence/share-orchestration.js?v=1.28.2';
+export { exportWEBP, exportPNG, exportSVG, renderImage, copyCellsAsPng, isGifEncodingInProgress, setGifEncodingListener, exportGIF } from './persistence/image-export.js?v=1.29.0';
+export { shareAsURL, copyShareURL, shareGroupToDrive, loadFromURL, hasPendingUrlLoad, copyTabJSON } from './persistence/share-orchestration.js?v=1.29.0';
 // remote-store: user-owned cloud storage (Google Drive). Reads pctx like the other
 // sub-modules; no separate init needed. Phase 1 = saveToDrive / openFromDrive.
-export { ensureDriveConfig, autoConnectInSlot, isDriveConfigured, isDriveConnected, isSignedIn, saveToDrive, openFromDrive, enableAutosync, disableAutosync, disconnectDrive, isAutosyncOn, signIn, notifyDriveChange, flushDriveSave, saveTabNow, tabDriveClean, syncNow, drivePushPending, getDriveStatus, setDriveStatusListener, setLoginHint, hydrateTabDrive, adoptDriveMetaIntoTab, saveTabsToDrive, shareActiveScoped, shareActiveEditable, activeShareCopies, activeShareStatus, listActiveShareGrants, removeGrant, removeShare, resolveCopyConflict, resolveActiveConflict, activeHasOwnFile, activeRefreshesInPlace, activeIsImported, reopenLatestFromDrive, loadDriveRef, openGroupFromLink, publishTabsToSharedDrive, listMyDiagrams, openDriveDiagram, cloneSharedToMyDrive, forkSharedViewOnEdit, deleteDiagramFromDrive, renameDriveMaster, listRevisions, viewRevision, restoreRevision, pinRevision, readRevision, pullTemplates, pushTemplates, reconcileTabDriveLinks } from './persistence/remote-store.js?v=1.28.2';
+export { ensureDriveConfig, autoConnectInSlot, isDriveConfigured, isDriveConnected, isSignedIn, saveToDrive, openFromDrive, enableAutosync, disableAutosync, disconnectDrive, isAutosyncOn, signIn, notifyDriveChange, flushDriveSave, saveTabNow, tabDriveClean, syncNow, drivePushPending, getDriveStatus, setDriveStatusListener, setLoginHint, hydrateTabDrive, adoptDriveMetaIntoTab, saveTabsToDrive, shareActiveScoped, shareActiveEditable, activeShareCopies, activeShareStatus, listActiveShareGrants, removeGrant, removeShare, resolveCopyConflict, resolveActiveConflict, activeHasOwnFile, activeRefreshesInPlace, activeIsImported, reopenLatestFromDrive, loadDriveRef, openGroupFromLink, publishTabsToSharedDrive, listMyDiagrams, openDriveDiagram, cloneSharedToMyDrive, forkSharedViewOnEdit, deleteDiagramFromDrive, renameDriveMaster, listRevisions, viewRevision, restoreRevision, pinRevision, readRevision, pullTemplates, pushTemplates, reconcileTabDriveLinks, getDriveUserName } from './persistence/remote-store.js?v=1.29.0';
 // versioning: contentSignature + classifyVersionDiff are public (tests/templates use them);
 // checkVersionWarning is imported for internal use (loadNamedSave/loadJSONText) + pctx wiring.
 // Local bindings (the re-export above doesn't create them) so init() can wire the Drive-aware backup gate.
-import { isDriveConnected as _isDriveConnected, isDriveConfigured as _isDriveConfigured, signIn as _driveSignIn, driveTabHolding as _driveTabHolding, holdTabDriveSaves as _holdTabDriveSaves } from './persistence/remote-store.js?v=1.28.2';
-import { contentSignature, classifyVersionDiff, checkVersionWarning } from './persistence/versioning.js?v=1.28.2';
+import { isDriveConnected as _isDriveConnected, isDriveConfigured as _isDriveConfigured, signIn as _driveSignIn, driveTabHolding as _driveTabHolding, holdTabDriveSaves as _holdTabDriveSaves } from './persistence/remote-store.js?v=1.29.0';
+import { contentSignature, classifyVersionDiff, checkVersionWarning } from './persistence/versioning.js?v=1.29.0';
 export { contentSignature, classifyVersionDiff };
 // Multi-load version-warning coalescing (item 3): wrap a Load-Selected loop in these so a shared old version
 // prompts once, not per file.
-export { beginVersionWarningBatch, endVersionWarningBatch } from './persistence/versioning.js?v=1.28.2';
+export { beginVersionWarningBatch, endVersionWarningBatch } from './persistence/versioning.js?v=1.29.0';
 // json-pipeline: sanitizeGraphJSON is public AND used internally (loadNamedSave);
 // loadJSONText + describePastedJSON back the Load manager's Paste and File panes.
-import { sanitizeGraphJSON, compactGraphForSave, loadJSONText, describePastedJSON, replaceActiveWithJSONText, singleDiagramOf, importSignature, splitGroupBundle, restoreDiagramAsSave, showLoadResult } from './persistence/json-pipeline.js?v=1.28.2';
-import { importFlowSource, looksLikeFlowXml, looksLikeFlowJson } from './persistence/flow-import.js?v=1.28.2';
-import { stripHttpPreamble } from './persistence/flow-xml.js?v=1.28.2';
+import { sanitizeGraphJSON, compactGraphForSave, loadJSONText, describePastedJSON, replaceActiveWithJSONText, singleDiagramOf, importSignature, splitGroupBundle, restoreDiagramAsSave, showLoadResult } from './persistence/json-pipeline.js?v=1.29.0';
+import { importFlowSource, looksLikeFlowXml, looksLikeFlowJson } from './persistence/flow-import.js?v=1.29.0';
+import { stripHttpPreamble } from './persistence/flow-xml.js?v=1.29.0';
 import { buildDiagram as buildMappingDiagram, fromConnectPayload, parseMappingXmlAll,
-  looksLikeMappingJson as _looksLikeMappingJson, looksLikeMappingXml } from './persistence/mapping-convert.js?v=1.28.2';
-import { looksLikeDataGraphJson as _looksLikeDataGraphJson, parseDataGraph, buildDataGraphDiagram } from './persistence/datagraph-convert.js?v=1.28.2';
-import { looksLikeRoleQueryJson as _looksLikeRoleQueryJson, parseRoles, buildRoleDiagram } from './persistence/role-convert.js?v=1.28.2';
+  looksLikeMappingJson as _looksLikeMappingJson, looksLikeMappingXml } from './persistence/mapping-convert.js?v=1.29.0';
+import { looksLikeDataGraphJson as _looksLikeDataGraphJson, parseDataGraph, buildDataGraphDiagram } from './persistence/datagraph-convert.js?v=1.29.0';
+import { looksLikeRoleQueryJson as _looksLikeRoleQueryJson, parseRoles, buildRoleDiagram } from './persistence/role-convert.js?v=1.29.0';
 // Salesforce OBJECTS (1.28.0): a FieldDefinition query result becomes a Data Model, through the converter the Claude plugin runs.
 // Salesforce CONTEXT DEFINITIONS (1.28.0): one definition's GET becomes a Data Mapping, sObjects into context nodes.
-export { looksLikeContextJson, describeContextJson, loadContextDefinition, CONTEXT_REQUEST_EXAMPLE } from './persistence/context-import.js?v=1.28.2';
-export { looksLikeTransformJson, describeTransformJson, loadDataTransform, TRANSFORM_REQUEST_EXAMPLE } from './persistence/transform-import.js?v=1.28.2';
-export { looksLikeObjectsQueryJson, describeObjectsQuery, loadObjectsSource, OBJECTS_QUERY_EXAMPLE, DMO_REQUEST_EXAMPLE } from './persistence/objects-import.js?v=1.28.2';
+export { looksLikeContextJson, describeContextJson, loadContextDefinition, CONTEXT_REQUEST_EXAMPLE } from './persistence/context-import.js?v=1.29.0';
+export { looksLikeTransformJson, describeTransformJson, loadDataTransform, TRANSFORM_REQUEST_EXAMPLE } from './persistence/transform-import.js?v=1.29.0';
+export { looksLikeAgentJson, describeAgentPayload, loadAgentMap, AGENT_QUERY_EXAMPLE, AGENT_NAME_QUERIES, AGENT_COMPOSITE } from './persistence/agent-import.js?v=1.29.0';
+export { looksLikeInsightJson, describeInsightPayload, loadInsightLineage, INSIGHT_COMMANDS } from './persistence/insight-import.js?v=1.29.0';
+export { looksLikeLatencyJson, describeLatencyPayload, loadLatencyTimeline, LATENCY_COMMANDS } from './persistence/latency-import.js?v=1.29.0';
+export { looksLikeSqlText, describeSqlPayload, loadSqlQuery } from './persistence/sql-import.js?v=1.29.0';
+export { looksLikeObjectsQueryJson, describeObjectsQuery, loadObjectsSource, OBJECTS_QUERY_EXAMPLE, DMO_REQUEST_EXAMPLE } from './persistence/objects-import.js?v=1.29.0';
 export { sanitizeGraphJSON, compactGraphForSave, loadJSONText, describePastedJSON, replaceActiveWithJSONText, singleDiagramOf, importSignature, splitGroupBundle, restoreDiagramAsSave, showLoadResult };
 export { looksLikeFlowXml, looksLikeFlowJson };
 
@@ -177,16 +181,16 @@ export async function loadDataCloudMapping(text, name) {
 
 // storage: getNamedSaves/readNamedSave/NAMED_SAVE_PREFIX feed pctx (read by
 // json-pipeline); the rest are the public storage surface.
-import { getNamedSaves, readNamedSave, NAMED_SAVE_PREFIX } from './persistence/storage.js?v=1.28.2';
+import { getNamedSaves, readNamedSave, NAMED_SAVE_PREFIX } from './persistence/storage.js?v=1.29.0';
 export {
   isQuotaError, getStorageFootprint, getStorageBreakdown, STORAGE_WARNING_BYTES, evictRedundantArchives, forgetArchivesForDriveFile,
   buildSingleDiagram,
   requestPersistentStorage, getNamedSaves, loadNamedSave, deleteNamedSave, getLastBackupAt,
   exportSelection, exportEverything, maybeShowBackupReminder, markFullBackup,
-} from './persistence/storage.js?v=1.28.2';
+} from './persistence/storage.js?v=1.29.0';
 
 let graph, paper, canvasModule;
-const APP_VERSION = '1.28.2';
+const APP_VERSION = '1.29.0';
 export { APP_VERSION };
 // Wire the version into pctx at module-eval (it's a constant) so the extracted
 // version helpers work even before init() runs — e.g. unit tests calling

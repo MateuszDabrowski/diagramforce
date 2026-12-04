@@ -8,14 +8,14 @@
 // asking WHICH mappings to draw. One definition can carry many (14 on the Madrid SDO's SalesTransactionContext: Quote,
 // Order, Asset, Sales Agreement, ...), and several at once is the point when one attribute is fed from several objects
 // (a LinkedIn request: "each can have multiple mappings to several source objects/fields").
-import { looksLikeContextDefinitionJson, describeContextDefinition, contextMaps, defaultContextMapping } from './context-convert.js?v=1.28.2';
-import { buildDiagram as buildMappingDiagram } from './mapping-convert.js?v=1.28.2';
-import { DF_COLORS } from './diagram-palette.js?v=1.28.2';
-import { stripHttpPreamble } from './flow-xml.js?v=1.28.2';
-import { loadJSONText } from './json-pipeline.js?v=1.28.2';
-import { pctx } from './context.js?v=1.28.2';
-import { showToast, buildModal } from '../feedback.js?v=1.28.2';
-import { escHtml } from '../util.js?v=1.28.2';
+import { looksLikeContextDefinitionJson, describeContextDefinition, contextMaps, defaultContextMapping } from './context-convert.js?v=1.29.0';
+import { buildDiagram as buildMappingDiagram } from './mapping-convert.js?v=1.29.0';
+import { DF_COLORS } from './diagram-palette.js?v=1.29.0';
+import { stripHttpPreamble } from './flow-xml.js?v=1.29.0';
+import { loadJSONText } from './json-pipeline.js?v=1.29.0';
+import { pctx } from './context.js?v=1.29.0';
+import { showToast, buildModal } from '../feedback.js?v=1.29.0';
+import { escHtml } from '../util.js?v=1.29.0';
 
 /** The request the Load dialog's format card quotes. */
 export const CONTEXT_REQUEST_EXAMPLE = '/services/data/v64.0/connect/context-definitions/SalesTransactionContext__stdctx';

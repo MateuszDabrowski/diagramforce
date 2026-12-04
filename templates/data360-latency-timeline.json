@@ -1,0 +1,1157 @@
+{
+  "version": 1,
+  "appVersion": "1.28.2",
+  "timestamp": "2026-12-07T00:00:00.000Z",
+  "title": "Data 360 Latency Timeline",
+  "diagramType": "gantt",
+  "mappingMode": false,
+  "graph": {
+    "cells": [
+      {
+        "type": "sf.GanttTimeline",
+        "size": {
+          "width": 1664,
+          "height": 672
+        },
+        "z": 1000,
+        "startDate": "2026-12-07T10:00",
+        "endDate": "2026-12-08",
+        "todayDate": "",
+        "viewMode": "hour",
+        "numPeriods": 26,
+        "tasks": [],
+        "groups": [
+          {
+            "id": "g-ingest",
+            "label": "Ingest",
+            "color": "#1D73C9",
+            "order": 0
+          },
+          {
+            "id": "g-unify",
+            "label": "Unify",
+            "color": "#008B46",
+            "order": 1
+          },
+          {
+            "id": "g-insight",
+            "label": "Insights",
+            "color": "#8467C9",
+            "order": 2
+          },
+          {
+            "id": "g-segment",
+            "label": "Segment",
+            "color": "#BE5C2A",
+            "order": 3
+          },
+          {
+            "id": "g-activate",
+            "label": "Activate",
+            "color": "#DA4E55",
+            "order": 4
+          }
+        ],
+        "taskListWidth": 260,
+        "rowHeight": 48,
+        "timelineTitle": "Data 360 jobs",
+        "timelineDescription": "",
+        "weekStartDay": 1,
+        "showWeekNumber": false,
+        "weekendStartDay": 6,
+        "showProjectSummary": false,
+        "position": {
+          "x": 40,
+          "y": 608
+        },
+        "id": "tl",
+        "embeds": [
+          "crm",
+          "s3",
+          "ir",
+          "clv",
+          "lapsed",
+          "cart",
+          "act",
+          "lead",
+          "p-created",
+          "p-crm",
+          "p-ir",
+          "p-clv",
+          "p-lapsed",
+          "p-act",
+          "p-usable"
+        ],
+        "attrs": {
+          "body": {
+            "height": 672
+          },
+          "topRow": {
+            "width": 1404,
+            "x": 260
+          },
+          "divider": {
+            "x1": 260
+          }
+        }
+      },
+      {
+        "type": "sf.GanttTask",
+        "size": {
+          "width": 14,
+          "height": 32
+        },
+        "z": 2000,
+        "taskLabel": "Contacts · CRM data stream",
+        "progress": 0,
+        "startDate": "2026-12-07T10:00",
+        "endDate": "2026-12-07T10:15",
+        "assignee": "",
+        "groupId": "g-ingest",
+        "repeat": {
+          "every": 15
+        },
+        "position": {
+          "x": 300,
+          "y": 712
+        },
+        "id": "crm",
+        "parent": "tl",
+        "order": 0,
+        "colorManual": false,
+        "attrs": {
+          "progressBar": {
+            "width": 14
+          },
+          "label": {
+            "fill": "#FFFFFF",
+            "text": "Contacts · CRM data stream"
+          }
+        }
+      },
+      {
+        "type": "sf.GanttTask",
+        "size": {
+          "width": 36,
+          "height": 32
+        },
+        "z": 2000,
+        "taskLabel": "Orders · Amazon S3 data stream",
+        "progress": 0,
+        "startDate": "2026-12-07T21:00",
+        "endDate": "2026-12-07T21:40",
+        "assignee": "",
+        "groupId": "g-ingest",
+        "repeat": {
+          "every": 1440
+        },
+        "position": {
+          "x": 894,
+          "y": 760
+        },
+        "id": "s3",
+        "parent": "tl",
+        "order": 1,
+        "colorManual": false,
+        "attrs": {
+          "progressBar": {
+            "width": 36
+          },
+          "label": {
+            "fill": "#FFFFFF",
+            "text": "Orders · Amazon S3 data stream"
+          }
+        }
+      },
+      {
+        "type": "sf.GanttTask",
+        "size": {
+          "width": 54,
+          "height": 32
+        },
+        "z": 2000,
+        "taskLabel": "Individual · identity resolution",
+        "progress": 0,
+        "startDate": "2026-12-08T03:00",
+        "endDate": "2026-12-08T04:00",
+        "assignee": "",
+        "groupId": "g-unify",
+        "repeat": {
+          "every": 1440
+        },
+        "position": {
+          "x": 1218,
+          "y": 856
+        },
+        "id": "ir",
+        "parent": "tl",
+        "order": 2,
+        "colorManual": false,
+        "attrs": {
+          "progressBar": {
+            "width": 54,
+            "fill": "#008B46"
+          },
+          "label": {
+            "fill": "#FFFFFF",
+            "text": "Individual · identity resolution"
+          }
+        }
+      },
+      {
+        "type": "sf.GanttTask",
+        "size": {
+          "width": 27,
+          "height": 32
+        },
+        "z": 2000,
+        "taskLabel": "Customer lifetime value · insight",
+        "progress": 0,
+        "startDate": "2026-12-07T12:00",
+        "endDate": "2026-12-07T12:30",
+        "assignee": "",
+        "groupId": "g-insight",
+        "repeat": {
+          "every": 360
+        },
+        "position": {
+          "x": 408,
+          "y": 952
+        },
+        "id": "clv",
+        "parent": "tl",
+        "order": 3,
+        "colorManual": false,
+        "attrs": {
+          "progressBar": {
+            "width": 27,
+            "fill": "#8467C9"
+          },
+          "label": {
+            "fill": "#FFFFFF",
+            "text": "Customer lifetime value · insight"
+          }
+        }
+      },
+      {
+        "type": "sf.GanttTask",
+        "size": {
+          "width": 27,
+          "height": 32
+        },
+        "z": 2000,
+        "taskLabel": "Lapsed buyers · standard segment",
+        "progress": 0,
+        "startDate": "2026-12-07T20:00",
+        "endDate": "2026-12-07T20:30",
+        "assignee": "",
+        "groupId": "g-segment",
+        "repeat": {
+          "every": 720
+        },
+        "position": {
+          "x": 840,
+          "y": 1048
+        },
+        "id": "lapsed",
+        "parent": "tl",
+        "order": 4,
+        "colorManual": false,
+        "attrs": {
+          "progressBar": {
+            "width": 27,
+            "fill": "#BE5C2A"
+          },
+          "label": {
+            "fill": "#FFFFFF",
+            "text": "Lapsed buyers · standard segment"
+          }
+        }
+      },
+      {
+        "type": "sf.GanttTask",
+        "size": {
+          "width": 9,
+          "height": 32
+        },
+        "z": 2000,
+        "taskLabel": "Cart abandoners · rapid segment",
+        "progress": 0,
+        "startDate": "2026-12-07T16:00",
+        "endDate": "2026-12-07T16:10",
+        "assignee": "",
+        "groupId": "g-segment",
+        "repeat": {
+          "every": 60,
+          "from": "16:00",
+          "to": "22:00"
+        },
+        "position": {
+          "x": 624,
+          "y": 1096
+        },
+        "id": "cart",
+        "parent": "tl",
+        "order": 5,
+        "colorManual": false,
+        "attrs": {
+          "progressBar": {
+            "width": 9,
+            "fill": "#BE5C2A"
+          },
+          "label": {
+            "fill": "#FFFFFF",
+            "text": "Cart abandoners · rapid segment"
+          }
+        }
+      },
+      {
+        "type": "sf.GanttTask",
+        "size": {
+          "width": 27,
+          "height": 32
+        },
+        "z": 2000,
+        "taskLabel": "Lapsed buyers · Marketing Cloud activation",
+        "progress": 0,
+        "startDate": "2026-12-07T20:30",
+        "endDate": "2026-12-07T21:00",
+        "assignee": "",
+        "groupId": "g-activate",
+        "repeat": {
+          "every": 720
+        },
+        "position": {
+          "x": 867,
+          "y": 1192
+        },
+        "id": "act",
+        "parent": "tl",
+        "order": 6,
+        "colorManual": false,
+        "attrs": {
+          "progressBar": {
+            "width": 27,
+            "fill": "#DA4E55"
+          },
+          "label": {
+            "fill": "#FFFFFF",
+            "text": "Lapsed buyers · Marketing Cloud activation"
+          }
+        }
+      },
+      {
+        "type": "sf.GanttTask",
+        "size": {
+          "width": 1215,
+          "height": 32
+        },
+        "z": 2000,
+        "taskLabel": "A lead created Monday 10:15",
+        "progress": 100,
+        "startDate": "2026-12-07T10:30",
+        "endDate": "2026-12-08T09:00",
+        "assignee": "",
+        "groupId": null,
+        "repeat": null,
+        "position": {
+          "x": 327,
+          "y": 1240
+        },
+        "id": "lead",
+        "parent": "tl",
+        "order": 7,
+        "colorManual": true,
+        "showProgress": false,
+        "attrs": {
+          "progressBar": {
+            "width": 1215,
+            "fill": "#D17E0B"
+          },
+          "label": {
+            "fill": "#FFFFFF",
+            "text": "A lead created Monday 10:15"
+          },
+          "percentLabel": {
+            "fill": "#FFFFFF"
+          },
+          "assigneeLabel": {
+            "fill": "#FFFFFF"
+          }
+        }
+      },
+      {
+        "type": "sf.GanttMilestone",
+        "z": 2001,
+        "milestoneDate": "2026-12-07T10:15",
+        "position": {
+          "x": 302,
+          "y": 1244
+        },
+        "id": "p-created",
+        "parent": "tl",
+        "attrs": {
+          "label": {
+            "text": "10:15"
+          }
+        }
+      },
+      {
+        "type": "sf.GanttMilestone",
+        "z": 2002,
+        "milestoneDate": "2026-12-07T10:30",
+        "position": {
+          "x": 315,
+          "y": 716
+        },
+        "id": "p-crm",
+        "parent": "tl",
+        "attrs": {
+          "label": {
+            "text": "10:30"
+          }
+        }
+      },
+      {
+        "type": "sf.GanttMilestone",
+        "z": 2003,
+        "milestoneDate": "2026-12-08T03:00",
+        "position": {
+          "x": 1206,
+          "y": 860
+        },
+        "id": "p-ir",
+        "parent": "tl",
+        "attrs": {
+          "label": {
+            "text": "03:00"
+          }
+        }
+      },
+      {
+        "type": "sf.GanttMilestone",
+        "z": 2004,
+        "milestoneDate": "2026-12-08T06:00",
+        "position": {
+          "x": 1368,
+          "y": 956
+        },
+        "id": "p-clv",
+        "parent": "tl",
+        "attrs": {
+          "label": {
+            "text": "06:00"
+          }
+        }
+      },
+      {
+        "type": "sf.GanttMilestone",
+        "z": 2005,
+        "milestoneDate": "2026-12-08T08:00",
+        "position": {
+          "x": 1476,
+          "y": 1052
+        },
+        "id": "p-lapsed",
+        "parent": "tl",
+        "attrs": {
+          "label": {
+            "text": "08:00"
+          }
+        }
+      },
+      {
+        "type": "sf.GanttMilestone",
+        "z": 2006,
+        "milestoneDate": "2026-12-08T08:30",
+        "position": {
+          "x": 1503,
+          "y": 1196
+        },
+        "id": "p-act",
+        "parent": "tl",
+        "attrs": {
+          "label": {
+            "text": "08:30"
+          }
+        }
+      },
+      {
+        "type": "sf.GanttMilestone",
+        "z": 2007,
+        "milestoneDate": "2026-12-08T09:00",
+        "position": {
+          "x": 1530,
+          "y": 1244
+        },
+        "id": "p-usable",
+        "parent": "tl",
+        "attrs": {
+          "label": {
+            "text": "Usable 09:00"
+          }
+        }
+      },
+      {
+        "type": "sf.Note",
+        "size": {
+          "width": 240,
+          "height": 120
+        },
+        "z": 2008,
+        "position": {
+          "x": 194,
+          "y": 448
+        },
+        "id": "note-1",
+        "comment": {
+          "for": "p-created",
+          "author": "Diagramforce",
+          "createdAt": "2026-12-07T00:00:00.000Z",
+          "resolved": false,
+          "hidden": false
+        },
+        "attrs": {
+          "body": {
+            "fill": "#E8F1FC",
+            "stroke": "#8AB0E6"
+          },
+          "fold": {
+            "fill": "#8AB0E6",
+            "stroke": "#8AB0E6"
+          },
+          "icon": {
+            "href": "data:image/svg+xml,<svg data-icon-id=\"comments\"/>"
+          },
+          "label": {
+            "fill": "#1D3A63",
+            "text": "Diagramforce · 7 Dec 2026"
+          },
+          "subtitle": {
+            "fill": "#29476E",
+            "text": "**A lead is created Monday 10:15**: the moment this timeline follows. The CRM data stream (a batch every 10-15 minutes, or streaming) brings it into Data 360 at the next batch, 10:30."
+          }
+        }
+      },
+      {
+        "type": "sf.Note",
+        "size": {
+          "width": 240,
+          "height": 120
+        },
+        "z": 2009,
+        "position": {
+          "x": 1098,
+          "y": 448
+        },
+        "id": "note-2",
+        "comment": {
+          "for": "p-ir",
+          "author": "Diagramforce",
+          "createdAt": "2026-12-07T00:00:00.000Z",
+          "resolved": false,
+          "hidden": false
+        },
+        "attrs": {
+          "body": {
+            "fill": "#E8F1FC",
+            "stroke": "#8AB0E6"
+          },
+          "fold": {
+            "fill": "#8AB0E6",
+            "stroke": "#8AB0E6"
+          },
+          "icon": {
+            "href": "data:image/svg+xml,<svg data-icon-id=\"comments\"/>"
+          },
+          "label": {
+            "fill": "#1D3A63",
+            "text": "Diagramforce · 7 Dec 2026"
+          },
+          "subtitle": {
+            "fill": "#29476E",
+            "text": "**Identity resolution** runs a ruleset once a day, at a varying time, and skips the run when nothing changed. The lead joins a unified profile here, Tuesday at about 03:00."
+          }
+        }
+      },
+      {
+        "type": "sf.Note",
+        "size": {
+          "width": 240,
+          "height": 120
+        },
+        "z": 2010,
+        "position": {
+          "x": 1260,
+          "y": 312
+        },
+        "id": "note-3",
+        "comment": {
+          "for": "p-clv",
+          "author": "Diagramforce",
+          "createdAt": "2026-12-07T00:00:00.000Z",
+          "resolved": false,
+          "hidden": false
+        },
+        "attrs": {
+          "body": {
+            "fill": "#E8F1FC",
+            "stroke": "#8AB0E6"
+          },
+          "fold": {
+            "fill": "#8AB0E6",
+            "stroke": "#8AB0E6"
+          },
+          "icon": {
+            "href": "data:image/svg+xml,<svg data-icon-id=\"comments\"/>"
+          },
+          "label": {
+            "fill": "#1D3A63",
+            "text": "Diagramforce · 7 Dec 2026"
+          },
+          "subtitle": {
+            "fill": "#29476E",
+            "text": "**Customer lifetime value**: a calculated insight every 6 hours (1, 6, 12 or 24). The 06:00 run is the first after unification."
+          }
+        }
+      },
+      {
+        "type": "sf.Note",
+        "size": {
+          "width": 240,
+          "height": 120
+        },
+        "z": 2011,
+        "position": {
+          "x": 1368,
+          "y": 448
+        },
+        "id": "note-4",
+        "comment": {
+          "for": "p-lapsed",
+          "author": "Diagramforce",
+          "createdAt": "2026-12-07T00:00:00.000Z",
+          "resolved": false,
+          "hidden": false
+        },
+        "attrs": {
+          "body": {
+            "fill": "#E8F1FC",
+            "stroke": "#8AB0E6"
+          },
+          "fold": {
+            "fill": "#8AB0E6",
+            "stroke": "#8AB0E6"
+          },
+          "icon": {
+            "href": "data:image/svg+xml,<svg data-icon-id=\"comments\"/>"
+          },
+          "label": {
+            "fill": "#1D3A63",
+            "text": "Diagramforce · 7 Dec 2026"
+          },
+          "subtitle": {
+            "fill": "#29476E",
+            "text": "**Lapsed buyers**: a standard segment publishes every 12 or 24 hours. The lead missed Monday's 20:00 publish: it had no unified profile yet."
+          }
+        }
+      },
+      {
+        "type": "sf.Note",
+        "size": {
+          "width": 240,
+          "height": 120
+        },
+        "z": 2012,
+        "position": {
+          "x": 1395,
+          "y": 176
+        },
+        "id": "note-5",
+        "comment": {
+          "for": "p-act",
+          "author": "Diagramforce",
+          "createdAt": "2026-12-07T00:00:00.000Z",
+          "resolved": false,
+          "hidden": false
+        },
+        "attrs": {
+          "body": {
+            "fill": "#E8F1FC",
+            "stroke": "#8AB0E6"
+          },
+          "fold": {
+            "fill": "#8AB0E6",
+            "stroke": "#8AB0E6"
+          },
+          "icon": {
+            "href": "data:image/svg+xml,<svg data-icon-id=\"comments\"/>"
+          },
+          "label": {
+            "fill": "#1D3A63",
+            "text": "Diagramforce · 7 Dec 2026"
+          },
+          "subtitle": {
+            "fill": "#29476E",
+            "text": "**Activation to Marketing Cloud Engagement** runs with each publish of its segment."
+          }
+        }
+      },
+      {
+        "type": "sf.Note",
+        "size": {
+          "width": 240,
+          "height": 120
+        },
+        "z": 2013,
+        "position": {
+          "x": 1422,
+          "y": 40
+        },
+        "id": "note-6",
+        "comment": {
+          "for": "p-usable",
+          "author": "Diagramforce",
+          "createdAt": "2026-12-07T00:00:00.000Z",
+          "resolved": false,
+          "hidden": false
+        },
+        "attrs": {
+          "body": {
+            "fill": "#E8F1FC",
+            "stroke": "#8AB0E6"
+          },
+          "fold": {
+            "fill": "#8AB0E6",
+            "stroke": "#8AB0E6"
+          },
+          "icon": {
+            "href": "data:image/svg+xml,<svg data-icon-id=\"comments\"/>"
+          },
+          "label": {
+            "fill": "#1D3A63",
+            "text": "Diagramforce · 7 Dec 2026"
+          },
+          "subtitle": {
+            "fill": "#29476E",
+            "text": "**Usable in Marketing Cloud Tuesday 09:00**, 22 h 45 min after the lead was created. The wait is identity resolution's daily run, not the 15-minute ingestion."
+          }
+        }
+      },
+      {
+        "type": "sf.Note",
+        "size": {
+          "width": 240,
+          "height": 120
+        },
+        "z": 2014,
+        "position": {
+          "x": 792,
+          "y": 448
+        },
+        "id": "note-7",
+        "comment": {
+          "for": "s3",
+          "author": "Diagramforce",
+          "createdAt": "2026-12-07T00:00:00.000Z",
+          "resolved": false,
+          "hidden": false
+        },
+        "attrs": {
+          "body": {
+            "fill": "#E8F1FC",
+            "stroke": "#8AB0E6"
+          },
+          "fold": {
+            "fill": "#8AB0E6",
+            "stroke": "#8AB0E6"
+          },
+          "icon": {
+            "href": "data:image/svg+xml,<svg data-icon-id=\"comments\"/>"
+          },
+          "label": {
+            "fill": "#1D3A63",
+            "text": "Diagramforce · 7 Dec 2026"
+          },
+          "subtitle": {
+            "fill": "#29476E",
+            "text": "**Orders · Amazon S3**: daily at 21:00 UTC. Cloud storage streams can also run every 5, 15 or 30 minutes."
+          }
+        }
+      },
+      {
+        "type": "sf.Note",
+        "size": {
+          "width": 240,
+          "height": 134
+        },
+        "z": 2015,
+        "position": {
+          "x": 509,
+          "y": 434
+        },
+        "id": "note-8",
+        "comment": {
+          "for": "cart",
+          "author": "Diagramforce",
+          "createdAt": "2026-12-07T00:00:00.000Z",
+          "resolved": false,
+          "hidden": false
+        },
+        "attrs": {
+          "body": {
+            "fill": "#E8F1FC",
+            "stroke": "#8AB0E6"
+          },
+          "fold": {
+            "fill": "#8AB0E6",
+            "stroke": "#8AB0E6"
+          },
+          "icon": {
+            "href": "data:image/svg+xml,<svg data-icon-id=\"comments\"/>"
+          },
+          "label": {
+            "fill": "#1D3A63",
+            "text": "Diagramforce · 7 Dec 2026"
+          },
+          "subtitle": {
+            "fill": "#29476E",
+            "text": "**Cart abandoners**: a rapid segment, publishing every hour between 16:00 and 22:00 (1 or 4 hours, in a daily window). Even hourly, it cannot include the lead before identity resolution unifies it."
+          }
+        }
+      },
+      {
+        "type": "standard.Link",
+        "source": {
+          "id": "p-crm",
+          "port": "port-right"
+        },
+        "target": {
+          "id": "p-ir",
+          "port": "port-left"
+        },
+        "defaultLabel": {
+          "markup": [
+            {
+              "tagName": "rect",
+              "selector": "body"
+            },
+            {
+              "tagName": "text",
+              "selector": "text"
+            }
+          ],
+          "attrs": {
+            "text": {
+              "fill": "#888888",
+              "fontSize": 13,
+              "fontWeight": 600,
+              "fontFamily": "system-ui, -apple-system, sans-serif",
+              "textAnchor": "middle",
+              "textVerticalAnchor": "middle"
+            },
+            "body": {
+              "ref": "text",
+              "refWidth": 12,
+              "refHeight": 4,
+              "refX": -6,
+              "refY": -2,
+              "fill": "var(--bg-canvas, #FFFFFF)",
+              "stroke": "none",
+              "rx": 2,
+              "ry": 2
+            }
+          },
+          "position": {
+            "distance": 0.5
+          }
+        },
+        "id": "path-1",
+        "z": 3000,
+        "router": {
+          "name": "normal"
+        },
+        "connector": {
+          "name": "straight"
+        },
+        "attrs": {
+          "line": {
+            "stroke": "var(--brand-amber-line)",
+            "targetMarker": {
+              "fill": "var(--brand-amber-line)",
+              "stroke": "none"
+            },
+            "strokeDasharray": "6 4"
+          }
+        }
+      },
+      {
+        "type": "standard.Link",
+        "source": {
+          "id": "p-ir",
+          "port": "port-right"
+        },
+        "target": {
+          "id": "p-clv",
+          "port": "port-left"
+        },
+        "defaultLabel": {
+          "markup": [
+            {
+              "tagName": "rect",
+              "selector": "body"
+            },
+            {
+              "tagName": "text",
+              "selector": "text"
+            }
+          ],
+          "attrs": {
+            "text": {
+              "fill": "#888888",
+              "fontSize": 13,
+              "fontWeight": 600,
+              "fontFamily": "system-ui, -apple-system, sans-serif",
+              "textAnchor": "middle",
+              "textVerticalAnchor": "middle"
+            },
+            "body": {
+              "ref": "text",
+              "refWidth": 12,
+              "refHeight": 4,
+              "refX": -6,
+              "refY": -2,
+              "fill": "var(--bg-canvas, #FFFFFF)",
+              "stroke": "none",
+              "rx": 2,
+              "ry": 2
+            }
+          },
+          "position": {
+            "distance": 0.5
+          }
+        },
+        "id": "path-2",
+        "z": 3001,
+        "router": {
+          "name": "normal"
+        },
+        "connector": {
+          "name": "straight"
+        },
+        "attrs": {
+          "line": {
+            "stroke": "var(--brand-amber-line)",
+            "targetMarker": {
+              "fill": "var(--brand-amber-line)",
+              "stroke": "none"
+            },
+            "strokeDasharray": "6 4"
+          }
+        }
+      },
+      {
+        "type": "standard.Link",
+        "source": {
+          "id": "p-clv",
+          "port": "port-right"
+        },
+        "target": {
+          "id": "p-lapsed",
+          "port": "port-left"
+        },
+        "defaultLabel": {
+          "markup": [
+            {
+              "tagName": "rect",
+              "selector": "body"
+            },
+            {
+              "tagName": "text",
+              "selector": "text"
+            }
+          ],
+          "attrs": {
+            "text": {
+              "fill": "#888888",
+              "fontSize": 13,
+              "fontWeight": 600,
+              "fontFamily": "system-ui, -apple-system, sans-serif",
+              "textAnchor": "middle",
+              "textVerticalAnchor": "middle"
+            },
+            "body": {
+              "ref": "text",
+              "refWidth": 12,
+              "refHeight": 4,
+              "refX": -6,
+              "refY": -2,
+              "fill": "var(--bg-canvas, #FFFFFF)",
+              "stroke": "none",
+              "rx": 2,
+              "ry": 2
+            }
+          },
+          "position": {
+            "distance": 0.5
+          }
+        },
+        "id": "path-3",
+        "z": 3002,
+        "router": {
+          "name": "normal"
+        },
+        "connector": {
+          "name": "straight"
+        },
+        "attrs": {
+          "line": {
+            "stroke": "var(--brand-amber-line)",
+            "targetMarker": {
+              "fill": "var(--brand-amber-line)",
+              "stroke": "none"
+            },
+            "strokeDasharray": "6 4"
+          }
+        }
+      },
+      {
+        "type": "standard.Link",
+        "source": {
+          "id": "p-lapsed",
+          "port": "port-right"
+        },
+        "target": {
+          "id": "p-act",
+          "port": "port-left"
+        },
+        "defaultLabel": {
+          "markup": [
+            {
+              "tagName": "rect",
+              "selector": "body"
+            },
+            {
+              "tagName": "text",
+              "selector": "text"
+            }
+          ],
+          "attrs": {
+            "text": {
+              "fill": "#888888",
+              "fontSize": 13,
+              "fontWeight": 600,
+              "fontFamily": "system-ui, -apple-system, sans-serif",
+              "textAnchor": "middle",
+              "textVerticalAnchor": "middle"
+            },
+            "body": {
+              "ref": "text",
+              "refWidth": 12,
+              "refHeight": 4,
+              "refX": -6,
+              "refY": -2,
+              "fill": "var(--bg-canvas, #FFFFFF)",
+              "stroke": "none",
+              "rx": 2,
+              "ry": 2
+            }
+          },
+          "position": {
+            "distance": 0.5
+          }
+        },
+        "id": "path-4",
+        "z": 3003,
+        "router": {
+          "name": "normal"
+        },
+        "connector": {
+          "name": "straight"
+        },
+        "attrs": {
+          "line": {
+            "stroke": "var(--brand-amber-line)",
+            "targetMarker": {
+              "fill": "var(--brand-amber-line)",
+              "stroke": "none"
+            },
+            "strokeDasharray": "6 4"
+          }
+        }
+      },
+      {
+        "type": "standard.Link",
+        "source": {
+          "id": "p-act",
+          "port": "port-right"
+        },
+        "target": {
+          "id": "p-usable",
+          "port": "port-left"
+        },
+        "defaultLabel": {
+          "markup": [
+            {
+              "tagName": "rect",
+              "selector": "body"
+            },
+            {
+              "tagName": "text",
+              "selector": "text"
+            }
+          ],
+          "attrs": {
+            "text": {
+              "fill": "#888888",
+              "fontSize": 13,
+              "fontWeight": 600,
+              "fontFamily": "system-ui, -apple-system, sans-serif",
+              "textAnchor": "middle",
+              "textVerticalAnchor": "middle"
+            },
+            "body": {
+              "ref": "text",
+              "refWidth": 12,
+              "refHeight": 4,
+              "refX": -6,
+              "refY": -2,
+              "fill": "var(--bg-canvas, #FFFFFF)",
+              "stroke": "none",
+              "rx": 2,
+              "ry": 2
+            }
+          },
+          "position": {
+            "distance": 0.5
+          }
+        },
+        "id": "path-5",
+        "z": 3004,
+        "router": {
+          "name": "normal"
+        },
+        "connector": {
+          "name": "straight"
+        },
+        "attrs": {
+          "line": {
+            "stroke": "var(--brand-amber-line)",
+            "targetMarker": {
+              "fill": "var(--brand-amber-line)",
+              "stroke": "none"
+            },
+            "strokeDasharray": "6 4"
+          }
+        }
+      }
+    ]
+  },
+  "viewport": {
+    "zoom": 0.5,
+    "translate": {
+      "tx": 40,
+      "ty": 40
+    }
+  }
+}

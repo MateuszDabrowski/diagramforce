@@ -13,7 +13,7 @@
 // Offline: templates/*.json are SW-precached (sw.js), and the versioned cache name busts them on
 // every release/dev bump, so no `?v=` query is needed on the fetch.
 
-import { renderTemplateThumbnail } from './templates.js?v=1.28.2';
+import { renderTemplateThumbnail } from './templates.js?v=1.29.0';
 
 // ── Manifest (small; the cells are fetched lazily) ──────────────────────────
 const OFFICIAL_TEMPLATES = [
@@ -72,6 +72,14 @@ const OFFICIAL_TEMPLATES = [
     description: 'Marketing Cloud Next SMS and WhatsApp mapping from sources through DLOs to DMOs',
     diagramType: 'datamapping',
     file: 'templates/mcn-sms-data-mapping.json',
+  },
+  {
+    id: 'official-data360-latency-timeline',
+    shapes: 24,
+    name: 'Data 360 Latency Timeline',
+    description: 'When a new lead becomes usable: each Data 360 job\'s schedule as repeating runs, and the path through them',
+    diagramType: 'gantt',
+    file: 'templates/data360-latency-timeline.json',
   },
 ];
 

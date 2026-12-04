@@ -7,12 +7,15 @@
 //                highlight box). Ellipses; three sets can leave the centre open.
 // A set's own area shows its name in both. Every edit writes a NEW array or object, so the change event fires and
 // undo records it (history CONTENT_PROPS). Reads the panel DOM via prctx; never imports the facade.
-import { prctx } from './context.js?v=1.28.2';
-import { finishStandardProps } from './render-core.js?v=1.28.2';
-import { addColor, addNumber, addSegmented, addText, section, wireColorSwatchDrag } from './widgets.js?v=1.28.2';
-import { makeFieldCheckToggle } from './field-editor.js?v=1.28.2';
-import { JOINS, SET_LETTERS, regionKeys, layoutRegionKeys, regionName, setDisplayName, vennModeOf, vennShapeFor, vennGeometry, regionAt, VENN_DEFAULT_SETS, VENN_HIGHLIGHT } from '../venn-model.js?v=1.28.2';
-import { vennSets } from '../shapes/venn.js?v=1.28.2';
+import { prctx } from './context.js?v=1.29.0';
+import * as history from '../history.js?v=1.29.0';
+import { buildModal, showToast } from '../feedback.js?v=1.29.0';
+import { readJoinQuery, setLabel } from '../sql-join.js?v=1.29.0';
+import { finishStandardProps } from './render-core.js?v=1.29.0';
+import { addActionBtn, addColor, addNumber, addSegmented, addText, section, wireColorSwatchDrag } from './widgets.js?v=1.29.0';
+import { makeFieldCheckToggle } from './field-editor.js?v=1.29.0';
+import { JOINS, SET_LETTERS, MAX_SETS, regionKeys, layoutRegionKeys, regionName, setDisplayName, vennModeOf, vennShapeFor, vennLayout, joinStates, regionAt, VENN_DEFAULT_SETS, VENN_HIGHLIGHT } from '../venn-model.js?v=1.29.0';
+import { vennSets } from '../shapes/venn.js?v=1.29.0';
 
 // The join pickers. The first table pair always has a join; a later one can wait ("Not joined"), which draws step
 // one of a three-table join (the result of the first join, whatever the third table holds).
@@ -24,12 +27,19 @@ const LATER_JOIN_OPTS = [...JOIN_OPTS, { value: '', label: 'Not joined' }];
 let focusRegion = null;
 export function requestRegionFocus(key) { focusRegion = key; }
 
-/** The region of a df.Venn under a point in the cell's own coordinates (from its top-left), or null. */
-export function vennRegionAt(cell, x, y) {
+/** The layout a df.Venn draws (venn-model.js vennLayout), from the cell. */
+function layoutOf(cell) {
   const { width: w, height: h } = cell.size();
-  const shape = vennShapeFor(vennModeOf({ mode: cell.get('vennMode'), joins: cell.get('joins') }));
-  const geom = vennGeometry(shape, vennSets(cell).length, w, h, { sharedCentre: cell.get('sharedCentre') !== false });
-  return regionAt(x, y, geom);
+  return vennLayout({ mode: vennModeOf({ mode: cell.get('vennMode'), joins: cell.get('joins') }), n: vennSets(cell).length, w, h,
+    sharedCentre: cell.get('sharedCentre') !== false, fontSize: Number(cell.get('fontSize')) || 14,
+    joins: cell.get('joins'), joinOn: cell.get('joinOn'), where: cell.get('where'), labels: vennSets(cell).map((x) => x.label) });
+}
+
+/** The region of a df.Venn under a point in the cell's own coordinates (from its top-left), or null - the legend under
+ *  a join's sets is none. */
+export function vennRegionAt(cell, x, y) {
+  const { box, geom } = layoutOf(cell);
+  return y > box.h ? null : regionAt(x, y, geom);
 }
 
 /** Toggle an area's highlight on a Venn showing overlaps (a click on the canvas, properties.js). A join decides its
@@ -98,15 +108,20 @@ export function renderVennProps(cell) {
     cell.set(v === 'join' ? { vennMode: v, joins: completeJoins(n) } : { vennMode: v });
     prctx.refresh?.();
   });
-  addSegmented(vennSec, isJoin ? 'Tables' : 'Sets', n, [{ value: 2, label: '2' }, { value: 3, label: '3' }], (v) => {
+  const counts = Array.from({ length: MAX_SETS - 1 }, (_, i) => ({ value: i + 2, label: String(i + 2) }));
+  addSegmented(vennSec, isJoin ? 'Tables' : 'Sets', n, counts, (v) => {
     if (v === n) return;
     const next = Array.from({ length: v }, (_, i) => ({ ...(sets[i] || VENN_DEFAULT_SETS[i]) }));
-    // Overlaps that do not exist with the new count go.
+    // Overlaps that do not exist with the new count go; so do the joins (and their ONs) of tables that went. A WHERE
+    // condition on a table that went stays, listed as waiting for it.
     const keep = new Set(regionKeys(v));
     const kept = Object.fromEntries(Object.entries(regions()).filter(([k]) => keep.has(k)));
     const joins = (cell.get('joins') || []).slice(0, v - 1);
-    if (isJoin && v === 3 && joins.length === 1) joins.push('inner');
-    cell.set({ sets: next, regions: kept, joins });
+    // A join adding tables starts each new pair at INNER JOIN, so the picture is never empty.
+    if (isJoin && joins[0]) while (joins.length < v - 1 && joins.every(Boolean)) joins.push('inner');
+    const patch = { sets: next, regions: kept, joins };
+    if (Array.isArray(cell.get('joinOn'))) patch.joinOn = cell.get('joinOn').slice(0, v - 1);
+    cell.set(patch);
     prctx.refresh?.();
   });
   // No outline choice (owner review): a join draws circles, overlaps draw ellipses. Three ellipses can leave the
@@ -119,6 +134,13 @@ export function renderVennProps(cell) {
         cell.set('sharedCentre', v === 'show');
         prctx.refresh?.();   // the all-three overlap comes and goes
       });
+  }
+  // Fill from SQL (1.29.0): paste a query, get its tables, joins and WHERE (js/sql-join.js), in place - a Venn already
+  // on a diagram keeps its place, size and colours (Load's SQL route opens a new tab). A join's control only (owner,
+  // 2026-12-01: "show only for Join Results and not Overlaps").
+  if (isJoin) {
+    addActionBtn(vennSec, 'Fill from SQL', () => openSqlFill(cell),
+      '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><ellipse cx="8" cy="3.5" rx="5.5" ry="2"/><path d="M2.5 3.5v9c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2v-9M2.5 8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2"/></svg>');
   }
   // The colour of what the Venn marks sits with the Venn, apart from the Highlight State section below (owner review).
   addColor(vennSec, isJoin ? 'Result color' : 'Highlight color', cell.get('highlightColor') || VENN_HIGHLIGHT,
@@ -194,6 +216,7 @@ export function renderVennProps(cell) {
       grid.appendChild(sel);
       tableCell(i);
     }
+    renderWhere(q, cell, sets, n);
   } else {
     // Overlaps: each overlap's text and a box that highlights it. A set's own area is its name, above.
     const o = section(prctx.bodyEl, 'Overlaps');
@@ -218,4 +241,113 @@ export function renderVennProps(cell) {
   finishStandardProps(cell, { sizeMode: 'pair', sizeExtras: (s) => {
     addNumber(s, 'Font size', cell.get('fontSize') ?? 14, (v) => cell.set('fontSize', v), { min: 8, max: 72 });
   } });
+}
+
+/** The height the legend under a join's sets takes, for growing a filled Venn. */
+const vennLayoutLegendHeight = (cell) => layoutOf(cell).legend.height;
+
+/** What one WHERE condition does, in words for its row (SQL Studio's lines, shorter): the tables by their names. */
+function effectWords(effect, cond, sets) {
+  const names = (letters) => [...String(letters || '')].map((l) => setDisplayName(sets, SET_LETTERS.indexOf(l)));
+  const list = (xs, word) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} ${word} ${xs[xs.length - 1]}`);
+  switch (effect.kind) {
+    case 'removes': {
+      const single = !cond.anyOf;
+      if (single && cond.without && !cond.needs) return `keeps only the rows with no ${list(names(cond.without), 'and no')}`;
+      if (single && cond.needs && !cond.without) return `removes the rows with no ${list(names(cond.needs), 'or no')}`;
+      const gone = effect.gone.map((k) => regionName(k, sets));
+      return gone.length <= 2 ? `removes ${gone.join(' and ')}` : `removes ${gone.length} areas, the hatched ones`;
+    }
+    case 'filters': return `filters the rows of ${list(names(effect.tables), 'and')} and keeps every area`;
+    case 'none': return 'changes no area';
+    case 'waits': return effect.tables ? `waits for ${list(names(effect.tables), 'and')} to be joined` : 'waits for the joins';
+    default: return 'is not drawn: the Venn cannot tell which rows it keeps';
+  }
+}
+
+/** The WHERE under a join's query (1.29.0, from Fill from SQL): each condition's SQL, what it does to the picture, and
+ *  a button that removes it. Read-only otherwise: the conditions come from a query, and a new query replaces them. */
+function renderWhere(section, cell, sets, n) {
+  const where = Array.isArray(cell.get('where')) ? cell.get('where') : [];
+  if (!where.length) return;
+  const { effects } = joinStates({ joins: cell.get('joins'), joinOn: cell.get('joinOn'), where }, n);
+  const box = document.createElement('div');
+  box.className = 'df-venn-where';
+  const kw = document.createElement('span');
+  kw.className = 'df-venn-query__kw';
+  kw.textContent = 'WHERE';
+  box.appendChild(kw);
+  const list = document.createElement('ul');
+  list.className = 'df-venn-where__list';
+  where.forEach((cond, i) => {
+    const li = document.createElement('li');
+    li.className = 'df-venn-where__cond';
+    li.dataset.effect = effects[i]?.kind || 'unread';
+    const code = document.createElement('code');
+    code.className = 'df-venn-where__sql';
+    code.textContent = String(cond?.text || '').trim() || '(a condition with no SQL)';
+    const words = document.createElement('span');
+    words.className = 'df-venn-where__effect';
+    words.textContent = effectWords(effects[i] || { kind: 'unread' }, cond || {}, sets);
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'df-venn-where__remove';
+    del.title = 'Remove this condition from the picture';
+    del.setAttribute('aria-label', `Remove WHERE ${code.textContent}`);
+    del.textContent = '\u00D7';
+    del.addEventListener('click', () => {
+      const next = (cell.get('where') || []).filter((_, j) => j !== i);
+      cell.set('where', next);
+      prctx.refresh?.();
+    });
+    li.append(code, del, words);
+    list.appendChild(li);
+  });
+  box.appendChild(list);
+  section.appendChild(box);
+}
+
+/** "Fill from SQL" (1.29.0, owner 2026-11-08 / 2026-11-30; SQL Studio parity the same day): paste a query; the Venn
+ *  takes the outer query's FROM table and up to three joined tables as its tables, in order, with their join types,
+ *  what each ON needs, and the WHERE's conditions (js/sql-join.js), so it shows what the joins return and what the
+ *  WHERE removes or filters. Colours, highlights and the result colour stay; one undo step. A Venn growing to four
+ *  tables, or gaining a legend, grows to the room they need. What it simplified goes to a toast, and a query it
+ *  cannot draw says why, in the dialog. */
+function openSqlFill(cell) {
+  const { body, footer, close } = buildModal({
+    title: 'Fill the Venn from SQL', className: 'df-venn-sql', width: '560px',
+    bodyHtml: '<p class="df-venn-sql__intro">Paste a query. The Venn shows its FROM table and the tables it joins, up to four, '
+      + 'and what its WHERE does: hatched areas are rows it removes (<code>b.Id IS NULL</code> removes the rows with b), '
+      + 'a dashed outline a table whose rows it filters.</p>'
+      + '<textarea class="df-venn-sql__input" rows="10" spellcheck="false" aria-label="SQL query" '
+      + 'placeholder="SELECT s.SubscriberKey&#10;FROM _Subscribers s&#10;LEFT JOIN _Bounce b ON b.SubscriberKey = s.SubscriberKey&#10;WHERE b.SubscriberKey IS NULL"></textarea>'
+      + '<p class="df-venn-sql__error" role="alert" hidden></p>',
+    footerHtml: '<button class="df-modal__btn df-venn-sql__cancel">Cancel</button>'
+      + '<button class="df-modal__btn df-modal__btn--primary df-venn-sql__ok">Fill the Venn</button>',
+  });
+  const input = body.querySelector('textarea');
+  const error = body.querySelector('.df-venn-sql__error');
+  const fill = () => {
+    const r = readJoinQuery(input.value);
+    if (r.error) { error.textContent = r.error; error.hidden = false; input.focus(); return; }
+    const old = vennSets(cell);
+    const sets = r.tables.map((t, i) => ({ ...(old[i] || VENN_DEFAULT_SETS[i]), label: setLabel(t.name) }));
+    const keep = new Set(regionKeys(sets.length));
+    const regions = Object.fromEntries(Object.entries(cell.get('regions') || {}).filter(([k]) => keep.has(k)));
+    history.startBatch();
+    try {
+      cell.set({ vennMode: 'join', sets, joins: r.joins, joinOn: r.joinOn, where: r.where, regions });
+      // Four tables' crescents and a legend need room: grow to at least that, never shrink.
+      const need = { width: sets.length >= 4 ? 480 : 360, height: (sets.length >= 4 ? 340 : 260) + vennLayoutLegendHeight(cell) };
+      const { width, height } = cell.size();
+      if (width < need.width || height < need.height) cell.resize(Math.max(width, need.width), Math.max(height, need.height));
+    } finally { history.endBatch(); }
+    close();
+    prctx.refresh?.();
+    if (r.notes.length) showToast(r.notes.join(' '), 'info');
+  };
+  footer.querySelector('.df-venn-sql__ok').addEventListener('click', fill);
+  footer.querySelector('.df-venn-sql__cancel').addEventListener('click', close);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); fill(); } });
+  input.focus();
 }

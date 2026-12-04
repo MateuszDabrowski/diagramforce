@@ -1,56 +1,56 @@
 // Properties panel — left sidebar element inspector
 // Properties are grouped into collapsible accordion sections
 
-import { COLOR_SCHEMA } from './properties/color-schema.js?v=1.28.2';
-import { wirePrctx, asUndoBatch } from './properties/context.js?v=1.28.2';
+import { COLOR_SCHEMA } from './properties/color-schema.js?v=1.29.0';
+import { wirePrctx, asUndoBatch } from './properties/context.js?v=1.29.0';
 // Property-panel widget builders (CLEANUP S2 slice 3) — form fields, action buttons, pickers.
 import {
   CLONE_ICON_SVG, addActionBtn, addAutoSizeBtn, addColorMulti, addDeleteBtn, addMarkerPicker, addNumber,
   addNumberPair, addSelect, copyCellStyle, field, getActiveCell, hasStyleClip, pasteCellStyle, rotationField,
   section, typePlural, wireMarkdownShortcuts,
-} from './properties/widgets.js?v=1.28.2';
+} from './properties/widgets.js?v=1.29.0';
 // Re-export the style-clipboard trio for app.js (selection.setStyleApi) — they live in widgets.js now.
-export { copyCellStyle, hasStyleClip, pasteCellStyle } from './properties/widgets.js?v=1.28.2';
+export { copyCellStyle, hasStyleClip, pasteCellStyle } from './properties/widgets.js?v=1.29.0';
 // DataObject field editor (CLEANUP S2 slice 4) — renderDataObjectProps + the dblclick handler call these back.
-import { openFieldEditorModal, makeFieldCheckToggle } from './properties/field-editor.js?v=1.28.2';
+import { openFieldEditorModal, makeFieldCheckToggle } from './properties/field-editor.js?v=1.29.0';
 // SF_FIELD_TYPES lives in field-editor.js now; table-view.js still imports it from properties.js (this re-export).
-export { SF_FIELD_TYPES } from './properties/field-editor.js?v=1.28.2';
+export { SF_FIELD_TYPES } from './properties/field-editor.js?v=1.29.0';
 // Link / connector panel (CLEANUP S2 slice 5) — the facade dispatch (showProperties) + the multi-select
 // Connectors section use these; setLinkEndpoints is reached via properties.setLinkEndpoints (app.js), so re-export.
 import { renderLinkProps, renderMappingControls, LINK_LINE_STYLE_OPTS, applyLinkStroke, applyLinkStrokeWidth, applyLinkLineStyle,
-  applyLinkFontColor, applyLinkFontSize, setLinkFontSizeEnabled, userLinkLabelIndex, setUserLinkLabel, repaintLinkView, LINK_MARKER_OPTS, LINK_MARKER_SVGS, buildLinkMarkerDefs, detectLinkMarker, applyLinkMarker } from './properties/link-props.js?v=1.28.2';
-export { setLinkEndpoints } from './properties/link-props.js?v=1.28.2';
+  applyLinkFontColor, applyLinkFontSize, setLinkFontSizeEnabled, userLinkLabelIndex, setUserLinkLabel, repaintLinkView, LINK_MARKER_OPTS, LINK_MARKER_SVGS, buildLinkMarkerDefs, detectLinkMarker, applyLinkMarker } from './properties/link-props.js?v=1.29.0';
+export { setLinkEndpoints } from './properties/link-props.js?v=1.29.0';
 // Shape type metadata (CLEANUP S2 slice 6) — pure data maps shared by the facade + renderers + convert + autoSizeCell.
-import { TYPE_LABELS } from './properties/type-meta.js?v=1.28.2';
+import { TYPE_LABELS } from './properties/type-meta.js?v=1.29.0';
 // Shape-type conversion (CLEANUP S2 slice 6) — the renderers' Convert buttons + the right-click convert menu (via
 // buildCellActions) call these; each rewires a cell in place preserving links + embedding.
-import { convertToContainer, convertToNode, convertToIcon, convertContainerToIcon, convertFromIcon } from './properties/convert.js?v=1.28.2';
+import { convertToContainer, convertToNode, convertToIcon, convertContainerToIcon, convertFromIcon } from './properties/convert.js?v=1.29.0';
 // Shared render tail (CLEANUP S2 slice 7) — every render*Props ends with finishStandardProps; autoSizeCell +
 // buildCellActions are wired into selection via app.js (properties.autoSizeCell / .buildCellActions), so re-export.
-import { autoSizeCell, buildCellActions } from './properties/render-core.js?v=1.28.2';
-export { autoSizeCell, buildCellActions } from './properties/render-core.js?v=1.28.2';
+import { autoSizeCell, buildCellActions } from './properties/render-core.js?v=1.29.0';
+export { autoSizeCell, buildCellActions } from './properties/render-core.js?v=1.29.0';
 // Match Container Height (1.23.0) — the canvas menus reach it through the facade, same as autoSizeCell:
 // selection.setLaneMatcher(...) in app.js injects these so js/selection/ never imports js/properties/.
-export { MATCH_HEIGHT_LABEL, isProcessDiagram, runMatchContainerHeights } from './properties/render-core.js?v=1.28.2';
+export { MATCH_HEIGHT_LABEL, isProcessDiagram, runMatchContainerHeights } from './properties/render-core.js?v=1.29.0';
 // Per-family property renderers (CLEANUP S2 slice 8+) — the showProperties() dispatch calls these back.
-import { renderSequenceParticipantProps, renderSequenceActorProps, renderSequenceActivationProps, renderSequenceFragmentProps, undoableLifelineOp } from './properties/renderers-sequence.js?v=1.28.2';
-import { renderOrgPersonProps, renderTaskProps } from './properties/renderers-org.js?v=1.28.2';
-import { renderGanttTaskProps, renderGanttMilestoneProps, renderGanttMarkerProps, renderGanttTimelineProps, renderGanttGroupProps } from './properties/renderers-gantt.js?v=1.28.2';
-import { renderBpmnEventProps, renderBpmnTaskProps, renderBpmnGatewayProps, renderBpmnSubprocessProps, renderBpmnLoopProps, renderBpmnPoolProps, renderBpmnDataObjectProps, renderFlowShapeProps } from './properties/renderers-process.js?v=1.28.2';
-import { renderFlowElementProps } from './properties/renderers-flow.js?v=1.28.2';
-import { renderVennProps, requestRegionFocus, vennRegionAt, toggleVennHighlight } from './properties/renderers-venn.js?v=1.28.2';
-import { renderPlaceholderProps, renderSimpleNodeProps, renderContainerProps, renderTextLabelProps, renderPillProps, renderLegendProps, renderTableProps, renderLineProps, renderLinkElementProps, renderNoteProps, renderImageProps, renderZoneProps, renderTaskGroupProps, renderDataObjectProps, renderAnnotationProps } from './properties/renderers-core.js?v=1.28.2';
-import { confirmModal, buildModal } from './feedback.js?v=1.28.2';
-import { Z_TIER_SPAN, zTierBase, updateSimpleNodeLayout, syncMobilePanelHeight, drawsStateAsBand, applyStateBand } from './canvas.js?v=1.28.2';
-import * as stencilModule from './stencil.js?v=1.28.2';
+import { renderSequenceParticipantProps, renderSequenceActorProps, renderSequenceActivationProps, renderSequenceFragmentProps, undoableLifelineOp } from './properties/renderers-sequence.js?v=1.29.0';
+import { renderOrgPersonProps, renderTaskProps } from './properties/renderers-org.js?v=1.29.0';
+import { renderGanttTaskProps, renderGanttMilestoneProps, renderGanttMarkerProps, renderGanttTimelineProps, renderGanttGroupProps } from './properties/renderers-gantt.js?v=1.29.0';
+import { renderBpmnEventProps, renderBpmnTaskProps, renderBpmnGatewayProps, renderBpmnSubprocessProps, renderBpmnLoopProps, renderBpmnPoolProps, renderBpmnDataObjectProps, renderFlowShapeProps } from './properties/renderers-process.js?v=1.29.0';
+import { renderFlowElementProps } from './properties/renderers-flow.js?v=1.29.0';
+import { renderVennProps, requestRegionFocus, vennRegionAt, toggleVennHighlight } from './properties/renderers-venn.js?v=1.29.0';
+import { renderPlaceholderProps, renderSimpleNodeProps, renderContainerProps, renderTextLabelProps, renderPillProps, renderLegendProps, renderTableProps, renderLineProps, renderLinkElementProps, renderNoteProps, renderImageProps, renderZoneProps, renderTaskGroupProps, renderDataObjectProps, renderAnnotationProps } from './properties/renderers-core.js?v=1.29.0';
+import { confirmModal, buildModal } from './feedback.js?v=1.29.0';
+import { Z_TIER_SPAN, zTierBase, updateSimpleNodeLayout, syncMobilePanelHeight, drawsStateAsBand, applyStateBand } from './canvas.js?v=1.29.0';
+import * as stencilModule from './stencil.js?v=1.29.0';
 import {
   duplicate as clipboardDuplicate,
   cloneSelectionWithMode,
   countExternalConnectors,
   countExternalConnectedConnectors,
-} from './clipboard.js?v=1.28.2';
-import * as history from './history.js?v=1.28.2';
-import { saveSelectionAsTemplate } from './templates.js?v=1.28.2';
+} from './clipboard.js?v=1.29.0';
+import * as history from './history.js?v=1.29.0';
+import { saveSelectionAsTemplate } from './templates.js?v=1.29.0';
 
 
 
@@ -282,11 +282,64 @@ function getInlineEditTarget(cell) {
   return { kind: 'attr', path: 'label/text', selector: 'label' };
 }
 
+/** Parse a computed colour ("rgb(1, 2, 3)" / "rgba(1, 2, 3, 0.5)") into [r, g, b, a], or null (none, url(), keywords). */
+function parseRgb(c) {
+  const m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+%?))?\s*\)$/.exec(String(c || '').trim());
+  if (!m) return null;
+  const a = m[4] === undefined ? 1 : (m[4].endsWith('%') ? parseFloat(m[4]) / 100 : parseFloat(m[4]));
+  return [+m[1], +m[2], +m[3], a];
+}
+
+/**
+ * The colours a label sits on, for its inline editor: the TOPMOST filled element of the shape under the label's
+ * centre (a Node's body, a Zone's tint, a Container's or data object's header, a connector label's pill), and the
+ * label's own ink, both as the browser computed them, so a theme variable or a highlight is already resolved. A
+ * see-through fill (a Zone's 5% tint) is layered over the canvas colour. Null when nothing of the shape is under the
+ * label, or the label is empty or hidden (an icon node's caption): the editor keeps the canvas colour.
+ */
+function labelSurface(cellView, textEl) {
+  if (!cellView?.el || !textEl) return null;
+  // An empty label, or one the shape hides (an icon node draws its caption in another layer, external-labels.js), has
+  // no box to sample: the editor keeps the canvas colour, as before.
+  const r = textEl.getBoundingClientRect();
+  if (!r.width || !r.height) return null;
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  let hit = null;
+  for (const el of cellView.el.querySelectorAll('rect, path, ellipse, circle, polygon')) {
+    if (el.closest('text, .joint-port, marker, defs, clipPath, mask, pattern')) continue;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+    const rgb = parseRgb(cs.fill);
+    if (!rgb) continue;
+    let alpha = rgb[3] * (parseFloat(cs.fillOpacity) || 0);
+    for (let n = el; n && n !== cellView.el.parentNode; n = n.parentNode) alpha *= parseFloat(getComputedStyle(n).opacity) || 0;
+    if (alpha <= 0.01) continue;
+    const b = el.getBoundingClientRect();
+    if (cx < b.left || cx > b.right || cy < b.top || cy > b.bottom) continue;
+    hit = { rgb, alpha };   // later in document order paints on top
+  }
+  const inkRgb = parseRgb(getComputedStyle(textEl).fill);
+  const ink = inkRgb ? `rgb(${inkRgb[0]}, ${inkRgb[1]}, ${inkRgb[2]})` : null;
+  if (!hit || !ink) return null;   // never a shape's ink on the canvas colour: white-on-white in light mode
+  const [R, G, B] = hit.rgb;
+  const bg = hit.alpha >= 0.99
+    ? `rgb(${R}, ${G}, ${B})`
+    : `linear-gradient(rgba(${R}, ${G}, ${B}, ${hit.alpha.toFixed(3)}), rgba(${R}, ${G}, ${B}, ${hit.alpha.toFixed(3)})), var(--bg-canvas)`;
+  return { bg, ink };
+}
+
 /** Start inline text editing on the canvas overlay */
 /** The canvas label editor is open with text not committed yet: it commits only when it closes. */
 export function isLabelEditChanged() {
   const el = document.querySelector('.df-inline-edit__input');
   return !!el && el.value !== el.defaultValue;
+}
+
+/** Open the inline text editor on a cell, as a double-click does (js/comments.js opens a new comment this way). */
+export function editCellText(cell) {
+  // The paper renders asynchronously: a cell added a moment ago may have no view yet, so make it render now.
+  const view = paper?.requireView?.(cell) || paper?.findViewByModel?.(cell);
+  if (view) startInlineEdit(view, null);
 }
 
 function startInlineEdit(cellView, evt) {
@@ -332,83 +385,88 @@ function startInlineEdit(cellView, evt) {
   }
 
   const canvasContainer = document.getElementById('canvas-container');
-  const containerRect = canvasContainer.getBoundingClientRect();
-  const scale = paper.scale().sx;
 
-  // Determine textarea geometry and font styling
-  let left, top, width, height;
-  let fontSize = 13 * scale;
-  let fontWeight = 600;
-  let fontFamily = 'system-ui, -apple-system, sans-serif';
-  let textAnchor = 'middle';
+  // Geometry is MEASURED from the shape on screen, so it is re-measured whenever the canvas pans, zooms or the window
+  // resizes: placed once, the editor stayed where it opened while the shape moved away under it (owner, 2026-11-30).
+  let containerRect, scale, left, top, width, height, fontSize, fontWeight, fontFamily, textAnchor;
+  const measure = () => {
+    containerRect = canvasContainer.getBoundingClientRect();
+    scale = paper.scale().sx;
+    fontSize = 13 * scale;
+    fontWeight = 600;
+    fontFamily = 'system-ui, -apple-system, sans-serif';
+    textAnchor = 'middle';
 
-  if (target.kind === 'link') {
-    // Fit around label if present; otherwise anchor on the double-click point
-    if (textEl) {
+    if (target.kind === 'link') {
+      // Fit around label if present; otherwise anchor on the double-click point
+      if (textEl) {
+        const r = textEl.getBoundingClientRect();
+        width = Math.max(r.width + 40, 100);
+        height = Math.max(r.height + 10, 24);
+        left = r.left + r.width / 2 - width / 2 - containerRect.left;
+        top = r.top + r.height / 2 - height / 2 - containerRect.top;
+        const computed = window.getComputedStyle(textEl);
+        fontSize = parseFloat(textEl.getAttribute('font-size') || computed.fontSize || 13) * scale;
+      } else {
+        width = 120;
+        height = 24 * scale;
+        left = (evt?.clientX ?? containerRect.left + containerRect.width / 2) - width / 2 - containerRect.left;
+        top = (evt?.clientY ?? containerRect.top + containerRect.height / 2) - height / 2 - containerRect.top;
+      }
+    } else if (target.kind === 'model' && target.prop === 'personName') {
+      // Only cover the name-label area for OrgPerson
       const r = textEl.getBoundingClientRect();
-      width = Math.max(r.width + 40, 100);
-      height = Math.max(r.height + 10, 24);
-      left = r.left + r.width / 2 - width / 2 - containerRect.left;
-      top = r.top + r.height / 2 - height / 2 - containerRect.top;
+      const pad = 2;
+      left = r.left - containerRect.left - pad;
+      top = r.top - containerRect.top - pad;
+      width = Math.max(r.width + pad * 2, 160 * scale);
+      height = Math.max(r.height + pad * 2, 22 * scale);
       const computed = window.getComputedStyle(textEl);
       fontSize = parseFloat(textEl.getAttribute('font-size') || computed.fontSize || 13) * scale;
+      fontWeight = textEl.getAttribute('font-weight') || computed.fontWeight || 700;
+      fontFamily = textEl.getAttribute('font-family') || computed.fontFamily || fontFamily;
+      textAnchor = textEl.getAttribute('text-anchor') || 'start';
+    } else if (type === 'sf.Note' && target.path === 'subtitle/text') {
+      // Note description (R5): cover the subtitle AREA (model x:12 y:38, w-24 × h-48) - the hidden SVG text has a
+      // zero bbox, so derive geometry from the note's on-screen box. Multi-line, left-aligned, top-anchored.
+      // The BODY's box, not the group's: a review comment draws its dashed line inside the group, which widened it.
+      const elRect = (cellView.el.querySelector('[joint-selector="body"]') || cellView.el).getBoundingClientRect();
+      left = elRect.left + 12 * scale - containerRect.left;
+      top = elRect.top + 38 * scale - containerRect.top;
+      width = Math.max(elRect.width - 24 * scale, 60 * scale);
+      height = Math.max(elRect.height - 48 * scale, 36 * scale);
+      fontSize = (parseFloat(cell.attr('subtitle/fontSize')) || 11) * scale;
+      fontWeight = 'normal';
+      fontFamily = cell.attr('subtitle/fontFamily') || fontFamily;
+      textAnchor = 'start';
     } else {
-      width = 120;
-      height = 24 * scale;
-      left = (evt?.clientX ?? containerRect.left + containerRect.width / 2) - width / 2 - containerRect.left;
-      top = (evt?.clientY ?? containerRect.top + containerRect.height / 2) - height / 2 - containerRect.top;
+      // Cover just the label text area (not the whole element)
+      const r = textEl.getBoundingClientRect();
+      const elRect = cellView.el.getBoundingClientRect();
+      const pad = 4;
+      const minW = Math.min(elRect.width, 120 * scale);
+      const minH = 22 * scale;
+      if (r.width > 0 && r.height > 0) {
+        width = Math.max(r.width + pad * 2, minW);
+        width = Math.min(width, elRect.width + pad * 2);
+        height = Math.max(r.height + pad * 2, minH);
+        left = r.left + r.width / 2 - width / 2 - containerRect.left;
+        top = r.top + r.height / 2 - height / 2 - containerRect.top;
+      } else {
+        // Empty label — center inside the element
+        width = Math.min(Math.max(elRect.width * 0.8, minW), elRect.width);
+        height = minH;
+        left = elRect.left + elRect.width / 2 - width / 2 - containerRect.left;
+        top = elRect.top + elRect.height / 2 - height / 2 - containerRect.top;
+      }
+      const computed = window.getComputedStyle(textEl);
+      fontSize = parseFloat(textEl.getAttribute('font-size') || computed.fontSize || 13) * scale;
+      fontWeight = textEl.getAttribute('font-weight') || computed.fontWeight || 'normal';
+      fontFamily = textEl.getAttribute('font-family') || computed.fontFamily || fontFamily;
+      textAnchor = textEl.getAttribute('text-anchor') || 'middle';
     }
-  } else if (target.kind === 'model' && target.prop === 'personName') {
-    // Only cover the name-label area for OrgPerson
-    const r = textEl.getBoundingClientRect();
-    const pad = 2;
-    left = r.left - containerRect.left - pad;
-    top = r.top - containerRect.top - pad;
-    width = Math.max(r.width + pad * 2, 160 * scale);
-    height = Math.max(r.height + pad * 2, 22 * scale);
-    const computed = window.getComputedStyle(textEl);
-    fontSize = parseFloat(textEl.getAttribute('font-size') || computed.fontSize || 13) * scale;
-    fontWeight = textEl.getAttribute('font-weight') || computed.fontWeight || 700;
-    fontFamily = textEl.getAttribute('font-family') || computed.fontFamily || fontFamily;
-    textAnchor = textEl.getAttribute('text-anchor') || 'start';
-  } else if (type === 'sf.Note' && target.path === 'subtitle/text') {
-    // Note description (R5): cover the subtitle AREA (model x:12 y:38, w-24 × h-48) - the hidden SVG text has a
-    // zero bbox, so derive geometry from the note's on-screen box. Multi-line, left-aligned, top-anchored.
-    const elRect = cellView.el.getBoundingClientRect();
-    left = elRect.left + 12 * scale - containerRect.left;
-    top = elRect.top + 38 * scale - containerRect.top;
-    width = Math.max(elRect.width - 24 * scale, 60 * scale);
-    height = Math.max(elRect.height - 48 * scale, 36 * scale);
-    fontSize = (parseFloat(cell.attr('subtitle/fontSize')) || 11) * scale;
-    fontWeight = 'normal';
-    fontFamily = cell.attr('subtitle/fontFamily') || fontFamily;
-    textAnchor = 'start';
-  } else {
-    // Cover just the label text area (not the whole element)
-    const r = textEl.getBoundingClientRect();
-    const elRect = cellView.el.getBoundingClientRect();
-    const pad = 4;
-    const minW = Math.min(elRect.width, 120 * scale);
-    const minH = 22 * scale;
-    if (r.width > 0 && r.height > 0) {
-      width = Math.max(r.width + pad * 2, minW);
-      width = Math.min(width, elRect.width + pad * 2);
-      height = Math.max(r.height + pad * 2, minH);
-      left = r.left + r.width / 2 - width / 2 - containerRect.left;
-      top = r.top + r.height / 2 - height / 2 - containerRect.top;
-    } else {
-      // Empty label — center inside the element
-      width = Math.min(Math.max(elRect.width * 0.8, minW), elRect.width);
-      height = minH;
-      left = elRect.left + elRect.width / 2 - width / 2 - containerRect.left;
-      top = elRect.top + elRect.height / 2 - height / 2 - containerRect.top;
-    }
-    const computed = window.getComputedStyle(textEl);
-    fontSize = parseFloat(textEl.getAttribute('font-size') || computed.fontSize || 13) * scale;
-    fontWeight = textEl.getAttribute('font-weight') || computed.fontWeight || 'normal';
-    fontFamily = textEl.getAttribute('font-family') || computed.fontFamily || fontFamily;
-    textAnchor = textEl.getAttribute('text-anchor') || 'middle';
-  }
+  };
+  measure();
 
   const overlay = document.createElement('div');
   overlay.className = 'df-inline-edit';
@@ -418,28 +476,35 @@ function startInlineEdit(cellView, evt) {
   textarea.defaultValue = String(currentText ?? '');   // isLabelEditChanged compares against it
   textarea.value = currentText;
 
+  // Every label is edited IN its shape: the colours painted under it and its own ink, not the canvas colour, which
+  // drew a dark box over a light card in dark mode (Note first, then Zone, Node and the rest, owner 2026-11-30). A
+  // Note's hidden description has no box to sample, so it reads its card's attrs.
+  const isNoteBody = type === 'sf.Note' && target.path === 'subtitle/text';
+  const surface = isNoteBody ? null : labelSurface(cellView, textEl);
+  const editBg = isNoteBody ? (cell.attr('body/fill') || '#FFF9C4') : (surface?.bg || 'var(--bg-canvas)');
+  const editInk = isNoteBody ? (cell.attr('subtitle/fill') || '#795548') : (surface?.ink || 'var(--text-primary)');
   textarea.style.cssText = `
     position: absolute;
-    left: ${left}px;
-    top: ${top}px;
-    width: ${width}px;
-    height: ${height}px;
-    font-size: ${fontSize}px;
-    font-weight: ${fontWeight};
-    font-family: ${fontFamily};
     text-align: ${textAnchor === 'middle' ? 'center' : 'left'};
     line-height: 1.3;
-    color: var(--text-primary);
-    background: var(--bg-canvas);
+    color: ${editInk};
+    background: ${editBg};
     border: 2px solid var(--selection-color);
     border-radius: 4px;
-    padding: ${4 * scale}px ${6 * scale}px;
     outline: none;
     resize: none;
     overflow: hidden;
     z-index: 100;
     box-sizing: border-box;
   `;
+  const applyGeometry = () => {
+    Object.assign(textarea.style, {
+      left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`,
+      fontSize: `${fontSize}px`, fontWeight: String(fontWeight), fontFamily,
+      padding: `${4 * scale}px ${6 * scale}px`,
+    });
+  };
+  applyGeometry();
 
   overlay.appendChild(textarea);
   canvasContainer.appendChild(overlay);
@@ -452,8 +517,8 @@ function startInlineEdit(cellView, evt) {
   if (subtitleEl) subtitleEl.style.opacity = '0';
 
   // Grow the textarea vertically as the user adds lines (keeps centering fixed)
-  const initialTop = top;
-  const initialHeight = height;
+  let initialTop = top;
+  let initialHeight = height;
   const autosize = () => {
     textarea.style.height = 'auto';
     const grown = Math.max(textarea.scrollHeight, initialHeight);
@@ -462,6 +527,19 @@ function startInlineEdit(cellView, evt) {
     textarea.style.top = (initialTop - (grown - initialHeight) / 2) + 'px';
   };
   textarea.addEventListener('input', autosize);
+
+  // Follow the shape while the canvas moves under the editor.
+  const follow = () => {
+    if (overlay._finished || !overlay.isConnected) return;
+    measure();
+    initialTop = top;
+    initialHeight = height;
+    applyGeometry();
+    autosize();
+  };
+  paper.on('translate scale transform', follow);
+  window.addEventListener('resize', follow);
+  overlay._unfollow = () => { paper.off('translate scale transform', follow); window.removeEventListener('resize', follow); };
 
   textarea.focus();
   textarea.select();
@@ -492,6 +570,7 @@ function startInlineEdit(cellView, evt) {
 
     if (textEl) textEl.style.opacity = '';
     if (subtitleEl) subtitleEl.style.opacity = '';
+    overlay._unfollow?.();
     overlay.remove();
   };
 
@@ -781,7 +860,8 @@ function showProperties(cell) {
     // gave and added zero signal.
     titleEl.textContent = cell.labels()?.[0]?.attrs?.text?.text || '';
   } else {
-    typeBadgeEl.textContent = cell.get('iconMode') ? 'Icon' : typeLabel;
+    // A review comment is a Note with a `comment` prop (js/comments.js): name it as what the reader sees.
+    typeBadgeEl.textContent = cell.get('iconMode') ? 'Icon' : (type === 'sf.Note' && cell.get('comment')) ? 'Comment' : typeLabel;
     const labelText = cell.get('_savedLabel') || cell.get('objectName') || cell.attr('label/text') || cell.attr('headerLabel/text') || '';
     // Same convention: titleEl is the user's label only. When empty, the
     // title row hides, leaving just the type badge above the first section.
