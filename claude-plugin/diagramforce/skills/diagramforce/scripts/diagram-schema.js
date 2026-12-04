@@ -339,6 +339,12 @@ export function validateDiagram(diagram) {
       warnings.push(`Cell "${id}" is a ${ct} (a ${home.join('/')} shape) but diagramType is "${type}".`);
     }
     if (ct === 'df.Venn') warnings.push(...vennWarnings(c));
+    // 1.29.1: a Venn's caption and a result card's query are plain text; anything else is dropped from the panel.
+    if (ct === 'df.Venn' && c.caption != null && typeof c.caption !== 'string') warnings.push(`df.Venn "${id}": \`caption\` must be a string (lines joined by \\n) - it is not drawn.`);
+    else if (ct === 'df.Venn' && typeof c.caption === 'string' && c.caption.trim() && (c.vennMode === 'overlaps' || (c.vennMode !== 'join' && !(Array.isArray(c.joins) && c.joins.some(Boolean))))) {
+      warnings.push(`df.Venn "${id}": \`caption\` is drawn only in a join - set \`vennMode: "join"\`.`);
+    }
+    if (ct === 'sf.DataObject' && c.query != null && typeof c.query !== 'string') warnings.push(`Cell "${id}": \`query\` must be a string, the SQL that produced the card.`);
     warnings.push(...markdownWarnings(c, ct));
   }
 

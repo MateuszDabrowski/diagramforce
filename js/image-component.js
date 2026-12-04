@@ -1,4 +1,4 @@
-import { showError, trapFocus } from './feedback.js?v=1.29.0';
+import { showError, trapFocus } from './feedback.js?v=1.29.2';
 
 // Image component — consent modal, file picker, and auto-resize for sf.Image.
 //

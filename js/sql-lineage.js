@@ -7,7 +7,7 @@
 // a card lists only the columns the query NAMES, with no types, and a column with no table name in a query of several
 // tables cannot be placed (a note says so). It reads the outer query only; subqueries and CTEs are skipped, as in
 // js/sql-join.js, whose tokeniser and FROM reader it shares.
-import { tokenize, readFrom, isWord, isOp, skipParens, splitTop, CLAUSE_END } from './sql-join.js?v=1.29.0';
+import { tokenize, readFrom, isWord, isOp, skipParens, splitTop, CLAUSE_END } from './sql-join.js?v=1.29.2';
 
 // Words that are never a column: keywords, types (CAST(x AS INT)) and the dateparts of DATEADD / DATEDIFF / DATEPART,
 // which read as bare words inside a call.

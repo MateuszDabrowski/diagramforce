@@ -2,12 +2,12 @@
 // identity resolution rulesets, calculated insights, segments, activations), pasted one after another or dropped as
 // one file, become a Gantt hour view of when one record is usable (latency-convert.js, shared with the Claude
 // plugin's CLI). Load asks for the record's path: the stream it arrives through, then the jobs it waits for.
-import { LATENCY_REQUESTS, everyText, looksLikeLatencyJson as looksLike, splitJsonDocuments, latencySets, latencyModel, summarizeLatency, defaultPicks, buildLatencyDiagram, fmtLocal } from './latency-convert.js?v=1.29.0';
-import { stripHttpPreamble } from './flow-xml.js?v=1.29.0';
-import { loadJSONText } from './json-pipeline.js?v=1.29.0';
-import { pctx } from './context.js?v=1.29.0';
-import { showToast, buildModal } from '../feedback.js?v=1.29.0';
-import { escHtml } from '../util.js?v=1.29.0';
+import { LATENCY_REQUESTS, everyText, looksLikeLatencyJson as looksLike, splitJsonDocuments, latencySets, latencyModel, summarizeLatency, defaultPicks, buildLatencyDiagram, fmtLocal } from './latency-convert.js?v=1.29.2';
+import { stripHttpPreamble } from './flow-xml.js?v=1.29.2';
+import { loadJSONText } from './json-pipeline.js?v=1.29.2';
+import { pctx } from './context.js?v=1.29.2';
+import { showToast, buildModal } from '../feedback.js?v=1.29.2';
+import { escHtml } from '../util.js?v=1.29.2';
 
 /** The five GET commands the Load card shows and copies. */
 export const LATENCY_COMMANDS = LATENCY_REQUESTS.map((r) => ({ label: r.label, command: `sf api request rest "${r.path}"` }));

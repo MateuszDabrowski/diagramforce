@@ -330,6 +330,9 @@
 }
 /* df.Venn panel rows (renderers-venn.js): a colour dot then a name, a query line, an overlap with its text and box. */
 .df-venn-hint { margin: 0 0 10px; }
+/* A Venn's caption and a result card's query (1.29.1) are SQL: monospace, as Fill from SQL's input is. */
+.df-properties__textarea.df-venn-caption-input,
+.df-properties__textarea.df-query-input { font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .df-venn-row {
   display: flex;
   align-items: center;

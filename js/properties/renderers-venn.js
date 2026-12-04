@@ -7,15 +7,15 @@
 //                highlight box). Ellipses; three sets can leave the centre open.
 // A set's own area shows its name in both. Every edit writes a NEW array or object, so the change event fires and
 // undo records it (history CONTENT_PROPS). Reads the panel DOM via prctx; never imports the facade.
-import { prctx } from './context.js?v=1.29.0';
-import * as history from '../history.js?v=1.29.0';
-import { buildModal, showToast } from '../feedback.js?v=1.29.0';
-import { readJoinQuery, setLabel } from '../sql-join.js?v=1.29.0';
-import { finishStandardProps } from './render-core.js?v=1.29.0';
-import { addActionBtn, addColor, addNumber, addSegmented, addText, section, wireColorSwatchDrag } from './widgets.js?v=1.29.0';
-import { makeFieldCheckToggle } from './field-editor.js?v=1.29.0';
-import { JOINS, SET_LETTERS, MAX_SETS, regionKeys, layoutRegionKeys, regionName, setDisplayName, vennModeOf, vennShapeFor, vennLayout, joinStates, regionAt, VENN_DEFAULT_SETS, VENN_HIGHLIGHT } from '../venn-model.js?v=1.29.0';
-import { vennSets } from '../shapes/venn.js?v=1.29.0';
+import { prctx } from './context.js?v=1.29.2';
+import * as history from '../history.js?v=1.29.2';
+import { buildModal, showToast } from '../feedback.js?v=1.29.2';
+import { readJoinQuery, setLabel } from '../sql-join.js?v=1.29.2';
+import { finishStandardProps } from './render-core.js?v=1.29.2';
+import { addActionBtn, addColor, addNumber, addSegmented, addText, addTextarea, section, wireColorSwatchDrag } from './widgets.js?v=1.29.2';
+import { makeFieldCheckToggle } from './field-editor.js?v=1.29.2';
+import { JOINS, SET_LETTERS, MAX_SETS, regionKeys, layoutRegionKeys, regionName, setDisplayName, vennModeOf, vennShapeFor, vennLayout, joinStates, regionAt, VENN_DEFAULT_SETS, VENN_HIGHLIGHT } from '../venn-model.js?v=1.29.2';
+import { vennSets } from '../shapes/venn.js?v=1.29.2';
 
 // The join pickers. The first table pair always has a join; a later one can wait ("Not joined"), which draws step
 // one of a three-table join (the result of the first join, whatever the third table holds).
@@ -32,7 +32,8 @@ function layoutOf(cell) {
   const { width: w, height: h } = cell.size();
   return vennLayout({ mode: vennModeOf({ mode: cell.get('vennMode'), joins: cell.get('joins') }), n: vennSets(cell).length, w, h,
     sharedCentre: cell.get('sharedCentre') !== false, fontSize: Number(cell.get('fontSize')) || 14,
-    joins: cell.get('joins'), joinOn: cell.get('joinOn'), where: cell.get('where'), labels: vennSets(cell).map((x) => x.label) });
+    joins: cell.get('joins'), joinOn: cell.get('joinOn'), where: cell.get('where'), labels: vennSets(cell).map((x) => x.label),
+    caption: cell.get('caption') });
 }
 
 /** The region of a df.Venn under a point in the cell's own coordinates (from its top-left), or null - the legend under
@@ -141,6 +142,19 @@ export function renderVennProps(cell) {
   if (isJoin) {
     addActionBtn(vennSec, 'Fill from SQL', () => openSqlFill(cell),
       '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><ellipse cx="8" cy="3.5" rx="5.5" ry="2"/><path d="M2.5 3.5v9c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2v-9M2.5 8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2"/></svg>');
+    // Joins (1.29.1, named and kept to a join's panel in 1.29.2; owner, 2026-12-04: "caption being renamed to Joins or
+    // something like that - of course ... for Join results only"): the `caption` text printed under the sets, monospace.
+    // Fill from SQL and Load's SQL routes write the query's FROM, joins and WHERE there (sql-join.js joinCaption); it is
+    // text only and configures nothing (owner: Fill from SQL fills it, not the other way). The Venn grows or shrinks by
+    // its change, so the sets keep their size; an empty one is unset.
+    const joinsInput = addTextarea(vennSec, 'Joins', cell.get('caption') || '', (v) => {
+      const before = layoutOf(cell).caption.height;
+      if (String(v).trim()) cell.set('caption', v); else cell.unset('caption');
+      const grow = layoutOf(cell).caption.height - before;
+      if (grow) { const { width, height } = cell.size(); cell.resize(width, Math.max(40, height + grow)); }
+    }, { placeholder: 'FROM, joins and WHERE, printed under the Venn - Fill from SQL writes them' });
+    joinsInput.classList.add('df-venn-caption-input');
+    joinsInput.spellcheck = false;
   }
   // The colour of what the Venn marks sits with the Venn, apart from the Highlight State section below (owner review).
   addColor(vennSec, isJoin ? 'Result color' : 'Highlight color', cell.get('highlightColor') || VENN_HIGHLIGHT,
@@ -243,8 +257,8 @@ export function renderVennProps(cell) {
   } });
 }
 
-/** The height the legend under a join's sets takes, for growing a filled Venn. */
-const vennLayoutLegendHeight = (cell) => layoutOf(cell).legend.height;
+/** The height the legend and the caption under the sets take, for growing a filled Venn. */
+const vennLayoutExtraHeight = (cell) => { const l = layoutOf(cell); return l.legend.height + l.caption.height; };
 
 /** What one WHERE condition does, in words for its row (SQL Studio's lines, shorter): the tables by their names. */
 function effectWords(effect, cond, sets) {
@@ -310,8 +324,9 @@ function renderWhere(section, cell, sets, n) {
 /** "Fill from SQL" (1.29.0, owner 2026-11-08 / 2026-11-30; SQL Studio parity the same day): paste a query; the Venn
  *  takes the outer query's FROM table and up to three joined tables as its tables, in order, with their join types,
  *  what each ON needs, and the WHERE's conditions (js/sql-join.js), so it shows what the joins return and what the
- *  WHERE removes or filters. Colours, highlights and the result colour stay; one undo step. A Venn growing to four
- *  tables, or gaining a legend, grows to the room they need. What it simplified goes to a toast, and a query it
+ *  WHERE removes or filters, and (1.29.1) the query's FROM, joins and WHERE as its caption. Colours, highlights and the
+ *  result colour stay; one undo step. A Venn growing to four tables, or gaining a legend or a caption, grows to the
+ *  room they need. What it simplified goes to a toast, and a query it
  *  cannot draw says why, in the dialog. */
 function openSqlFill(cell) {
   const { body, footer, close } = buildModal({
@@ -336,9 +351,10 @@ function openSqlFill(cell) {
     const regions = Object.fromEntries(Object.entries(cell.get('regions') || {}).filter(([k]) => keep.has(k)));
     history.startBatch();
     try {
-      cell.set({ vennMode: 'join', sets, joins: r.joins, joinOn: r.joinOn, where: r.where, regions });
-      // Four tables' crescents and a legend need room: grow to at least that, never shrink.
-      const need = { width: sets.length >= 4 ? 480 : 360, height: (sets.length >= 4 ? 340 : 260) + vennLayoutLegendHeight(cell) };
+      // The caption (1.29.1) prints the query's FROM, joins and WHERE under the sets, so the Venn says what it draws.
+      cell.set({ vennMode: 'join', sets, joins: r.joins, joinOn: r.joinOn, where: r.where, regions, caption: r.caption });
+      // Four tables' crescents, a legend and the caption need room: grow to at least that, never shrink.
+      const need = { width: sets.length >= 4 ? 480 : 360, height: (sets.length >= 4 ? 340 : 260) + vennLayoutExtraHeight(cell) };
       const { width, height } = cell.size();
       if (width < need.width || height < need.height) cell.resize(Math.max(width, need.width), Math.max(height, need.height));
     } finally { history.endBatch(); }

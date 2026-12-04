@@ -12,12 +12,15 @@
 //   outlines  each set's outline in its colour, on top so a highlighted region keeps its edges; dashed for a table
 //             whose rows the WHERE filters without removing an area;
 //   legend    under the sets, when the WHERE marks something: the marks used, each after a swatch drawn as the mark;
+//   caption   under the legend, in a join when the `caption` prop has text (1.29.1; join only from 1.29.2, the panel's
+//             Joins box): monospace lines, left-aligned, wrapped by venn-model.js vennCaption - a SQL route and Fill
+//             from SQL write the query's FROM, joins and WHERE there;
 //   labels    per region, at its roomiest point (venn-model.js regionAnchors): a set's name in its own area, an
 //             overlap's text in the overlap.
 // Clip and mask ids carry the view id and a geometry key, so a resize mints new ids: Safari caches an SVG resource by
 // id (gotchas-rendering 1.2 / 1.3), and a changed clip under an old id could keep its old shape.
-import { vennLayout, regionKeys, regionAnchors, regionAt, vennModeOf, SET_LETTERS, MAX_SETS, VENN_MARKS, VENN_DEFAULT_SETS, VENN_HIGHLIGHT, MIN_LABEL_SCALE } from '../venn-model.js?v=1.29.0';
-import { nodeContrastText } from '../util.js?v=1.29.0';
+import { vennLayout, regionKeys, regionAnchors, regionAt, vennModeOf, SET_LETTERS, MAX_SETS, VENN_MARKS, VENN_DEFAULT_SETS, VENN_HIGHLIGHT, MIN_LABEL_SCALE, CAPTION_FONT } from '../venn-model.js?v=1.29.2';
+import { nodeContrastText } from '../util.js?v=1.29.2';
 
 const NS = 'http://www.w3.org/2000/svg';
 const LABEL_PAD = 4;           // px a label keeps from its area's edge
@@ -70,6 +73,8 @@ export function registerVenn() {
       // join mode, 1.29.0 (Fill from SQL): per join the earlier tables its ON needs a row of, and the WHERE's
       // conditions (venn-model.js joinStates). Unset: any row can match, and no WHERE.
       regions: {},              // overlaps mode: { AB: { fill: 'on' | '#hex', label: 'text' }, ... } - overlaps only
+      // 1.29.1: a join's text under the sets and the legend, unset by default (a SQL route writes its FROM, joins and WHERE).
+      // No default value: shape defaults merge into every loaded cell, and an empty one would only add bytes.
       highlightColor: VENN_HIGHLIGHT,
       fontSize: 14,
       attrs: {
@@ -82,7 +87,7 @@ export function registerVenn() {
   joint.shapes.df.VennView = joint.dia.ElementView.extend({
     initialize() {
       joint.dia.ElementView.prototype.initialize.apply(this, arguments);
-      this.listenTo(this.model, 'change:vennMode change:sets change:sharedCentre change:joins change:joinOn change:where change:regions change:highlightColor change:fontSize',
+      this.listenTo(this.model, 'change:vennMode change:sets change:sharedCentre change:joins change:joinOn change:where change:regions change:highlightColor change:fontSize change:caption',
         () => this._renderVenn());
     },
     update() {
@@ -97,8 +102,8 @@ export function registerVenn() {
       const sharedCentre = m.get('sharedCentre') !== false;
       const mode = vennModeOf({ mode: m.get('vennMode'), joins: m.get('joins') });
       const fontSize = Number(m.get('fontSize')) || 14;
-      const { shape, states, legend, box, geom, names } = vennLayout({ mode, n, w, h, sharedCentre, fontSize,
-        joins: m.get('joins'), joinOn: m.get('joinOn'), where: m.get('where'), labels: sets.map((x) => x.label) });
+      const { shape, states, legend, caption, box, geom, names } = vennLayout({ mode, n, w, h, sharedCentre, fontSize,
+        joins: m.get('joins'), joinOn: m.get('joinOn'), where: m.get('where'), labels: sets.map((x) => x.label), caption: m.get('caption') });
       const regions = m.get('regions') || {};
       const highlight = m.get('highlightColor') || VENN_HIGHLIGHT;
       const idBase = `venn-${this.cid}-${Math.round(w)}x${Math.round(box.h)}-${shape === 'ellipses' ? 'e' : 'c'}${n}${sharedCentre ? '' : 'o'}`;
@@ -170,6 +175,7 @@ export function registerVenn() {
       });
       root.appendChild(outlines);
       if (legend.items.length) root.appendChild(this._legend(legend, { w, top: box.h, highlight, hatchId, filterColor: sets[SET_LETTERS.indexOf([...filtered][0])]?.color }));
+      if (caption.lines.length) root.appendChild(this._caption(caption, box.h + legend.height));
       const labels = svgEl('g', { class: 'df-venn__labels', 'pointer-events': 'none' });
       const anchors = regionAnchors(geom, w, box.h);
       for (const key of regionKeys(n)) {
@@ -228,6 +234,18 @@ export function registerVenn() {
           item.appendChild(t);
           g.appendChild(item);
         }
+      });
+      return g;
+    },
+    /** The caption's group: one text per line, left-aligned under the legend. A wrapped line's indent is no-break
+     *  spaces, which SVG keeps (it collapses plain ones). The font is on the element, for an exported SVG. */
+    _caption(caption, top) {
+      const g = svgEl('g', { class: 'df-venn__caption', 'pointer-events': 'none' });
+      caption.lines.forEach((line, r) => {
+        const t = svgEl('text', { x: 6, y: top + 6 + r * caption.line + caption.line / 2, 'dominant-baseline': 'central',
+          'font-size': caption.size, 'font-family': CAPTION_FONT, fill: 'var(--text-primary)', opacity: 0.85 });
+        t.textContent = line.replace(/^ +/, (sp) => '\u00A0'.repeat(sp.length));
+        g.appendChild(t);
       });
       return g;
     },

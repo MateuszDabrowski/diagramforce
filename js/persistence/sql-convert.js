@@ -9,9 +9,9 @@
 // result column a mapping line from the columns it reads - Standard for a column copied, Formula with the expression for
 // anything computed. The Venn sits right of the Query layer, its sets coloured as the cards' headers, so a table reads
 // as the same thing in both. Without a schema, fields have no type and no key: the query does not say them.
-import { readQueryLineage } from '../sql-lineage.js?v=1.29.0';
-import { readJoinQuery, setLabel } from '../sql-join.js?v=1.29.0';
-import { vennLayout, VENN_DEFAULT_SETS } from '../venn-model.js?v=1.29.0';
+import { readQueryLineage } from '../sql-lineage.js?v=1.29.2';
+import { readJoinQuery, setLabel } from '../sql-join.js?v=1.29.2';
+import { vennLayout, VENN_DEFAULT_SETS } from '../venn-model.js?v=1.29.2';
 
 const CARD_W = 260, ZONE_PAD = 48, ZONE_W = CARD_W + 2 * ZONE_PAD, LANE_PITCH = ZONE_W + 200;
 const HEADER_H = 32, ROW_H = 22, CARD_PAD = 18, CARD_GAP = 36;
@@ -68,6 +68,8 @@ export function buildSqlDiagram(sql, { appVersion = '', title = null } = {}) {
     id: 'obj-query', type: 'sf.DataObject', position: { x: LANE_PITCH + ZONE_PAD, y: ZONE_PAD }, size: { width: CARD_W, height: qh }, z: 2000,
     objectName: name, headerColor: QUERY_COLOR, attrs: { headerLabel: { text: name }, header: { fill: QUERY_COLOR }, headerCover: { fill: QUERY_COLOR } },
     fields: outFields, showLabels: false, showFieldLengths: false, keyFieldsOnly: false, parent: 'zone-query',
+    // 1.29.1 (owner, 2026-12-04): the whole query, kept with the card it produced - its panel shows it, monospace.
+    query: String(sql).trim(),
   });
 
   // Mapping lines: a copied column is Standard; anything computed is a Formula carrying its expression, one line from
@@ -105,9 +107,10 @@ export function buildSqlDiagram(sql, { appVersion = '', title = null } = {}) {
     const sets = venn.tables.map((t, k) => ({ label: setLabel(t.name), color: VENN_DEFAULT_SETS[k].color }));
     const w = sets.length >= 4 ? 480 : 360;
     const base = sets.length >= 4 ? 340 : 260;
-    const props = { vennMode: 'join', sets, joins: venn.joins, joinOn: venn.joinOn, where: venn.where };
-    const legend = vennLayout({ mode: 'join', n: sets.length, w, h: base, joins: venn.joins, joinOn: venn.joinOn, where: venn.where, fontSize: 14, labels: sets.map((s) => s.label) }).legend.height;
-    cells.push({ id: 'venn', type: 'df.Venn', position: { x: 2 * LANE_PITCH - 200 + VENN_GAP, y: 0 }, size: { width: w, height: base + legend }, z: 2000, ...props });
+    // 1.29.1: the caption under the sets prints the query's FROM, joins and WHERE, so the Venn says what it draws.
+    const props = { vennMode: 'join', sets, joins: venn.joins, joinOn: venn.joinOn, where: venn.where, caption: venn.caption };
+    const extra = vennLayout({ mode: 'join', n: sets.length, w, h: base, joins: venn.joins, joinOn: venn.joinOn, where: venn.where, fontSize: 14, labels: sets.map((s) => s.label), caption: venn.caption });
+    cells.push({ id: 'venn', type: 'df.Venn', position: { x: 2 * LANE_PITCH - 200 + VENN_GAP, y: 0 }, size: { width: w, height: base + extra.legend.height + extra.caption.height }, z: 2000, ...props });
   }
 
   const notes = [...lin.notes, ...(venn.error ? [] : venn.notes)];

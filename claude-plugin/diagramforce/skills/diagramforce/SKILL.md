@@ -1,16 +1,16 @@
 ---
 name: diagramforce
 description: >-
-  Author an importable Diagramforce diagram - from a description, from an existing diagram (a
-  screenshot, draw.io, or Mermaid), or from real Salesforce metadata (Flows, objects, Data 360
-  mappings, data graphs) - then hand the user a file to open. Diagramforce is a
+  Author an importable Diagramforce diagram - from a description, from a screenshot,
+  draw.io or Mermaid, or from real Salesforce metadata (Flows, objects, Agentforce
+  agents, and Data 360 mappings, transforms, data graphs and latency) - then hand the user a file to open. Diagramforce is a
   browser editor for Salesforce/CRM architecture, data models (ERD), field mapping and
   lineage, process flows, Salesforce Flows, org charts, Gantt timelines, UML sequence diagrams and SQL-join Venns.
   Use it whenever the user wants to visualize, diagram, map, model, draw, or recreate any of those as
   an editable diagram - especially in a Salesforce, Marketing Cloud, or Data 360 (Data Cloud) context, even when
   they don't name Diagramforce (e.g. 'turn this into an ERD', 'map these fields into the Individual
-  DMO', 'diagram this Flow from my org'). It outputs diagram JSON validated to import intact - no
-  account, no backend. Do NOT use it for data charts or dashboards, for writing code, or for reviewing
+  DMO', 'diagram this Flow from my org'). It outputs JSON validated to import intact.
+  Do NOT use it for data charts or dashboards, for writing code, or for reviewing
   a design without drawing it.
 ---
 
@@ -218,7 +218,7 @@ Envelope:
 ```json
 {
   "version": 1,
-  "appVersion": "1.29.0",
+  "appVersion": "1.29.2",
   "title": "Human-readable diagram name",
   "diagramType": "architecture",
   "graph": { "cells": [ /* elements first, then links */ ] }

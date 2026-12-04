@@ -9,14 +9,14 @@
 // Data Cloud DMOs take the same route (1.28.0): one GET of `/ssot/metadata?entityType=DataModelObject` returns every DMO
 // with its keys and relationships, so the dialog asks WHICH DMOs as well, and the rest is the same converter.
 import { objectsConverter, fieldRowsFromQuery, looksLikeFieldDefinitionJson, fieldDefinitionQuery, looksLikeDmoMetadataJson,
-  DMO_METADATA_PATH } from './objects-convert.js?v=1.29.0';
-import * as palette from './diagram-palette.js?v=1.29.0';
-import { normaliseCategory } from './mapping-convert.js?v=1.29.0';
-import { stripHttpPreamble } from './flow-xml.js?v=1.29.0';
-import { loadJSONText } from './json-pipeline.js?v=1.29.0';
-import { pctx } from './context.js?v=1.29.0';
-import { showToast, buildModal } from '../feedback.js?v=1.29.0';
-import { escHtml } from '../util.js?v=1.29.0';
+  DMO_METADATA_PATH } from './objects-convert.js?v=1.29.2';
+import * as palette from './diagram-palette.js?v=1.29.2';
+import { normaliseCategory } from './mapping-convert.js?v=1.29.2';
+import { stripHttpPreamble } from './flow-xml.js?v=1.29.2';
+import { loadJSONText } from './json-pipeline.js?v=1.29.2';
+import { pctx } from './context.js?v=1.29.2';
+import { showToast, buildModal } from '../feedback.js?v=1.29.2';
+import { escHtml } from '../util.js?v=1.29.2';
 
 const conv = objectsConverter({ ...palette, normaliseCategory });
 

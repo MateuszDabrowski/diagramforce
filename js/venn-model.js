@@ -283,6 +283,38 @@ export function vennLegend(states, w, fontSize = 14) {
   return { items, rows, size, line, height: rows.length * line + 6 };
 }
 
+// The caption (1.29.1): text under the sets and the legend - a SQL route writes its FROM, joins and WHERE there
+// (sql-join.js joinCaption), so the picture says which query it draws. Monospace, so its width is known without
+// measuring: a line longer than the box wraps at its last space that fits, the rest indented two spaces, and a word
+// longer than a line is cut. The author's own line breaks stay.
+// A monospace character's width as a share of the font size: SF Mono (ui-monospace on a Mac) measured 0.618 in the app
+// (6.8 px at 11 px, 2026-12-04), Menlo 0.602, Consolas 0.55; a little over the widest, so a line never overflows.
+const CAPTION_CHAR = 0.64, CAPTION_PAD = 6;
+export const CAPTION_FONT = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+/** The caption in a w px wide box: { lines, size, line, height }; height 0 when there is none. */
+export function vennCaption(text, w, fontSize = 14) {
+  const size = Math.max(10, Math.round(fontSize * 0.8));
+  const line = Math.round(size * 1.45);
+  const src = (typeof text === 'string' ? text : '').replace(/\r\n?/g, '\n').split('\n').map((l) => l.replace(/\s+$/, ''));
+  while (src.length && !src[src.length - 1].trim()) src.pop();
+  if (!src.some((l) => l.trim())) return { lines: [], size, line, height: 0 };
+  const max = Math.max(8, Math.floor((w - 2 * CAPTION_PAD) / (size * CAPTION_CHAR)));
+  const lines = [];
+  for (const raw of src) {
+    let rest = raw, indent = '';
+    do {
+      const room = max - indent.length;
+      if (rest.length <= room) { lines.push(indent + rest); break; }
+      const cut = rest.lastIndexOf(' ', room);
+      const at = cut > room / 3 ? cut : room;
+      lines.push(indent + rest.slice(0, at).replace(/\s+$/, ''));
+      rest = rest.slice(at).replace(/^\s+/, '');
+      indent = '  ';
+    } while (rest.length);
+  }
+  return { lines, size, line, height: lines.length * line + 2 * CAPTION_PAD };
+}
+
 // Four sets name their sets OUTSIDE the ellipses (1.29.0): each set's own area is a thin crescent, and names fitted
 // inside shrank to the 60% floor ("_Subscribers" at about 8 px in a 440 px Venn). A sits left of its leftmost point, D
 // right of its rightmost, B and C above their tops, B's name ending there and C's starting there so the two part. The
@@ -305,14 +337,16 @@ function extremePoint(e, side) {
 }
 
 /** Everything a Venn's drawing and its hit test share: the outline shape, the join's states (null showing overlaps),
- *  the legend, the sets' geometry in the box above the legend ({ w, h: the box's height }), and for four sets where
+ *  the legend, the caption (under the legend), the sets' geometry in the box above them ({ w, h: the box's height }), and for four sets where
  *  each set's name goes outside its ellipse (`names`: [{ x, y, anchor }], else null). */
-export function vennLayout({ mode, n, w, h, sharedCentre = true, joins, joinOn, where, fontSize = 14, labels = [] }) {
+export function vennLayout({ mode, n, w, h, sharedCentre = true, joins, joinOn, where, fontSize = 14, labels = [], caption = '' }) {
   const shape = vennShapeFor(mode);
   const states = mode === 'join' ? joinStates({ joins, joinOn, where }, n) : null;
   const legend = states ? vennLegend(states, w, fontSize) : { items: [], rows: [], height: 0 };
-  const box = { w, h: Math.max(24, h - legend.height) };
-  if (n < 4) return { shape, states, legend, box, geom: vennGeometry(shape, n, box.w, box.h, { sharedCentre }), names: null };
+  // The caption is a join's (1.29.2, owner: "for Join results only"): a Venn showing overlaps draws none.
+  const cap = vennCaption(mode === 'join' ? caption : '', w, fontSize);
+  const box = { w, h: Math.max(24, h - legend.height - cap.height) };
+  if (n < 4) return { shape, states, legend, caption: cap, box, geom: vennGeometry(shape, n, box.w, box.h, { sharedCentre }), names: null };
   const line = fontSize * 1.2;
   const lines = (i) => Math.max(1, nameLines(labels[i]).length);
   // The names shrink before the sets do, as ONE group and never below the labels' floor: the side names take at most
@@ -344,7 +378,7 @@ export function vennLayout({ mode, n, w, h, sharedCentre = true, joins, joinOn, 
     { x: c.x, y: above(c, 2), anchor: 'start', size },
     { x: d.x + NAME_GAP, y: d.y, anchor: 'start', size },
   ];
-  return { shape, states, legend, box, geom, names };
+  return { shape, states, legend, caption: cap, box, geom, names };
 }
 
 /** A label point per region: the grid cell farthest from the region's edge (a chamfer distance transform over a grid
