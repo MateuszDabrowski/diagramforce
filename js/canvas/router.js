@@ -7,9 +7,9 @@
 // orthoRoute) are hoisted to module level + exported so they can be
 // characterised in tests/canvas-router.test.js.
 
-import { cctx } from './context.js?v=1.28.2';
-import { right, bottom, centerX, centerY } from '../util/geometry.js?v=1.28.2';
-import { assignJoinLanes, assignSideLanes } from './join-lanes.js?v=1.28.2';
+import { cctx } from './context.js?v=1.29.0';
+import { right, bottom, centerX, centerY } from '../util/geometry.js?v=1.29.0';
+import { assignJoinLanes, assignSideLanes } from './join-lanes.js?v=1.29.0';
 
 // ── Routing geometry constants ──
 export const STUB = 32;  // distance from port to first turn — must exceed defaultConnectionPoint offset (16px) + arrow length (14px)
@@ -34,8 +34,9 @@ const CHANNEL_HEIGHT = 16;
 // keeps its lanes: decision outcomes are separate labelled branches, and a shared bus there measured worse (labels
 // drifted off their decisions, a branch ran past cards). Data models joined in 1.25.8, together with 128 px between
 // their columns after Auto Layout (layout-core DATAMODEL_COLUMN_GAP): at 64 px every field row's link turned onto the
-// same line as the next column's. The other types are unchanged until someone measures them.
-const SHARED_BUS_TYPES = new Set(['architecture', 'process', 'datamodel']);
+// same line as the next column's. Org charts joined in 1.29.0: a manager's reports on one trunk, not a lane each
+// (measured: Documentation/limits/gotchas-routing.md). The other types are unchanged until someone measures them.
+const SHARED_BUS_TYPES = new Set(['architecture', 'process', 'datamodel', 'org']);
 
 // ── Per-reroute-pass cache (P1) ──────────────────────────────────────────────
 // A reroute pass (link-runtime.js routePass: rerouteAllLinks, and the cascade after every move or link change) routes

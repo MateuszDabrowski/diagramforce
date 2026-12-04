@@ -68,6 +68,12 @@ export function cloneCellsForInsert(cells, { dx = 0, dy = 0, keepContainment = f
       if (nt) clone.target = { ...clone.target, id: nt };
     }
 
+    // A review comment copied WITH its shape comments on the copy; copied alone it stays on the original shape.
+    if (clone.comment?.for) {
+      const nf = idMap.get(clone.comment.for);
+      if (nf) clone.comment = { ...clone.comment, for: nf };
+    }
+
     if (clone.position) clone.position = { x: clone.position.x + dx, y: clone.position.y + dy };
     if (Array.isArray(clone.vertices)) {
       clone.vertices = clone.vertices.map((v) => ({ ...v, x: v.x + dx, y: v.y + dy }));

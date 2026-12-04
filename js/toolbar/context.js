@@ -2,8 +2,8 @@
 // toolbar.init(); the manager-modal slices read tctx.modules.X INSIDE function bodies (never at module top, which
 // runs before init). btn/setupDropdown/renderDriveSignIn moved here FIRST because init + several slices share them
 // — keeping them on the facade would force a slice→facade import cycle.
-import { escHtml } from '../util.js?v=1.28.2';
-import { showError } from '../feedback.js?v=1.28.2';
+import { escHtml } from '../util.js?v=1.29.0';
+import { showError } from '../feedback.js?v=1.29.0';
 
 export const tctx = { modules: null };
 
@@ -90,6 +90,9 @@ export function setupDropdown(triggerId) {
       items[items.length - 1].focus();
     } else if (evt.key === 'ArrowLeft' || evt.key === 'ArrowRight') {
       evt.preventDefault();
+      // The View menu lays its items out in rows (tiles, two-column toggles, 1.29.0): Left / Right step along them
+      // in reading order. Elsewhere they do nothing.
+      if (menu.classList.contains('df-view-menu') && idx >= 0 && !evt.shiftKey) items[(idx + (evt.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length].focus();
     } else if (evt.key === 'Escape') {
       evt.preventDefault();
       closeMenu(true);

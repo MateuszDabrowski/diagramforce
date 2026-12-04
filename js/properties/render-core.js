@@ -8,19 +8,22 @@
 // Reads graph/selection + the panel DOM refs (bodyEl/footerEl) via prctx; imports the convert/widgets/clipboard/
 // components/type-meta leaves; never imports the facade. The facade re-exports autoSizeCell + buildCellActions
 // (app.js namespace access) and the staying renderers import finishStandardProps + autoSizeCell back.
-import { prctx } from './context.js?v=1.28.2';
-import * as history from '../history.js?v=1.28.2';
-import { cctx } from '../canvas/context.js?v=1.28.2';   // leaf context object (no imports of its own) — safe here
-import { matchContainerHeights } from '../canvas/auto-layout.js?v=1.28.2';
-import { HALO_PARENT_TYPES } from '../canvas/embedding.js?v=1.28.2';   // the exact set fitParentToChildren wraps
-import { showToast } from '../feedback.js?v=1.28.2';
-import { cloneElementWithConnectors, copy as clipboardCopy, countConnectedConnectors, countConnectors } from '../clipboard.js?v=1.28.2';
-import { resizeDataObjectToFit } from '../components.js?v=1.28.2';
-import { saveCellAsShape } from '../templates.js?v=1.28.2';
-import { COLOR_SCHEMA } from './color-schema.js?v=1.28.2';
-import { convertFromIcon, convertToContainer, convertToIcon, convertToNode } from './convert.js?v=1.28.2';
-import { DEFAULT_SIZES } from './type-meta.js?v=1.28.2';
-import { addApplySizeBtn, addAutoSizeBtn, addCloneBtn, addConvertBtn, addDeleteBtn, addNumber, addNumberPair, addOrderButtons, addRotationField, bringToFront, cloneCellPlain, copyCellStyle, hasStyleClip, pasteCellStyle, section, sendToBack } from './widgets.js?v=1.28.2';
+import { kbd } from '../keyboard.js?v=1.29.0';
+import { prctx } from './context.js?v=1.29.0';
+import * as history from '../history.js?v=1.29.0';
+import { isComment, addComment, setResolved, detach as detachComment } from '../comments.js?v=1.29.0';
+import * as commentsList from '../comments-list.js?v=1.29.0';
+import { cctx } from '../canvas/context.js?v=1.29.0';   // leaf context object (no imports of its own) — safe here
+import { matchContainerHeights } from '../canvas/auto-layout.js?v=1.29.0';
+import { HALO_PARENT_TYPES } from '../canvas/embedding.js?v=1.29.0';   // the exact set fitParentToChildren wraps
+import { showToast } from '../feedback.js?v=1.29.0';
+import { cloneElementWithConnectors, copy as clipboardCopy, countConnectedConnectors, countConnectors } from '../clipboard.js?v=1.29.0';
+import { resizeDataObjectToFit } from '../components.js?v=1.29.0';
+import { saveCellAsShape } from '../templates.js?v=1.29.0';
+import { COLOR_SCHEMA } from './color-schema.js?v=1.29.0';
+import { convertFromIcon, convertToContainer, convertToIcon, convertToNode } from './convert.js?v=1.29.0';
+import { DEFAULT_SIZES } from './type-meta.js?v=1.29.0';
+import { addApplySizeBtn, addAutoSizeBtn, addCloneBtn, addConvertBtn, addDeleteBtn, addNumber, addNumberPair, addOrderButtons, addRotationField, bringToFront, cloneCellPlain, copyCellStyle, hasStyleClip, pasteCellStyle, section, sendToBack } from './widgets.js?v=1.29.0';
 
 /** Auto-size one element to its sensible default: DataObjects fit their field rows; everything else resets to
  *  DEFAULT_SIZES for its type. The single source of truth shared by the properties-pane "Auto Size" button and
@@ -135,49 +138,65 @@ export function buildCellActions(cell) {
   const iconMode = !!cell.get('iconMode');
   const acts = [];
 
+  // Each action: `id` places it in the canvas menu layout (selection/context-menu.js), `label` is its full name (the
+  // menu's accessible name), `short` the word the menu shows inside its section, `tip` the one-sentence tooltip.
   // Clone variants + Copy (the addCloneBtn set).
-  acts.push({ label: 'Clone', iconKey: 'clone', group: 'clone', handler: () => cloneCellPlain(cell) });
-  if (countConnectors(cell) > 0) acts.push({ label: 'Clone with Connectors', iconKey: 'clone', group: 'clone', handler: () => cloneElementWithConnectors(cell, 'dangling') });
-  if (countConnectedConnectors(cell) > 0) acts.push({ label: 'Clone with connected Connectors', iconKey: 'clone', group: 'clone', handler: () => cloneElementWithConnectors(cell, 'connected') });
-  // Copy in its OWN group ('copy') so a separator sits ABOVE it (apart from the Clone variants) and Copy as PNG
-  // can join it directly below (context-menu builder in selection.js appends Copy as PNG after this item).
-  acts.push({ label: 'Copy', iconKey: 'copy', group: 'copy', handler: () => clipboardCopy() });
+  acts.push({ id: 'clone', label: 'Clone', short: 'Clone', iconKey: 'clone', group: 'clone', tip: `Duplicate this shape next to the original (${kbd('Ctrl+D')}).`, handler: () => cloneCellPlain(cell) });
+  if (countConnectors(cell) > 0) acts.push({ id: 'cloneDangling', label: 'Clone with Connectors', short: 'With connectors', iconKey: 'clone', group: 'clone', tip: 'Duplicate this shape with its connectors, left loose at their far ends.', handler: () => cloneElementWithConnectors(cell, 'dangling') });
+  if (countConnectedConnectors(cell) > 0) acts.push({ id: 'cloneConnected', label: 'Clone with connected Connectors', short: 'With connected connectors', iconKey: 'clone', group: 'clone', tip: 'Duplicate this shape with its connectors, still attached to the same shapes.', handler: () => cloneElementWithConnectors(cell, 'connected') });
+  acts.push({ id: 'copy', label: 'Copy', short: 'Copy', iconKey: 'copy', group: 'copy', tip: `Copy this shape to paste it here or into another diagram (${kbd('Ctrl+C')}).`, handler: () => clipboardCopy() });
 
   // Copy / Paste STYLE (colours) — its own group so it reads apart from the clipboard Copy above (#1).
   if (COLOR_SCHEMA[type]) {
-    acts.push({ label: 'Copy style', iconKey: 'copyStyle', group: 'style', handler: () => copyCellStyle(cell) });
-    if (hasStyleClip()) acts.push({ label: 'Paste style', iconKey: 'pasteStyle', group: 'style', handler: () => pasteCellStyle([cell]) });
+    acts.push({ id: 'copyStyle', label: 'Copy style', short: 'Copy', iconKey: 'copyStyle', group: 'style', tip: "Copy this shape's colours to apply them to other shapes.", handler: () => copyCellStyle(cell) });
+    if (hasStyleClip()) acts.push({ id: 'pasteStyle', label: 'Paste style', short: 'Paste', iconKey: 'pasteStyle', group: 'style', tip: 'Apply the colours you copied to this shape.', handler: () => pasteCellStyle([cell]) });
   }
 
   // Convert (only where the panel offers it): SimpleNode <-> Container/Icon, Container -> Node.
   if (type === 'sf.SimpleNode' && !iconMode) {
-    acts.push({ label: 'Convert to Container', iconKey: 'convert', group: 'convert', handler: () => convertToContainer(cell) });
-    acts.push({ label: 'Convert to Icon', iconKey: 'convert', group: 'convert', handler: () => convertToIcon(cell) });
+    acts.push({ id: 'toContainer', label: 'Convert to Container', short: 'To container', iconKey: 'convert', group: 'convert', tip: 'Turn this node into a container that holds other shapes.', handler: () => convertToContainer(cell) });
+    acts.push({ id: 'toIcon', label: 'Convert to Icon', short: 'To icon', iconKey: 'convert', group: 'convert', tip: 'Show this node as its icon with the name underneath.', handler: () => convertToIcon(cell) });
   } else if (type === 'sf.SimpleNode' && iconMode) {
-    acts.push({ label: 'Convert to Node', iconKey: 'convert', group: 'convert', handler: () => convertFromIcon(cell) });
+    acts.push({ id: 'toNode', label: 'Convert to Node', short: 'To node', iconKey: 'convert', group: 'convert', tip: 'Turn this icon back into a node box.', handler: () => convertFromIcon(cell) });
   } else if (type === 'sf.Container') {
-    acts.push({ label: 'Convert to Node', iconKey: 'convert', group: 'convert', handler: () => convertToNode(cell) });
+    acts.push({ id: 'toNode', label: 'Convert to Node', short: 'To node', iconKey: 'convert', group: 'convert', tip: 'Turn this container into a node box.', handler: () => convertToNode(cell) });
   }
 
+  // Review comments (1.29.0): any shape takes one; a comment resolves, reopens, selects its shape or lets go of it.
+  if (isComment(cell)) {
+    const c = cell.get('comment');
+    acts.push(c.resolved
+      ? { id: 'resolve', label: 'Reopen comment', short: 'Reopen', iconKey: 'comment', group: 'comment', tip: 'Mark this comment as open again.', handler: () => setResolved(cell, false) }
+      : { id: 'resolve', label: 'Resolve comment', short: 'Resolve', iconKey: 'resolve', group: 'comment', tip: 'Mark this comment as done and fade it on the canvas.', handler: () => setResolved(cell, true) });
+    const target = c.for ? prctx.graph?.getCell(c.for) : null;
+    if (target) {
+      const what = target.isLink?.() ? 'connector' : 'shape';
+      acts.push({ id: 'selectTarget', label: `Select ${what}`, short: `Select ${what}`, iconKey: 'comment', group: 'comment', tip: `Select the ${what} this comment is on.`, handler: () => prctx.selection?.selectOnly?.(target.id) });
+    }
+    acts.push({ id: 'reply', label: 'Reply to comment', short: 'Reply', iconKey: 'comment', group: 'comment', tip: 'Answer this comment in the comments list. The reply shows under it on the canvas.', handler: () => commentsList.open({ replyTo: cell }) });
+    if (c.for) acts.push({ id: 'detach', label: 'Detach from shape', short: 'Detach', iconKey: 'comment', group: 'comment', tip: 'Make this a free comment that no longer follows its shape.', handler: () => detachComment(cell) });
+    acts.push({ id: 'allComments', label: 'All comments', short: 'All comments', iconKey: 'comment', group: 'comment', tip: 'List every comment in this diagram with its replies.', handler: () => commentsList.open() });
+  } else {
+    acts.push({ id: 'comment', label: 'Add comment', short: 'Comment', iconKey: 'comment', group: 'comment', tip: 'Attach a review comment to this shape.', handler: () => addComment(cell) });
+  }
 
   // Order (z within the same tier).
-  acts.push({ label: 'Bring to Front', iconKey: 'front', group: 'order', handler: () => bringToFront(cell) });
-  acts.push({ label: 'Send to Back', iconKey: 'back', group: 'order', handler: () => sendToBack(cell) });
+  acts.push({ id: 'front', label: 'Bring to Front', short: 'To front', iconKey: 'front', group: 'order', tip: 'Draw this shape above the shapes it overlaps.', handler: () => bringToFront(cell) });
+  acts.push({ id: 'back', label: 'Send to Back', short: 'To back', iconKey: 'back', group: 'order', tip: 'Draw this shape below the shapes it overlaps.', handler: () => sendToBack(cell) });
 
   // Auto size (every element type except sf.Image, which the panel omits).
-  if (type !== 'sf.Image') acts.push({ label: 'Auto size', iconKey: 'autosize', group: 'size', handler: () => autoSizeCell(cell) });
+  if (type !== 'sf.Image') acts.push({ id: 'autoSize', label: 'Auto size', short: 'Auto size', iconKey: 'autosize', group: 'size', tip: 'Resize this shape to fit its content.', handler: () => autoSizeCell(cell) });
   // Match Container Height (1.23.0) — process diagrams drawn as Container lanes. From the SINGLE-container menu
   // it acts on EVERY lane in the diagram, not just this one: a uniform height is a property of the set, so
   // scoping it to the one you right-clicked would be meaningless. (The multi-select menu scopes it to the
   // selection instead — selection.js, same helper.) Process-only because it assumes the lanes-of-cards idiom.
   if (type === 'sf.Container' && isProcessDiagram()) {
-    acts.push({ label: MATCH_HEIGHT_LABEL, iconKey: 'matchHeight', group: 'size', handler: () => runMatchContainerHeights() });
+    acts.push({ id: 'matchHeight', label: MATCH_HEIGHT_LABEL, short: 'Match height', iconKey: 'matchHeight', group: 'size', tip: 'Give every container lane in this diagram the same height.', handler: () => runMatchContainerHeights() });
   }
 
-
   // Save Shape - stash this shape (content + style) in My Shapes for reuse (the single-shape counterpart to the
-  // multi-select "Save as Template"). Images can't be saved (storage). Its own group so it reads apart.
-  if (type !== 'sf.Image') acts.push({ label: 'Save Shape', iconKey: 'saveShape', group: 'save', handler: () => saveCellAsShape(cell) });
+  // multi-select "Save as Template"). Images can't be saved (storage), and a review comment is not a reusable shape.
+  if (type !== 'sf.Image' && !isComment(cell)) acts.push({ id: 'saveShape', label: 'Save Shape', short: 'Save shape', iconKey: 'saveShape', group: 'save', tip: 'Keep this shape with its style in My Shapes for reuse.', handler: () => saveCellAsShape(cell) });
 
   return acts;
 }

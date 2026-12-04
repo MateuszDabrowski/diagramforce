@@ -1,8 +1,8 @@
 // Display-menu options (CLEANUP S4) — view mode (Diagram/Table), the per-flag toggle labels + dot indicator, and the Gantt/Sequence display settings. Reads tctx.modules + canvas/components/util inside function bodies.
-import { isAutoSizingEnabled, isConnectorGroupingEnabled, isCrossingBumpsEnabled, isFocusDimmingEnabled, isGridVisible } from '../canvas.js?v=1.28.2';
-import { btn, tctx } from './context.js?v=1.28.2';
-import { axisEndDate } from '../gantt-scale.js?v=1.28.2';
-import { growTimelineToFitDates } from '../gantt-layout.js?v=1.28.2';
+import { isAutoSizingEnabled, isConnectorGroupingEnabled, isCrossingBumpsEnabled, isFocusDimmingEnabled, isGridVisible } from '../canvas.js?v=1.29.0';
+import { btn, tctx } from './context.js?v=1.29.0';
+import { axisEndDate } from '../gantt-scale.js?v=1.29.0';
+import { growTimelineToFitDates } from '../gantt-layout.js?v=1.29.0';
 
 let _stencilWasOpenBeforeTable = false;   // restore stencil state when leaving Table mode
 
@@ -46,6 +46,7 @@ export function setViewMode(mode) {
 export function updateDisplayMenuVisibility() {
   const dd = document.getElementById('display-dropdown');
   if (!dd || !tctx.modules.tabs) return;
+  watchViewMenuSections();
   const type = tctx.modules.tabs.getActiveTabType();
 
   const isGantt = type === 'gantt';
@@ -86,30 +87,25 @@ export function updateDisplayMenuVisibility() {
   if (hmbMap) hmbMap.style.display = isDataModel ? '' : 'none';
 
   // Show/hide Gantt-specific options
-  const ganttSep = document.getElementById('display-gantt-separator');
   const ganttAssignee = document.getElementById('btn-gantt-assignee');
   const ganttProgress = document.getElementById('btn-gantt-progress');
   const ganttWeekStart = document.getElementById('btn-gantt-week-start');
   const ganttWeekendStart = document.getElementById('btn-gantt-weekend-start');
   const ganttProjectSummary = document.getElementById('btn-gantt-project-summary');
-  // Hide gantt separator always — auto-layout buttons (above) and gantt options are mutually exclusive
-  if (ganttSep) ganttSep.style.display = 'none';
   if (ganttAssignee) ganttAssignee.style.display = isGantt ? '' : 'none';
   if (ganttProgress) ganttProgress.style.display = isGantt ? '' : 'none';
   if (ganttWeekStart) ganttWeekStart.style.display = isGantt ? '' : 'none';
   if (ganttWeekendStart) ganttWeekendStart.style.display = isGantt ? '' : 'none';
   if (ganttProjectSummary) ganttProjectSummary.style.display = isGantt ? '' : 'none';
 
-  // The four "canvas-behaviour" toggles at the top (Auto-Fit Containers, Distributed
-  // Connectors, Crossing Bumps, Focus Dimming) are meaningless for a Gantt chart — it
-  // has no links to group/bump/dim, and auto-fit fights the timeline's own sizing and
-  // visibly breaks it. Hide them (+ their separator) on Gantt. They stay global per-
+  // Four of the Canvas toggles (Auto-Fit Containers, Distributed Connectors, Crossing
+  // Bumps, Focus Dimming) are meaningless for a Gantt chart — it has no links to
+  // group/bump/dim, and auto-fit fights the timeline's own sizing and visibly breaks it.
+  // Hide them on Gantt. They stay global per-
   // browser prefs untouched for other types; auto-fit is additionally made inert for
   // the timeline at the source (embedding.js skips sf.GanttTimeline).
   ['btn-display-auto-size', 'btn-display-connector-grouping', 'btn-display-crossing-bumps', 'btn-display-focus-dimming']
     .forEach(id => { const b = document.getElementById(id); if (b) b.style.display = isGantt ? 'none' : ''; });
-  const autoSizeSep = document.getElementById('display-auto-size-separator');
-  if (autoSizeSep) autoSizeSep.style.display = isGantt ? 'none' : '';
 
   // Hide auto-layout buttons for Gantt (timeline-driven) and Sequence
   // (positions are meaningful along the lifeline axes).
@@ -150,7 +146,6 @@ export function updateDisplayMenuVisibility() {
   const apiBtn = document.getElementById('btn-display-api');
   const lenBtn = document.getElementById('btn-display-lengths');
   const keysBtn = document.getElementById('btn-display-keys-only');
-  const dmSep = document.getElementById('display-dm-separator');
   if (apiBtn) apiBtn.style.display = isDataObjectType ? '' : 'none';
   if (lenBtn) lenBtn.style.display = isDataObjectType ? '' : 'none';
   if (keysBtn) keysBtn.style.display = isDataObjectType ? '' : 'none';
@@ -159,10 +154,6 @@ export function updateDisplayMenuVisibility() {
   // In a Data Mapping diagram the key-fields toggle filters to MAPPED fields.
   const koLabel = document.getElementById('keys-only-label');
   if (koLabel) koLabel.textContent = isDataMapping ? 'Mapped Fields Only' : 'Key Fields Only';
-  // ALWAYS shown — this separator divides the unchecked toggle group (the DataObject
-  // field toggles when present, always ending with Animate Connectors below) from the
-  // Auto Layout actions / type-specific options beneath it, in EVERY diagram type.
-  if (dmSep) dmSep.style.display = '';
 
   // Object Relationships toggle — Data Mapping only. It's a view-only filter, so reset
   // it to visible (default ON) on EVERY tab change, whatever the incoming type: left off,
@@ -175,38 +166,17 @@ export function updateDisplayMenuVisibility() {
     relsBtn.classList.add('is-checked');
   }
 
-  // Sequence-specific toggles — diagram-wide bottom participant label toggle,
-  // shown above the sequence Auto Layout action (its own separator below).
+  // Sequence-specific: the diagram-wide bottom participant labels (This diagram) and the sequence Auto Layout (Layout).
   const seqBottomBtn = document.getElementById('btn-sequence-bottom-labels');
   if (seqBottomBtn) seqBottomBtn.style.display = isSequence ? '' : 'none';
-  const seqSep = document.getElementById('display-sequence-separator');
-  if (seqSep) seqSep.style.display = isSequence ? '' : 'none';
   const seqAutoBtn = document.getElementById('btn-sequence-auto-layout');
   if (seqAutoBtn) seqAutoBtn.style.display = isSequence ? '' : 'none';
 
-  // Animate Connectors — an UNCHECKED-default toggle available in EVERY diagram
-  // type (per request: even Org / Gantt, not just "flow" diagrams). It stays at its
-  // HTML home as the LAST item of the unchecked toggle group (after the DataObject
-  // field toggles when present); the always-shown dm-separator below keeps it
-  // SEPARATED from the Auto Layout actions. No per-type reposition — being visually
-  // separated from Auto Layout is the desired look. Because it's shown everywhere,
-  // the animation is no longer force-stopped on tab change; it's a transient global
-  // view state the user clears via the checkbox.
+  // Animate Connectors (Canvas) is available in EVERY diagram type, even Org / Gantt. Because it's shown everywhere,
+  // the animation is no longer force-stopped on tab change; it's a transient global view state the user clears via
+  // the checkbox.
   const flowBtn = document.getElementById('btn-animate-flow');
   if (flowBtn) flowBtn.style.display = '';
-
-  // Sequence: keep the toggles in ONE group. Bottom Participant Labels sits directly
-  // ABOVE Animate Connectors (no divider between them, Animate stays the last toggle),
-  // and the sequence separator becomes the single divider before the sequence Auto
-  // Layout. So move Bottom Labels just above Animate and hide the (otherwise always-on)
-  // dm-separator for this type — otherwise it + the sequence separator would split the
-  // toggles into three stacked single-item groups.
-  if (isSequence) {
-    if (dmSep) dmSep.style.display = 'none';
-    if (seqBottomBtn && flowBtn && seqBottomBtn.nextElementSibling !== flowBtn) {
-      flowBtn.parentNode.insertBefore(seqBottomBtn, flowBtn);
-    }
-  }
 
   if (isGantt) {
     dd.style.display = '';
@@ -216,6 +186,25 @@ export function updateDisplayMenuVisibility() {
   dd.style.display = '';
   if (isDataObjectType) updateDisplayToggleLabels();
   if (isSequence) updateSequenceToggleLabels();
+}
+
+// The View menu's sections (1.29.0 menu layout: Canvas, This diagram, Layout): a section with no item shown hides,
+// heading and all. Items are shown and hidden from several places (above, per diagram type, and the comment count in
+// toolbar.js), so one observer on the menu keeps the headings in step instead of every caller remembering to.
+let _sectionWatch = null;
+function syncViewMenuSections(menu) {
+  for (const sec of menu.querySelectorAll('.df-view-menu__section')) {
+    const shown = [...sec.querySelectorAll('.df-toolbar__menu-item')].some((b) => !b.hidden && b.style.display !== 'none');
+    if (sec.hidden === shown) sec.hidden = !shown;
+  }
+}
+function watchViewMenuSections() {
+  if (_sectionWatch) return;
+  const menu = document.querySelector('.df-view-menu');
+  if (!menu) return;
+  syncViewMenuSections(menu);
+  _sectionWatch = new MutationObserver(() => syncViewMenuSections(menu));
+  _sectionWatch.observe(menu, { subtree: true, attributes: true, attributeFilter: ['style', 'hidden'] });
 }
 
 // Display-menu toggle items use a fixed noun-phrase label plus an SVG

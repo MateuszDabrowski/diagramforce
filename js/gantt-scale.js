@@ -8,8 +8,14 @@
 //   { x, width, taskListWidth, numPeriods, viewMode, startDate, weekStartDay, rowsLen }
 // so these functions stay pure (no JointJS, no Date.now) and testable. They return null when geometry can't be
 // derived (no/invalid startDate) — the caller then falls back to the bar's manual pixel position (back-compat).
+//
+// HOUR VIEW (1.29.0, the Data 360 latency timeline): `viewMode: 'hour'` draws one column per hour, and a date may
+// carry a time, 'YYYY-MM-DDTHH:MM' (local, no zone). Positions count WALL-CLOCK time (calendar days x 24 + the hour),
+// as day view counts calendar days: a clock change neither adds nor drops a column. Drag snaps to SNAP_MINUTES. A
+// date without a time is midnight, so every saved chart, and every day / week / month view, maps exactly as before.
 
 const DAY_MS = 86400000;
+export const SNAP_MINUTES = 15;   // hour view: drag, resize and drops land on quarter hours (owner, 2026-12-03)
 const wrap7 = (n) => ((Number(n) % 7) + 7) % 7;
 const daysInMonth = (y, m) => new Date(y, m + 1, 0).getDate();
 
@@ -26,12 +32,25 @@ export function colWidth(t) {
   return (t.width - leftOffset(t)) / (t.numPeriods || 12);
 }
 
-/** The snapped column origin as a local-midnight Date, or null when startDate is missing/invalid. */
+/** A 'YYYY-MM-DD' or 'YYYY-MM-DDTHH:MM' string as a LOCAL Date, or null. A date alone is local midnight (the old
+ *  `iso + 'T00:00:00'` idiom); a date-time without a zone is local time in every engine. */
+export function parseISO(iso) {
+  if (!iso || typeof iso !== 'string') return null;
+  const d = new Date(iso.includes('T') ? iso : iso + 'T00:00:00');
+  return isNaN(d.getTime()) ? null : d;
+}
+/** True when the value carries a time ('YYYY-MM-DDTHH:MM'). */
+export const hasTime = (iso) => typeof iso === 'string' && /T\d{2}:\d{2}/.test(iso);
+const minuteOfDay = (d) => d.getHours() * 60 + d.getMinutes();
+
+/** The snapped column origin as a local Date, or null when startDate is missing/invalid: local midnight, except in
+ *  hour view, where a start with a time begins the axis at that hour. */
 export function originDate(t) {
-  if (!t.startDate) return null;
-  const d = new Date(t.startDate + 'T00:00:00');
-  if (isNaN(d.getTime())) return null;
+  const d = parseISO(t.startDate);
+  if (!d) return null;
   const vm = t.viewMode || 'week';
+  if (vm === 'hour') { d.setMinutes(0, 0, 0); return d; }
+  d.setHours(0, 0, 0, 0);
   if (vm === 'week') {
     const wsd = wrap7(t.weekStartDay ?? 1);
     d.setDate(d.getDate() - ((d.getDay() - wsd + 7) % 7));   // back to the configured first-day-of-week
@@ -48,21 +67,27 @@ export function originDate(t) {
 const calendarDays = (a, b) =>
   (Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / DAY_MS;
 
+// Wall-clock days between two local Dates: whole calendar days plus the difference in time of day. A date-only value
+// is midnight, so between two plain dates this is calendarDays exactly.
+const wallDays = (a, b) => calendarDays(a, b) + (minuteOfDay(b) - minuteOfDay(a)) / 1440;
+
 function periodsFromOrigin(origin, date, viewMode) {
-  if (viewMode === 'day') return calendarDays(origin, date);
+  if (viewMode === 'hour') return wallDays(origin, date) * 24;
+  if (viewMode === 'day') return wallDays(origin, date);
   if (viewMode === 'month') {
     const months = (date.getFullYear() - origin.getFullYear()) * 12 + (date.getMonth() - origin.getMonth());
-    return months + (date.getDate() - 1) / daysInMonth(date.getFullYear(), date.getMonth());   // month-aware fraction
+    // month-aware fraction (a time of day counts as part of its day)
+    return months + (date.getDate() - 1 + minuteOfDay(date) / 1440) / daysInMonth(date.getFullYear(), date.getMonth());
   }
-  return calendarDays(origin, date) / 7;   // week
+  return wallDays(origin, date) / 7;   // week
 }
 
 /** Absolute canvas X for an ISO date (YYYY-MM-DD) on the timeline, or null when not derivable. */
 export function dateToX(t, iso) {
   const origin = originDate(t);
   if (!origin || !iso) return null;
-  const date = new Date(iso + 'T00:00:00');
-  if (isNaN(date.getTime())) return null;
+  const date = parseISO(iso);
+  if (!date) return null;
   return (t.x || 0) + leftOffset(t) + periodsFromOrigin(origin, date, t.viewMode || 'week') * colWidth(t);
 }
 
@@ -74,8 +99,8 @@ export function dateToX(t, iso) {
 export function periodsToReach(t, endISO) {
   const origin = originDate(t);
   if (!origin || !endISO) return null;
-  const end = new Date(endISO + 'T00:00:00');
-  if (isNaN(end.getTime())) return null;
+  const end = parseISO(endISO);
+  if (!end) return null;
   return Math.ceil(periodsFromOrigin(origin, end, t.viewMode || 'week'));
 }
 
@@ -99,6 +124,7 @@ export function periodDate(t, n) {
   if (!d) return null;
   const k = Math.round(Number(n) || 0);
   const vm = t.viewMode || 'week';
+  if (vm === 'hour') return toISOTime(wallAddMinutes(d, k * 60));
   if (vm === 'day') d.setDate(d.getDate() + k);
   else if (vm === 'month') d.setMonth(d.getMonth() + k);   // the origin is the 1st, so no month-end overflow
   else d.setDate(d.getDate() + k * 7);
@@ -110,7 +136,8 @@ export function periodDate(t, n) {
  *  week or month view the week or month it falls in. Null when either date is missing or invalid. The inverse of
  *  axisEndDate. */
 export function periodsThrough(t, endISO) {
-  return periodsToReach(t, addDaysISO(endISO, 1));
+  // The End Date is a day in every view: in hour view it draws every hour of that day.
+  return periodsToReach(t, addDaysISO(dateOnly(endISO), 1));
 }
 
 /** The date at the axis's right edge: the snapped origin plus `numPeriods` periods, as YYYY-MM-DD. A bar's `endDate`
@@ -122,6 +149,8 @@ export function axisEdgeDate(t) {
 /** The last day the axis draws, the day before its right edge, as YYYY-MM-DD: a timeline's End Date. Null when the
  *  start is missing or invalid. Until review L2 the End Date was the edge itself, so its own day was not drawn. */
 export function axisEndDate(t) {
+  // Hour view: the day of the last drawn hour (the End Date field stays a day; Periods counts the hours).
+  if ((t.viewMode || 'week') === 'hour') return dateOnly(periodDate(t, (Number(t.numPeriods) || 12) - 1));
   const edge = axisEdgeDate(t);
   return edge && addDaysISO(edge, -1);
 }
@@ -135,6 +164,16 @@ export function spanWidth(t, startISO, endISO) {
 
 const pad2 = (n) => String(n).padStart(2, '0');
 const toISO = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const toISOTime = (d) => `${toISO(d)}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+/** The date part of a value: 'YYYY-MM-DD'. */
+export const dateOnly = (iso) => (typeof iso === 'string' ? iso.slice(0, 10) : iso);
+// `minutes` of WALL-CLOCK time after `d`: whole days on the calendar, then the time of day, so 24 h after 10:00 is
+// 10:00 the next day even across a clock change (the grid's own arithmetic).
+function wallAddMinutes(d, minutes) {
+  const total = minuteOfDay(d) + Math.round(minutes);
+  const days = Math.floor(total / 1440), rest = total - days * 1440;
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, Math.floor(rest / 60), rest % 60);
+}
 
 /** Inverse of dateToX: the ISO date (YYYY-MM-DD) at absolute canvas X, snapped to whole days. For drag write-back. */
 export function xToDate(t, x) {
@@ -145,6 +184,10 @@ export function xToDate(t, x) {
   const cols = ((x || 0) - (t.x || 0) - leftOffset(t)) / cw;
   const d = new Date(origin);
   const vm = t.viewMode || 'week';
+  if (vm === 'hour') {   // quarter hours, as a date-time
+    const steps = 60 / SNAP_MINUTES;
+    return toISOTime(wallAddMinutes(d, (Math.round(cols * steps) / steps) * 60));
+  }
   if (vm === 'day') d.setDate(d.getDate() + Math.round(cols));
   else if (vm === 'week') d.setDate(d.getDate() + Math.round(cols * 7));
   else {   // month: advance whole months, then the day-fraction within the landed month
@@ -159,20 +202,74 @@ export function xToDate(t, x) {
 // gantt-layout ISO idiom) so there's no UTC off-by-one. `durationDays` = end − start in days (a bar's span);
 // `addDaysISO` = start + N days, the inverse used when the table edits Duration.
 export function durationDays(startISO, endISO) {
-  if (!startISO || !endISO) return null;
-  const s = new Date(startISO + 'T00:00:00'), e = new Date(endISO + 'T00:00:00');
-  if (isNaN(s) || isNaN(e)) return null;
-  return Math.round((e - s) / 86400000);
+  const m = durationMinutes(startISO, endISO);
+  return m == null ? null : Math.round(m / 1440);
 }
+/** Days after a date, keeping its time of day when it has one. */
 export function addDaysISO(startISO, days) {
   if (!startISO) return startISO;
-  const d = new Date(startISO + 'T00:00:00');
-  if (isNaN(d)) return startISO;
+  const d = parseISO(startISO);
+  if (!d) return startISO;
   d.setDate(d.getDate() + Math.round(Number(days) || 0));
-  return toISO(d);
+  return hasTime(startISO) ? toISOTime(d) : toISO(d);
+}
+/** Wall-clock minutes from one value to another (dates are midnight). Null when either is missing or invalid. */
+export function durationMinutes(startISO, endISO) {
+  const s = parseISO(startISO), e = parseISO(endISO);
+  if (!s || !e) return null;
+  return Math.round(wallDays(s, e) * 1440);
+}
+/** `minutes` of wall-clock time after a value. A date stays a date when the result lands on midnight and the input
+ *  had no time, so a whole-day move of a plain-date bar writes plain dates, as before. */
+export function addMinutesISO(startISO, minutes) {
+  const d = parseISO(startISO);
+  if (!d) return startISO;
+  const r = wallAddMinutes(d, Number(minutes) || 0);
+  return !hasTime(startISO) && minuteOfDay(r) === 0 ? toISO(r) : toISOTime(r);
 }
 
 /** A Date as its LOCAL calendar day, 'YYYY-MM-DD'. `toISOString().slice(0, 10)` is the UTC day: for a date built at
  *  local midnight it is the PREVIOUS day in every UTC+ zone, so a timeline's End Date came out a day early in Warsaw,
  *  Tokyo or Sydney and the saved value depended on where its author sat (audit 2026-09-23). */
 export function localISODate(d) { return toISO(d); }
+/** A Date as its LOCAL date and time, 'YYYY-MM-DDTHH:MM' (hour view). */
+export function localISODateTime(d) { return toISOTime(d); }
+
+// ── Repeating bars (1.29.0, the latency timeline's scheduled runs) ────────────────────────────────────────────────
+// A bar's `repeat` = { every: minutes, from?: 'HH:MM', to?: 'HH:MM', days?: [0-6, Sunday = 0] }. Its own start/end is
+// the FIRST run; it repeats every `every` minutes of WALL-CLOCK time (a daily 02:00 run stays at 02:00 across a clock
+// change), keeping the runs that start inside the daily window [from, to) (an overnight window, 22:00-06:00, wraps)
+// and on the listed weekdays. Every 5 minutes at least.
+const hhmm = (v) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(v || '')); return m ? Math.min(1439, +m[1] * 60 + +m[2]) : null; };
+/** The runs AFTER the first, up to (not including) `untilISO`: [{ start, end }] as 'YYYY-MM-DDTHH:MM'. At most `cap`. */
+export function repeatRuns(startISO, endISO, repeat, untilISO, cap = 1000) {
+  const every = Math.round(Number(repeat?.every) || 0);
+  const s = parseISO(startISO), u = parseISO(untilISO);
+  const dur = durationMinutes(startISO, endISO);
+  if (!s || !u || dur == null || every < 5) return [];
+  const from = hhmm(repeat.from), to = hhmm(repeat.to);
+  const inWindow = (m) => (from == null || to == null || from === to) ? true : from < to ? (m >= from && m < to) : (m >= from || m < to);
+  const days = Array.isArray(repeat.days) && repeat.days.length ? new Set(repeat.days.map(Number)) : null;
+  const out = [];
+  for (let k = 1; k <= 20000 && out.length < cap; k++) {
+    const t = wallAddMinutes(s, k * every);
+    if (t >= u) break;
+    if (!inWindow(minuteOfDay(t)) || (days && !days.has(t.getDay()))) continue;
+    out.push({ start: toISOTime(t), end: toISOTime(wallAddMinutes(t, Math.max(0, dur))) });
+  }
+  return out;
+}
+/** Plain words for a repeat: "every 6 h, 06:00-22:00, Mon-Fri". '' when it does not repeat. */
+export function repeatLabel(repeat) {
+  const every = Math.round(Number(repeat?.every) || 0);
+  if (every < 5) return '';
+  const unit = every % 10080 === 0 ? `${every / 10080} wk` : every % 1440 === 0 ? `${every / 1440} d` : every % 60 === 0 ? `${every / 60} h` : `${every} min`;
+  const parts = [`every ${unit}`];
+  if (hhmm(repeat.from) != null && hhmm(repeat.to) != null && repeat.from !== repeat.to) parts.push(`${repeat.from}-${repeat.to}`);
+  const d = Array.isArray(repeat.days) ? [...new Set(repeat.days.map(Number))].sort().join(',') : '';
+  if (d === '1,2,3,4,5') parts.push('Mon-Fri');
+  else if (d === '0,6') parts.push('Sat-Sun');
+  else if (d && d !== '0,1,2,3,4,5,6') parts.push(d.split(',').map((x) => ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][x]).join(' '));
+  return parts.join(', ');
+}
+

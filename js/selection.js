@@ -1,21 +1,21 @@
 // Selection manager — tracks selected elements
 // Provides single-click, shift-click, rubber-band selection, and alignment ops
 
-import * as history from './history.js?v=1.28.2';
-import { isFocusDimmingEnabled, canEmbed, setDragSelectionBBox, setSpacingSelectionSource } from './canvas.js?v=1.28.2';
-import { fieldFocus } from './canvas/focus-state.js?v=1.28.2';
-import { isTouchEvent } from './util.js?v=1.28.2';
+import * as history from './history.js?v=1.29.0';
+import { isFocusDimmingEnabled, canEmbed, setDragSelectionBBox, setSpacingSelectionSource } from './canvas.js?v=1.29.0';
+import { fieldFocus } from './canvas/focus-state.js?v=1.29.0';
+import { isTouchEvent } from './util.js?v=1.29.0';
 // S9: the corner-drag resize interaction (handles + tracking guides + per-type snap/date logic)
 // extracted to ./selection/resize-handles.js; initResizeHandles wires graph/paper/selectedIds in init().
-import { addResizeHandles, removeResizeHandles, initResizeHandles } from './selection/resize-handles.js?v=1.28.2';
+import { addResizeHandles, removeResizeHandles, initResizeHandles } from './selection/resize-handles.js?v=1.29.0';
 // S9: the canvas context menu (right-click + touch long-press) + its action helpers extracted to
 // ./selection/context-menu.js; initContextMenu wires the live graph/selection in init(). The 6 app.js
 // action-API setters + copySelectionAsPng live there now and are re-exported below so wiring is unchanged.
-import { showContextMenu, startLongPressMenu, cancelLongPressMenu, trackLongPressMove, initContextMenu } from './selection/context-menu.js?v=1.28.2';
+import { showContextMenu, startLongPressMenu, cancelLongPressMenu, trackLongPressMove, initContextMenu } from './selection/context-menu.js?v=1.29.0';
 export {
   setAutoSizer, setCopyAsPng, setEndpointSetter, setActionProvider, setStyleApi, setCaptureApi, setLaneMatcher,
   copySelectionAsPng,
-} from './selection/context-menu.js?v=1.28.2';
+} from './selection/context-menu.js?v=1.29.0';
 
 let graph, paper;
 const selectedIds = new Set();
@@ -392,10 +392,15 @@ export function clearSelection() {
   notifyChange();
 }
 
+// A review comment hidden by View > Show Comments (js/comments.js) is not on screen, so nothing that selects by sweep -
+// select all, the rubber band - may pick it up: a Delete or a drag would then act on something the user cannot see.
+const isHiddenComment = (cell) => cell.get('type') === 'sf.Note' && !!cell.get('comment')?.hidden;
+
 export function selectAll() {
   clearVisual();
   selectedIds.clear();
   graph.getCells().forEach(cell => {
+    if (isHiddenComment(cell)) return;
     selectedIds.add(cell.id);
     applyVisual(cell.id);
   });
@@ -1090,7 +1095,7 @@ function setupRubberBand() {
     clearVisual();
     selectedIds.clear();
     graph.getCells().forEach(cell => {
-      if (cell.isLink()) return;
+      if (cell.isLink() || isHiddenComment(cell)) return;
       const bbox = cell.getBBox();
       if (rectsIntersect(localRect, bbox)) {
         selectedIds.add(cell.id);

@@ -1,8 +1,8 @@
 // Clipboard — copy, paste, and duplicate selected elements
 
-import * as history from './history.js?v=1.28.2';
-import { cloneCellsForInsert } from './clone-cells.js?v=1.28.2';
-import { reslotInsertedGanttBars, reslotClonedGanttItem } from './gantt-layout.js?v=1.28.2';
+import * as history from './history.js?v=1.29.0';
+import { cloneCellsForInsert } from './clone-cells.js?v=1.29.0';
+import { reslotInsertedGanttBars, reslotClonedGanttItem } from './gantt-layout.js?v=1.29.0';
 
 const reslotGanttClones = (clones) => reslotInsertedGanttBars(graph, clones);   // see gantt-layout.js
 
@@ -239,35 +239,10 @@ function cloneWithConnectorsInner(roots, mode, offset) {
     if (mode === 'connected') {
       linkClone.set(outsideKey, { ...outsideEnd });
     } else {
-      // 'dangling': a DANGLING_STUB_LENGTH (100px) stub straight out from the cloned cell along the cardinal axis the
-      // original connector left along. Snapping to the nearest cardinal keeps the stub aligned with the orthogonal
-      // router and preserves the original "shape" of the connector (right-going stays right, downward stays down).
-      // The clone's centre is read live: a re-slotted Gantt bar is not where the offset alone would put it.
+      // 'dangling': a DANGLING_STUB_LENGTH stub straight out from the clone's EDGE (danglingEnd below).
       const insideOriginal = graph.getCell(insideEnd.id);
       const insideClone    = graph.getCell(idMap.get(insideEnd.id));
-      const op = insideOriginal.position(), os = insideOriginal.size();
-      const cellCenter  = { x: op.x + os.width / 2, y: op.y + os.height / 2 };
-      const cp = insideClone.position(), cs = insideClone.size();
-      const cloneCenter = { x: cp.x + cs.width / 2, y: cp.y + cs.height / 2 };
-
-      let dx = 0, dy = 0;
-      if (outsideEnd?.id) {
-        const peerCell = graph.getCell(outsideEnd.id);
-        if (peerCell?.isElement?.()) {
-          const pp = peerCell.position();
-          const ps = peerCell.size();
-          dx = (pp.x + ps.width / 2) - cellCenter.x;
-          dy = (pp.y + ps.height / 2) - cellCenter.y;
-        }
-      } else if (typeof outsideEnd?.x === 'number' && typeof outsideEnd?.y === 'number') {
-        dx = outsideEnd.x - cellCenter.x;
-        dy = outsideEnd.y - cellCenter.y;
-      }
-      if (dx === 0 && dy === 0) dx = 1; // default to right
-
-      linkClone.set(outsideKey, (Math.abs(dx) >= Math.abs(dy))
-        ? { x: cloneCenter.x + Math.sign(dx) * DANGLING_STUB_LENGTH, y: cloneCenter.y }
-        : { x: cloneCenter.x, y: cloneCenter.y + Math.sign(dy) * DANGLING_STUB_LENGTH });
+      linkClone.set(outsideKey, danglingEnd(link, insideKey, insideOriginal, insideClone, outsideEnd));
       isDangling = true;
     }
 
@@ -283,6 +258,48 @@ function cloneWithConnectorsInner(roots, mode, offset) {
     graph.addCell(linkClone);
   });
   return idMap;
+}
+
+/** Where a cloned connector's loose end goes ("Clone with Connectors"): DANGLING_STUB_LENGTH out from the clone's
+ *  edge, never inside it. The stub starts where the original connector meets its cell (a field port on a data
+ *  object's side, or the boundary point a plain shape's connector leaves from), moved with the clone, and runs
+ *  straight out from the side that point is on, so it keeps the original's direction and lines up with the orthogonal
+ *  router. It used to start at the clone's CENTRE: on a shape more than twice the stub wide or tall (a 480 px data
+ *  object) the loose end landed on the card and the line crossed it (owner, 2026-11-30). Without a rendered link view
+ *  (an unmounted tab), the side comes from where the peer sits, and the stub leaves from that side's middle. The
+ *  clone's box is read live: a re-slotted Gantt bar is not where the offset alone would put it. */
+function danglingEnd(link, insideKey, original, clone, outsideEnd) {
+  const op = original.position(), os = original.size();
+  const cp = clone.position(), cs = clone.size();
+  const box = { l: cp.x, t: cp.y, r: cp.x + cs.width, b: cp.y + cs.height };
+  let view = null;
+  try { view = paper?.findViewByModel?.(link) || null; } catch { /* no paper: the fallback below */ }
+  const pt = view?.[insideKey === 'source' ? 'sourcePoint' : 'targetPoint'];
+  let anchor = null, side = null;
+  if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
+    anchor = { x: pt.x + (cp.x - op.x), y: pt.y + (cp.y - op.y) };
+    const dist = { left: Math.abs(anchor.x - box.l), right: Math.abs(box.r - anchor.x), top: Math.abs(anchor.y - box.t), bottom: Math.abs(box.b - anchor.y) };
+    side = Object.keys(dist).reduce((best, k) => (dist[k] < dist[best] ? k : best));
+  } else {
+    // No anchor to read: point the stub at the peer (or the old free end), along the nearer cardinal axis.
+    const c = { x: op.x + os.width / 2, y: op.y + os.height / 2 };
+    let dx = 0, dy = 0;
+    const peer = outsideEnd?.id ? graph.getCell(outsideEnd.id) : null;
+    if (peer?.isElement?.()) {
+      const pp = peer.position(), ps = peer.size();
+      dx = pp.x + ps.width / 2 - c.x; dy = pp.y + ps.height / 2 - c.y;
+    } else if (Number.isFinite(outsideEnd?.x) && Number.isFinite(outsideEnd?.y)) {
+      dx = outsideEnd.x - c.x; dy = outsideEnd.y - c.y;
+    }
+    if (dx === 0 && dy === 0) dx = 1;   // default to the right
+    side = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'bottom' : 'top');
+    anchor = { x: (box.l + box.r) / 2, y: (box.t + box.b) / 2 };
+  }
+  const y = Math.min(Math.max(anchor.y, box.t), box.b), x = Math.min(Math.max(anchor.x, box.l), box.r);
+  if (side === 'left') return { x: box.l - DANGLING_STUB_LENGTH, y };
+  if (side === 'right') return { x: box.r + DANGLING_STUB_LENGTH, y };
+  if (side === 'top') return { x, y: box.t - DANGLING_STUB_LENGTH };
+  return { x, y: box.b + DANGLING_STUB_LENGTH };
 }
 
 /** Count connectors (links) attached to a given cell — used by the UI to decide whether to surface the

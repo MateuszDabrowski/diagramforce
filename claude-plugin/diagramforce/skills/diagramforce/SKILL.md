@@ -182,7 +182,7 @@ architecture tab with the type-specific tools gated off.
 | `process` | "What are the steps/decisions in this business process?" | BPMN-style process flows |
 | `flow` | "What does this Salesforce Flow do, element by element?" | Documenting an existing SF Flow |
 | `org` | "Who reports to whom?" | Org / team charts |
-| `gantt` | "What is the schedule / timeline?" | Project plans, roadmaps |
+| `gantt` | "What is the schedule / timeline?" | Project plans, roadmaps, cutover runbooks by the hour; "when is this Data 360 record usable" (the spec's **Data latency timeline**) |
 | `sequence` | "What messages pass between participants over time?" | UML sequence / API call flows |
 
 For the genuinely tricky calls (e.g. process vs flow, datamodel vs datamapping), read the
@@ -190,8 +190,9 @@ For the genuinely tricky calls (e.g. process vs flow, datamodel vs datamapping),
 
 **A SQL join or overlapping sets** ("explain this LEFT JOIN", a join cheat sheet, "what is powerful AND free")
 is a `df.Venn` shape, not a diagram type: it works on any type, so put it on the `datamodel` or `datamapping`
-the query reads, or on an `architecture` tab on its own. Set `joins` and the app fills the regions; see `df.Venn`
-in the spec.
+the query reads, or on an `architecture` tab on its own. Set `joins` and the app fills the regions; for a real
+query (up to four tables) add its WHERE as `where` and each ON as `joinOn`, so the rows the WHERE removes show
+hatched; see `df.Venn` in the spec.
 
 ### 2. Read the spec section for that type - do not guess shape names
 
@@ -217,7 +218,7 @@ Envelope:
 ```json
 {
   "version": 1,
-  "appVersion": "1.28.2",
+  "appVersion": "1.29.0",
   "title": "Human-readable diagram name",
   "diagramType": "architecture",
   "graph": { "cells": [ /* elements first, then links */ ] }
@@ -690,6 +691,47 @@ node scripts/validate-diagram.mjs diagram.json
 
 Only BATCH transforms draw: a STREAMING one is SQL, and a system one (`cdp_sys_...`, `STL_HIDDEN`) has no steps; the
 script says which. The same response pastes into the app's **Load** dialog (the Data 360 transform card).
+
+### AGENTFORCE AGENTS (the agent map)
+
+Agents become an `architecture` diagram: each agent (left), a frame per topic holding its actions (middle), and each
+custom target an action calls - a flow, an Apex class, a prompt template, a retriever - as one box on the right, however
+many actions call it. Standard platform actions get no box. Two inputs:
+
+```bash
+# Every agent, from one query (custom targets come back as record ids; asset-library topics are not in it)
+node scripts/agents-to-diagramforce.mjs --org <org> diagram.json [--agent <AgentApiName>]...
+# One agent, every target by name: retrieve it, with its asset-library topics and actions, into a project folder
+sf project retrieve start -o <org> -m "GenAiPlannerBundle:<AgentApiName>" -m "GenAiPlugin:*" -m "GenAiFunction:*"
+node scripts/agents-to-diagramforce.mjs force-app diagram.json --agent <AgentApiName>
+node scripts/validate-diagram.mjs diagram.json
+```
+
+Prefer the retrieve when the user asks about one agent: it names every flow, Apex class and prompt template, and draws
+the topics the agent links from the asset library with their actions. The query is for a whole-org overview. A saved
+query result (`sf data query --json`) or a single `.genAiPlannerBundle` file works as the input too, and both paste
+into the app's **Load** dialog (the Agentforce agents card), which asks which agents to draw.
+
+### DATA 360 LATENCY (when a new record is usable)
+
+"How long until a new lead can be used in Marketing Cloud?" becomes a `gantt` hour view: the data stream the record
+arrives through, identity resolution, calculated insights, a segment and its activation, each repeating on its schedule
+in the org, and the record's path through the first run of each, ending at a "Usable" milestone (see **Data latency
+timeline** in the spec). Five read-only GETs carry it; list the choices first, then pick the path:
+
+```bash
+node scripts/latency-to-diagramforce.mjs --org <org> --list
+node scripts/latency-to-diagramforce.mjs --org <org> diagram.json --stream <DataStream> [--ruleset <rulesetId>] \
+  [--insight <Insight__cio>]... --segment <Segment> --activation <Activation> --arrive 2026-12-07T10:15
+node scripts/validate-diagram.mjs diagram.json
+```
+
+A stage the org does not run (a segment that doesn't refresh, a ruleset that does not run automatically) stops the
+path there and the script says so: that IS the answer for that org. To show the rest, ask the user before assuming,
+then pass `--assume segment=720` (minutes; `stream`, `ruleset`, `insight` or `segment`). Identity resolution has no run
+time in the API: `--ruleset-at HH:MM` sets the assumed hour (03:00 by default). The five responses saved one after
+another work as the input too, and paste into the app's **Load** dialog (the Data 360 latency card), which asks for
+the path in a form.
 
 ### One retrieve, two importers
 

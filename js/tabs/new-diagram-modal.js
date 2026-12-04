@@ -3,12 +3,12 @@
 // from tbctx.modules + the forward-refs (importDiagramAsTab/setTabGroup/createDiagramOfType/getGroup) at CALL
 // time; never imports the facade back.
 
-import { EMBED } from '../embed-flag.js?v=1.28.2';
-import { tbctx } from './context.js?v=1.28.2';
-import { DIAGRAM_TYPES } from './diagram-types.js?v=1.28.2';
-import { getOfficialTemplates, loadOfficialTemplate, renderOfficialThumbnail } from '../official-templates.js?v=1.28.2';
-import { normalizeDiagramType } from '../persistence.js?v=1.28.2';
-import { showError, trapFocus } from '../feedback.js?v=1.28.2';
+import { EMBED } from '../embed-flag.js?v=1.29.0';
+import { tbctx } from './context.js?v=1.29.0';
+import { DIAGRAM_TYPES } from './diagram-types.js?v=1.29.0';
+import { getOfficialTemplates, loadOfficialTemplate, renderOfficialThumbnail } from '../official-templates.js?v=1.29.0';
+import { normalizeDiagramType } from '../persistence.js?v=1.29.0';
+import { showError, trapFocus } from '../feedback.js?v=1.29.0';
 
 /** Close the open New Diagram modal the way its own close does (focus trap released, focus restored). Use this, not
  *  `.remove()`: a removed overlay whose trap stayed on the stack would keep Tab wrapping into a detached dialog. */
@@ -124,7 +124,7 @@ export function showNewDiagramModal(targetGroupId = null) {
             <rect x="29.4" y="38.4" width="5.2" height="5.2" rx="1" fill="#fff"/>
           </svg>
           <span class="df-new-modal__card-title">Flow</span>
-          <span class="df-new-modal__card-desc">Document Salesforce Flows and map marketing customer journeys.</span>
+          <span class="df-new-modal__card-desc">Document Salesforce Flows, Data 360 batch transforms and marketing journeys.</span>
         </button>
         <button class="df-new-modal__card" data-type="process">
           <svg class="df-new-modal__icon" viewBox="0 0 64 48">

@@ -11,37 +11,37 @@
 // header — a blue "Data Objects" section (source columns) and an orange "Data Object
 // Relationship" section (target columns). Headers are click-to-sort; the topbar
 // carries a CSV export button and the Show/Hide-Unmapped toggle.
-import { csvCell, escHtml, sanitizeFilenamePart, toMarkdownTable } from './util.js?v=1.28.2';
-import { getActiveTabName, getActiveTabType } from './tabs.js?v=1.28.2';
+import { csvCell, escHtml, sanitizeFilenamePart, toMarkdownTable } from './util.js?v=1.29.0';
+import { getActiveTabName, getActiveTabType } from './tabs.js?v=1.29.0';
 // The flow tab's own glyph (a zero-import leaf), wrapped below as the flow table's nav-button icon.
-import { diagramTypeIconMarkup } from './tabs/diagram-types.js?v=1.28.2';
-import { startBatch, endBatch, setLocked, undo } from './history.js?v=1.28.2';
-import { SF_FIELD_TYPES } from './properties.js?v=1.28.2';
-import { keyImpliesRequired } from './field-model.js?v=1.28.2';
-import { buildModal, showToast, showError } from './feedback.js?v=1.28.2';
-import { buildObjectSchemaCsv } from './data-export.js?v=1.28.2';
-import { triggerDownload } from './persistence.js?v=1.28.2';
-import { ganttTimelineFor, growTimelineToFitDates, layoutTimelineTasks, resequenceGanttOrders } from './gantt-layout.js?v=1.28.2';
-import { durationDays, addDaysISO } from './gantt-scale.js?v=1.28.2';
+import { diagramTypeIconMarkup } from './tabs/diagram-types.js?v=1.29.0';
+import { startBatch, endBatch, setLocked, undo } from './history.js?v=1.29.0';
+import { SF_FIELD_TYPES } from './properties.js?v=1.29.0';
+import { keyImpliesRequired } from './field-model.js?v=1.29.0';
+import { buildModal, showToast, showError } from './feedback.js?v=1.29.0';
+import { buildObjectSchemaCsv } from './data-export.js?v=1.29.0';
+import { triggerDownload } from './persistence.js?v=1.29.0';
+import { ganttTimelineFor, growTimelineToFitDates, layoutTimelineTasks, resequenceGanttOrders } from './gantt-layout.js?v=1.29.0';
+import { durationDays, addDaysISO, durationMinutes, addMinutesISO } from './gantt-scale.js?v=1.29.0';
 // Row-model builders (S9): the mapping / model / gantt projections + their ER-cardinality helpers.
 // Graph-free helpers (fieldOf/mappingTypeOf/linkLabelText) are reused by the draft-session code below.
 import {
   buildData, buildModelData, buildGanttData, sortRows, suppressColumns,
   fieldOf, mappingTypeOf, linkLabelText, MAPPING_TYPES,
   parseFilter, rowMatchesFilter, FILTER_TITLE, FILTER_TITLE_INVALID,
-} from './table-view/builders.js?v=1.28.2';
+} from './table-view/builders.js?v=1.29.0';
 // The filter's aria-live result count rides the app's existing sr-only region (a11y.js imports only
 // properties.js + util.js, so the direction stays acyclic). announce() is called ONLY from the
 // debounced input handler - never from render() - so graph-change re-renders stay silent.
-import { announce } from './a11y.js?v=1.28.2';
+import { announce } from './a11y.js?v=1.29.0';
 // S9: the Gantt project-plan table's LIVE structural ops (Add/Delete/Reorder task + the ganttDep
 // dependency editor) extracted to ./table-view/gantt-plan.js; initGanttPlan wires the live graph +
 // syncGanttDraft/render callbacks in init(). The drafted cell edits + buildGanttData stay here.
-import { addGanttTask, deleteGanttBar, reorderGanttBar, openDepEditor, initGanttPlan } from './table-view/gantt-plan.js?v=1.28.2';
+import { addGanttTask, deleteGanttBar, reorderGanttBar, openDepEditor, initGanttPlan } from './table-view/gantt-plan.js?v=1.29.0';
 // 1.22.2: the Flow Table view's stacked-sections render (its own sort / CSV / Markdown). Same injected-
 // context shape as gantt-plan.js - it never imports this facade back.
-import { initFlowTable, renderFlowTable, resetFlowTableFilter, exportFlowCsvFromGraph, FLOW_TABLE_TITLE, SEC_CHEVRON, captureTableView, restoreTableView, focusOnDiagram } from './table-view/flow-table.js?v=1.28.2';
-import { buildModelRelationships, REL_COLUMNS } from './table-view/builders.js?v=1.28.2';
+import { initFlowTable, renderFlowTable, resetFlowTableFilter, exportFlowCsvFromGraph, FLOW_TABLE_TITLE, SEC_CHEVRON, captureTableView, restoreTableView, focusOnDiagram } from './table-view/flow-table.js?v=1.29.0';
+import { buildModelRelationships, REL_COLUMNS } from './table-view/builders.js?v=1.29.0';
 
 let graph = null;
 let container = null;      // #mapping-table-view
@@ -161,8 +161,12 @@ const barDirty = (d, o) => !!o && GANTT_EDIT_PROPS.some(p => (d[p] ?? '') !== (o
 const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
 // Has this bar's draft COLUMN changed vs the snapshot? Duration is derived (end − start) → compare spans.
 const barColChanged = (d, o, prop) => prop === 'duration'
-  ? durationDays(d.startDate, d.endDate) !== durationDays(o.startDate, o.endDate)
+  ? durationMinutes(d.startDate, d.endDate) !== durationMinutes(o.startDate, o.endDate)
   : (d[prop] ?? '') !== (o[prop] ?? '');
+// Duration in the unit of the bar's timeline: hours on an hour view (1.29.0, to the quarter), whole days elsewhere.
+const barDuration = (d, hourly) => hourly
+  ? (() => { const m = durationMinutes(d.startDate, d.endDate); return m == null ? null : +(m / 60).toFixed(2); })()
+  : durationDays(d.startDate, d.endDate);
 // Review L8: what is wrong with a draft's dates, or '' when nothing is. A cleared date or an End before its Start used
 // to Save as typed: the bar shrank to a sliver, Duration read "-5d", and a reload rewrote both dates from pixels.
 const barSpanError = (d) => (!d.startDate || !d.endDate) ? 'Start and End are both required'
@@ -485,13 +489,16 @@ export function render({ fresh = false } = {}) {
       if (gec.kind === 'date') {
         const err = barSpanError(d);
         const bad = err ? ` df-tbl__input--invalid" aria-invalid="true" title="${escHtml(err)}` : '';
-        return `<input type="date" class="df-tbl__input${bad}" data-bk="${bk}" data-bprop="${gec.prop}" value="${escHtml(String(d[gec.prop] ?? ''))}" />`;
+        // An hour-view bar edits a time too (datetime-local reads and writes 'YYYY-MM-DDTHH:MM', the stored form).
+        const type = r._hourly ? 'datetime-local' : 'date';
+        return `<input type="${type}" class="df-tbl__input${bad}" data-bk="${bk}" data-bprop="${gec.prop}"${r._hourly ? ' data-hourly="1" step="900"' : ''} value="${escHtml(String(d[gec.prop] ?? ''))}" />`;
       }
       if (gec.kind === 'number') {
-        const v = key === 'duration' ? durationDays(d.startDate, d.endDate) : d[gec.prop];
+        const v = key === 'duration' ? barDuration(d, r._hourly) : d[gec.prop];
         const val = (v == null || v === '') ? '' : escHtml(String(v));
         const rng = `${gec.min != null ? ` min="${gec.min}"` : ''}${gec.max != null ? ` max="${gec.max}"` : ''}`;
-        return `<input type="number" class="df-tbl__input df-tbl__input--num" data-bk="${bk}" data-bprop="${gec.prop}" value="${val}"${rng} />`;
+        const hourly = key === 'duration' && r._hourly ? ' data-hourly="1" step="0.25" title="Hours"' : '';
+        return `<input type="number" class="df-tbl__input df-tbl__input--num" data-bk="${bk}" data-bprop="${gec.prop}"${hourly} value="${val}"${rng} />`;
       }
       if (gec.kind === 'groupSelect') {
         // Options = the bar's timeline's groups[] + an Ungrouped sentinel (value ''). No groups → read-only '—'.
@@ -563,7 +570,7 @@ export function render({ fresh = false } = {}) {
       if (!gec || gec.kind === 'depEdit') return false;   // deps aren't drafted → never a "changed" tint
       const d = r._barId && _barDraft?.get(r._barId), o = r._barId && _barOrig?.get(r._barId);
       if (!d || !o) return false;
-      if (key === 'duration') return durationDays(d.startDate, d.endDate) !== durationDays(o.startDate, o.endDate);
+      if (key === 'duration') return durationMinutes(d.startDate, d.endDate) !== durationMinutes(o.startDate, o.endDate);
       return (d[gec.prop] ?? '') !== (o[gec.prop] ?? '');
     }
     const ec = EDIT_COLS[key];
@@ -1171,11 +1178,15 @@ function onFieldInput(el) {
 // Phase 5b: a Gantt cell input → write the bar draft (live, no re-render → caret preserved). Start/End/Duration
 // are interdependent (Duration = End − Start; editing Duration rewrites End), so the sibling cell's value + tint
 // are synced IN PLACE. Name / Progress / Assignee just update their own cell.
+const sibHourly = (el) => el.dataset.hourly || el.closest('tr')?.querySelector('.df-tbl__input[data-hourly]');
 function onBarInput(el) {
   const bk = el.dataset.bk, prop = el.dataset.bprop;
   const d = _barDraft?.get(bk), o = _barOrig?.get(bk);
   if (!d) return;
-  if (prop === 'duration') d.endDate = addDaysISO(d.startDate, Math.max(0, Math.round(Number(el.value) || 0)));
+  const hourly = !!sibHourly(el);
+  if (prop === 'duration') d.endDate = hourly
+    ? addMinutesISO(d.startDate, Math.max(0, Math.round((Number(el.value) || 0) * 4)) * 15)   // hours, to the quarter
+    : addDaysISO(d.startDate, Math.max(0, Math.round(Number(el.value) || 0)));
   else if (prop === 'progress') d.progress = el.value === '' ? '' : clampInt(el.value, 0, 100);
   else if (prop === 'groupId') d.groupId = el.value || null;   // '' = Ungrouped → null (matches the model)
   else d[prop] = el.value;
@@ -1184,7 +1195,7 @@ function onBarInput(el) {
   const sib = (bp) => [...(tr?.querySelectorAll('.df-tbl__input[data-bprop]') || [])].find(x => x.dataset.bk === bk && x.dataset.bprop === bp);
   const retint = (input, p) => { const td = input?.closest('td'); if (td) td.classList.toggle('df-tbl__cell--changed', !!o && barColChanged(d, o, p)); };
   // Keep the interdependent sibling consistent (value + tint), without a re-render.
-  if (prop === 'startDate' || prop === 'endDate') { const e = sib('duration'); if (e) { e.value = durationDays(d.startDate, d.endDate) ?? ''; retint(e, 'duration'); } }
+  if (prop === 'startDate' || prop === 'endDate') { const e = sib('duration'); if (e) { e.value = barDuration(d, hourly) ?? ''; retint(e, 'duration'); } }
   else if (prop === 'duration') { const e = sib('endDate'); if (e) { e.value = d.endDate || ''; retint(e, 'endDate'); } }
   retint(el, prop);
   if (prop === 'startDate' || prop === 'endDate' || prop === 'duration') {

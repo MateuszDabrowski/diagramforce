@@ -12,7 +12,7 @@
  * keep CACHE_VERSION in lockstep with every `?v=`; version-consistency.test.js enforces it.
  */
 
-const CACHE_VERSION = '1.28.2';
+const CACHE_VERSION = '1.29.0';
 const CACHE_NAME = `diagramforce-v${CACHE_VERSION}`;
 
 // Same-origin assets to pre-cache on install. Anything not listed here is
@@ -87,11 +87,16 @@ const PRECACHE_URLS = [
   `./js/field-model.js?v=${CACHE_VERSION}`,
   `./js/venn-model.js?v=${CACHE_VERSION}`,
   `./js/history.js?v=${CACHE_VERSION}`,
+  `./js/comments.js?v=${CACHE_VERSION}`,
+  `./js/comments-list.js?v=${CACHE_VERSION}`,
+  `./js/sql-join.js?v=${CACHE_VERSION}`,
+  `./js/sql-lineage.js?v=${CACHE_VERSION}`,
   `./js/icons.js?v=${CACHE_VERSION}`,
   `./js/image-component.js?v=${CACHE_VERSION}`,
   `./js/keyboard.js?v=${CACHE_VERSION}`,
   `./js/markdown.js?v=${CACHE_VERSION}`,
   `./js/menu.js?v=${CACHE_VERSION}`,
+  `./js/menu-layout.js?v=${CACHE_VERSION}`,
   `./js/mermaid-import.js?v=${CACHE_VERSION}`,
   `./js/official-shapes.js?v=${CACHE_VERSION}`,
   `./js/official-templates.js?v=${CACHE_VERSION}`,
@@ -121,6 +126,13 @@ const PRECACHE_URLS = [
   `./js/persistence/context-import.js?v=${CACHE_VERSION}`,
   `./js/persistence/transform-convert.js?v=${CACHE_VERSION}`,
   `./js/persistence/transform-import.js?v=${CACHE_VERSION}`,
+  `./js/persistence/agent-convert.js?v=${CACHE_VERSION}`,
+  `./js/persistence/agent-import.js?v=${CACHE_VERSION}`,
+  `./js/persistence/latency-convert.js?v=${CACHE_VERSION}`,
+  `./js/persistence/latency-import.js?v=${CACHE_VERSION}`,
+  `./js/persistence/insight-import.js?v=${CACHE_VERSION}`,
+  `./js/persistence/sql-convert.js?v=${CACHE_VERSION}`,
+  `./js/persistence/sql-import.js?v=${CACHE_VERSION}`,
   `./js/embed.js?v=${CACHE_VERSION}`,
   `./js/embed-flag.js?v=${CACHE_VERSION}`,
   `./js/persistence/storage.js?v=${CACHE_VERSION}`,
@@ -216,6 +228,7 @@ const PRECACHE_URLS = [
   // Official template library (official-templates.js fetches these same-origin; no ?v= — the
   // versioned cache name busts them on every bump). Add a line here per new templates/*.json.
   './templates/data360-contact-mapping.json',
+  './templates/data360-latency-timeline.json',
   './templates/mce-email-data-views.json',
   './templates/mce-mobile-data-views.json',
   './templates/mcn-consent-data-model.json',

@@ -3,7 +3,7 @@
 // table / LLM-authored JSON) and the bar moves to the right column. Shared by the shapes views (live edits +
 // timeline re-layout) and the load migration (migrateNodes). Back-compat: a task with no dates, or no resolvable
 // timeline, keeps its manual pixel position untouched.
-import { dateToX, spanWidth, xToDate, durationDays, addDaysISO, leftOffset, periodsToReach, originDate, localISODate, axisEdgeDate, axisEndDate, grownPeriods } from './gantt-scale.js?v=1.28.2';
+import { dateToX, spanWidth, xToDate, durationMinutes, repeatRuns, addMinutesISO, hasTime, parseISO, localISODateTime, leftOffset, periodsToReach, originDate, localISODate, axisEdgeDate, axisEndDate, grownPeriods } from './gantt-scale.js?v=1.29.0';
 
 /** The timeline a task belongs to: its embed parent if that's a timeline, else the SINGLE timeline in the graph (so
  *  an LLM/table needn't set embedding when there's only one). Null when ambiguous (multiple, none) and not embedded. */
@@ -120,6 +120,29 @@ function axisProps(tl, layout = ganttRowLayout(tl)) {
   };
 }
 
+/** A repeating bar's runs after the first, as segments to draw, in the BAR's own coordinates: [{ x, w, n }]. Runs closer
+ *  than 2 px merge into one segment (n > 1, drawn as a band): a 15-minute CRM batch in hour view would otherwise be a
+ *  solid row of overlapping ticks. Runs stop at the axis's right edge. Empty when the bar does not repeat or has no
+ *  axis. Capped (1000 runs) so a 5-minute repeat on a 104-week axis stays cheap. */
+export function ganttRepeatSegments(task, tl = ganttTimelineFor(task)) {
+  const rep = task?.get('repeat');
+  if (!tl || !rep || !(Number(rep.every) >= 5)) return [];
+  const t = axisProps(tl);
+  const edge = axisEdgeDate(t);
+  const runs = repeatRuns(task.get('startDate'), task.get('endDate'), rep, edge);
+  const x0 = task.position().x;
+  const segs = [];
+  for (const r of runs) {
+    const x = dateToX(t, r.start), w = spanWidth(t, r.start, r.end);
+    if (x == null || w == null) continue;
+    const left = x - x0, right = left + Math.max(2, w);
+    const last = segs[segs.length - 1];
+    if (last && left - (last.x + last.w) <= 2) { last.w = Math.max(last.w, right - last.x); last.n++; }
+    else segs.push({ x: left, w: right - left, n: 1 });
+  }
+  return segs;
+}
+
 /** Width (px) the timeline's task list takes: `taskListWidth` (default 200) when it draws any row, else 0. The ONE
  *  rule for the view, the axis and the inspector's Periods / End Date resize. */
 export function ganttTaskListWidth(tl, layout = ganttRowLayout(tl)) {
@@ -186,7 +209,8 @@ export function growTimelineToFitDates(tl, { leftTo = null, spare = 1 } = {}) {
   let maxEnd = null;
   // Real YYYY-MM-DD dates only. One "TBD" or "2026-6-30" won the STRING comparison against real dates and then set
   // numPeriods - and the timeline width, and every bar's geometry - to NaN (audit 2026-09-23).
-  const isDate = (iso) => typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(iso) && !isNaN(new Date(iso + 'T00:00:00'));
+  // A time is allowed (hour view, 1.29.0): 'YYYY-MM-DDTHH:MM' sorts after its own day, so the string max still works.
+  const isDate = (iso) => typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(iso) && !!parseISO(iso);
   const consider = (iso) => { if (isDate(iso) && (!maxEnd || iso > maxEnd)) maxEnd = iso; };
   const graph = tl.graph;
   if (!graph) return false;
@@ -223,16 +247,18 @@ function growTimelineLeft(tl, minStart) {
   const origin = originDate(t), wanted = originDate({ ...t, startDate: minStart });
   if (!origin || !wanted || wanted >= origin) return false;
   const cur = tl.get('numPeriods') || 12;
-  const back = Math.min(periodsToReach({ ...t, startDate: localISODate(wanted) }, localISODate(origin)), GANTT_MAX_PERIODS - cur);
-  if (!(back > 0)) return false;
   const vm = t.viewMode || 'week';
+  const iso = vm === 'hour' ? localISODateTime : localISODate;   // hour view starts on an hour, not at midnight
+  const back = Math.min(periodsToReach({ ...t, startDate: iso(wanted) }, iso(origin)), GANTT_MAX_PERIODS - cur);
+  if (!(back > 0)) return false;
   const newStart = new Date(origin);
-  if (vm === 'day') newStart.setDate(newStart.getDate() - back);
+  if (vm === 'hour') newStart.setHours(newStart.getHours() - back);
+  else if (vm === 'day') newStart.setDate(newStart.getDate() - back);
   else if (vm === 'month') newStart.setMonth(newStart.getMonth() - back);
   else newStart.setDate(newStart.getDate() - 7 * back);
   const taskListWidth = ganttTaskListWidth(tl);
   const colW = (tl.size().width - taskListWidth) / cur;
-  tl.set({ startDate: localISODate(newStart), numPeriods: cur + back });
+  tl.set({ startDate: iso(newStart), numPeriods: cur + back });
   tl.resize(Math.round(taskListWidth + (cur + back) * colW), tl.size().height);
   return true;
 }
@@ -415,18 +441,19 @@ export function deriveGanttDates(task, tl = ganttTimelineFor(task)) {
 export function clampGanttDateToAxis(tl, iso, { toEnd = false } = {}) {
   const t = tl && axisProps(tl);
   const o = t && originDate(t);
-  const first = o && localISODate(o);
+  const first = o && ((t.viewMode === 'hour' && (o.getHours() || o.getMinutes())) ? localISODateTime(o) : localISODate(o));
   if (first && iso && iso < first) return first;
   const last = toEnd && first && axisEdgeDate(t);
   return last && iso && iso > last ? last : iso;
 }
 export function clampGanttSpanToAxis(tl, span, { toEnd = false } = {}) {
-  const dur = durationDays(span.start, span.end);
+  // Minutes, not days (hour view, 1.29.0): a 30-minute bar kept its 0 whole days and collapsed.
+  const dur = durationMinutes(span.start, span.end);
   let start = clampGanttDateToAxis(tl, span.start);
   const last = toEnd && dur != null && tl && axisEdgeDate(axisProps(tl));
-  if (last && addDaysISO(start, dur) > last) start = clampGanttDateToAxis(tl, addDaysISO(last, -dur));
+  if (last && addMinutesISO(start, dur) > last) start = clampGanttDateToAxis(tl, addMinutesISO(last, -dur));
   if (start === span.start) return span;
-  return { start, end: dur == null ? span.end : addDaysISO(start, dur) };
+  return { start, end: dur == null ? span.end : addMinutesISO(start, dur) };
 }
 
 /** Dates for a bar that was MOVED (not resized): the new start from its x, and the SAME duration as before. Reading
@@ -435,8 +462,11 @@ export function clampGanttSpanToAxis(tl, span, { toEnd = false } = {}) {
 export function deriveGanttMove(task, tl = ganttTimelineFor(task)) {
   const d = deriveGanttDates(task, tl);
   if (!d) return null;
-  const dur = durationDays(task.get('startDate'), task.get('endDate'));
-  return dur == null ? d : { start: d.start, end: addDaysISO(d.start, dur) };
+  const was = task.get('startDate');
+  // Day, week and month views snap to days: a bar with a time keeps its time of day on the new day (hour view, 1.29.0).
+  const start = (hasTime(was) && !hasTime(d.start)) ? `${d.start}T${was.slice(11, 16)}` : d.start;
+  const dur = durationMinutes(was, task.get('endDate'));
+  return dur == null ? { start, end: d.end } : { start, end: addMinutesISO(start, dur) };
 }
 
 /** Load-migration back-fill (Phase 2): a DATELESS bar bound to a timeline gains start/end dates DERIVED from its
@@ -506,6 +536,9 @@ export function applyGanttGroupGeometry(grp, tl = ganttTimelineFor(grp), t = tl 
   let left = null, right = null;
   for (const b of timelineBars(tl)) {
     if ((b.get('groupId') || null) !== gid) continue;
+    // A repeating bar is a schedule, not a piece of work: it has no span or "% done" to roll up, so its first run
+    // made the group bar claim a span nothing fills (owner's latency timeline, 2026-12-03). All-repeating → no bar.
+    if (Number(b.get('repeat')?.every) >= 5) continue;
     const s = b.get('startDate'), e = b.get('endDate');
     if (!s || !e) continue;
     const x = dateToX(t, s), w = spanWidth(t, s, e);
@@ -533,6 +566,9 @@ export function ganttGroupSummary(tl, gid) {
   let left = null, right = null, totalW = 0, doneW = 0;
   for (const b of timelineBars(tl)) {
     if ((b.get('groupId') || null) !== gid) continue;
+    // A repeating bar is a schedule, not a piece of work: it has no span or "% done" to roll up, so its first run
+    // made the group bar claim a span nothing fills (owner's latency timeline, 2026-12-03). All-repeating → no bar.
+    if (Number(b.get('repeat')?.every) >= 5) continue;
     const s = b.get('startDate'), e = b.get('endDate');
     if (!s || !e) continue;
     const x = dateToX(t, s), w = spanWidth(t, s, e);

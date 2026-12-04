@@ -8,8 +8,8 @@
 // and shown nothing — first-run onboarding is the walkthrough's job, not this.
 // Patch + dev-build bumps never trigger it (only major.minor is compared).
 
-import { compareSemver } from './util.js?v=1.28.2';
-import { buildModal } from './feedback.js?v=1.28.2';
+import { compareSemver } from './util.js?v=1.29.0';
+import { buildModal } from './feedback.js?v=1.29.0';
 
 const SEEN_KEY = 'df_whats_new_seen';
 
@@ -19,6 +19,26 @@ const SEEN_KEY = 'df_whats_new_seen';
 // brush …) are SLDS icons registered by icons.js. `text` is trusted inline HTML
 // (authored, not user input), so keep it to <strong>.
 export const WHATS_NEW = [
+  // 1.29.0 - approved by the owner (2026-12-04). Order: the menus first (owner, 2026-12-04: "not the most important
+  // change, but it's with the impact on everyone and their workflows"), so that point ORIENTS rather than sells: what
+  // moved and where to look. Label colours and org-chart trunks left it for that reason. Then comments (they serve every diagram type), Data 360 latency (the
+  // headline Data 360 feature, with the Gantt hour view, repeating bars and the template in one line), Agentforce
+  // agents, SQL queries and calculated insights in ONE line (the insight route IS the SQL route), then the plugin update. The plugin line names the upload because Help leads with it since
+  // 2026-12-01. The 1.28 entry told users to add the marketplace. Left out: fixes (the 1.26.0 rule: elements dated
+  // before a Gantt axis, comments loaded from JSON, four-table Venn names), the Help marketplace hint, Playwright.
+  {
+    version: '1.29.0',
+    title: "What's new in Diagramforce",
+    intro: 'Reworked menus, comments on any diagram, a timeline of when a new Data 360 record is usable, and three new imports: Agentforce agents, SQL queries and Data 360 calculated insights.',
+    highlights: [
+      { icon: 'layout', text: '<strong>A new menu layout.</strong> The right-click, tab and View menus look different. The actions you use most sit as tiles at the top, and everything else in labelled sections below, such as Clone, Group, Style, Order and Size, with Delete always last. Inside a section an option shows a short word, so Send to Back reads To back under Order. Hover any option for its full name, a one-line description and its keyboard shortcut.' },
+      { icon: 'comments', text: '<strong>Comment on any shape or connector.</strong> Right-click it and choose Add comment. A comment sits beside what it is about, joined by a line, moves with it and carries your name and the date. Reply to it, resolve the thread when it is done, and open View &gt; All Comments to go through every thread. Select a shape and its comments stand out while the others fade. View &gt; Show Comments hides them all, in exports and share links too.' },
+      { icon: 'clock', text: '<strong>See when a new Data 360 record is usable.</strong> Paste five lists from your org into Load: data streams, identity resolution rulesets, calculated insights, segments and activations. Pick the path a record takes and when it is created. You get a timeline in hours: each job repeating on its schedule in the org, the run that picks the record up at each step, and the moment it is usable, or the job that never runs on its own. The Data 360 Latency Timeline template shows the idea, and every Gantt chart gains an hour view and bars that repeat on a schedule.' },
+      { icon: 'bot', text: '<strong>Map your Agentforce agents.</strong> One request returns every agent with its topics and their instructions, its actions, and the Apex classes and flows they call. Paste it into Load and pick the agents. Each becomes a map of its topics, their actions and what each action calls, drawn once however many actions share it. One agent\'s retrieved metadata file works too.' },
+      { icon: 'join', text: '<strong>SQL queries and calculated insights as lineage.</strong> Paste a SELECT from a Marketing Cloud Query Activity, Data 360 or a warehouse into Load, or your Data 360 calculated insights. You get a card per table with the columns the query reads, each result column traced to its sources, and a Venn of the rows the joins return. Venns now take four tables, show what the WHERE removes and fill themselves from a pasted query.' },
+      { icon: 'icon-claude', text: '<strong>Update the Claude plugin.</strong> It now maps Agentforce agents and Data 360 latency straight from your org, and draws comments and hour-by-hour timelines. Download it from Help &gt; Diagram with AI and upload it in Claude under Plugins &gt; Add &gt; Upload plugin: it replaces the old one. If you installed it from the marketplace, update it there.' },
+    ],
+  },
   // 1.28.0 - DRAFT for owner review (2026-11-29). Covers 1.27.1-1.27.3 and 1.28.0. Owner calls: objects in the Load
   // dialog (Lucidchart's Salesforce import is objects only, on its Enterprise plan), the read-only embed and Context
   // Definitions in the same release so it stands with the earlier ones; then the Claude plugin. Left out: the Venn

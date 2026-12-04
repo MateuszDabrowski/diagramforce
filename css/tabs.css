@@ -498,6 +498,10 @@
 .df-tab-pop--menu { padding: 4px 0; min-width: 180px; }
 .df-tab-pop--menu .df-tab-pop__item { border-radius: 0; }
 .df-tab-pop__sep { height: 1px; margin: 4px 6px; background: var(--border-color); }
+/* The tab menu in the shared action-menu layout (menu-layout.js, modals.css): inset rows like the canvas menu, and
+   room for its five tiles. */
+.df-tab-pop--menu.df-menu { padding: 4px; max-width: min(380px, calc(100vw - 16px)); }
+.df-tab-pop--menu.df-menu .df-tab-pop__item { border-radius: var(--border-radius-sm); }
 
 /* Export-menu format glyph (item 11): a rounded rect with the format token ({ } / CSV / PNG / WEBP / SVG / GIF).
    Filled (amber) for an opaque output; a wire (transparent-fill) rect for the "(transparent)" variants - so the

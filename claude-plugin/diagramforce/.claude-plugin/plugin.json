@@ -1,7 +1,7 @@
 {
   "name": "diagramforce",
   "displayName": "Diagramforce",
-  "version": "1.28.2",
+  "version": "1.29.0",
   "description": "Author importable Diagramforce diagrams - from a description, a screenshot, draw.io or Mermaid, or real Salesforce metadata (Flows, objects, Data 360 mappings and transforms, data graphs). Diagramforce is a free browser editor for Salesforce architecture, data models, field mapping and lineage, process flows, Salesforce Flows, org charts, Gantt timelines, UML sequence diagrams and SQL-join Venns.",
   "author": { "name": "Mateusz Dąbrowski", "url": "https://mateuszdabrowski.pl" },
   "homepage": "https://diagramforce.com",

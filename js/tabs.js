@@ -1,29 +1,30 @@
 // Tabs — multi-diagram tab management
 // Each tab holds its own graph JSON, viewport, and undo/redo history.
 
-import { APP_VERSION, normalizeDiagramType, compactGraphForSave, dateSuffix } from './persistence.js?v=1.28.2';
-import { tbctx } from './tabs/context.js?v=1.28.2';
-import { DIAGRAM_TYPES, diagramTypeIconMarkup } from './tabs/diagram-types.js?v=1.28.2';
-import { showNewDiagramModal, dismissNewDiagramModal, reofferIfStranded } from './tabs/new-diagram-modal.js?v=1.28.2';
-import { showCloseConfirmModal, showCloseTabsModal, closeNeedsPrompt } from './tabs/close-manager.js?v=1.28.2';
-import { saveCurrentTabState, commitActiveTab, activateTab, saveTabs, scheduleSaveTabs, checkStoragePressure, restoreTabs, getSessionUpdate, setupAutoSave, setupSessionFlush, isSessionBackupHealthy, getReplaceTarget, replaceActiveContent, isHoldingForVersionPrompt } from './tabs/session-store.js?v=1.28.2';
+import { APP_VERSION, normalizeDiagramType, compactGraphForSave, dateSuffix } from './persistence.js?v=1.29.0';
+import { tbctx } from './tabs/context.js?v=1.29.0';
+import { DIAGRAM_TYPES, diagramTypeIconMarkup } from './tabs/diagram-types.js?v=1.29.0';
+import { showNewDiagramModal, dismissNewDiagramModal, reofferIfStranded } from './tabs/new-diagram-modal.js?v=1.29.0';
+import { showCloseConfirmModal, showCloseTabsModal, closeNeedsPrompt } from './tabs/close-manager.js?v=1.29.0';
+import { saveCurrentTabState, commitActiveTab, activateTab, saveTabs, scheduleSaveTabs, checkStoragePressure, restoreTabs, getSessionUpdate, setupAutoSave, setupSessionFlush, isSessionBackupHealthy, getReplaceTarget, replaceActiveContent, isHoldingForVersionPrompt } from './tabs/session-store.js?v=1.29.0';
 export { setupSessionFlush, isSessionBackupHealthy };
 export { commitActiveTab, getSessionUpdate, setupAutoSave };  // re-export: app.js/save-manager reach these via tctx.modules.tabs
 export { showCloseTabsModal };  // re-export: toolbar/load-manager reaches it via tctx.modules.tabs
 export { reofferIfStranded };   // re-export: the Load Manager's Google Picker handoff re-offers New Diagram when it ends with no tab
 export { getReplaceTarget };    // re-export: the Paste pane's Replace button gates on it (tctx.modules.tabs)
-export { DIAGRAM_TYPES } from './tabs/diagram-types.js?v=1.28.2';
-import { escHtml, countDiagramShapes, sanitizeCssColor, contrastInk } from './util.js?v=1.28.2';
-import { tabShareRole, shareGlyphKind, archiveDedupName, driveIdentityOf, ARCHIVE_DRIVE_FIELDS, hasVerifiedMyDriveBackup } from './persistence/drive-sync-logic.js?v=1.28.2';
-import { DEVICE_ONLY_RISK, tabIsDeviceOnly } from './tabs/device-only.js?v=1.28.2';
-import { offerJoinColours } from './tabs/join-colours.js?v=1.28.2';
-import { showToast, buildModal, confirmModal } from './feedback.js?v=1.28.2';
-import { wireMenuDismiss } from './menu.js?v=1.28.2';
-import { createElementFromComponent, createGanttTimelineSeed } from './components.js?v=1.28.2';
-import { layoutTimelineTasks } from './gantt-layout.js?v=1.28.2';
-import { getPalette } from './brand-palette.js?v=1.28.2';
-import { getAllIcons } from './icons.js?v=1.28.2';
-import { noteError } from './diagnostics.js?v=1.28.2';
+export { DIAGRAM_TYPES } from './tabs/diagram-types.js?v=1.29.0';
+import { escHtml, countDiagramShapes, sanitizeCssColor, contrastInk } from './util.js?v=1.29.0';
+import { tabShareRole, shareGlyphKind, archiveDedupName, driveIdentityOf, ARCHIVE_DRIVE_FIELDS, hasVerifiedMyDriveBackup } from './persistence/drive-sync-logic.js?v=1.29.0';
+import { DEVICE_ONLY_RISK, tabIsDeviceOnly } from './tabs/device-only.js?v=1.29.0';
+import { offerJoinColours } from './tabs/join-colours.js?v=1.29.0';
+import { showToast, buildModal, confirmModal } from './feedback.js?v=1.29.0';
+import { wireMenuDismiss } from './menu.js?v=1.29.0';
+import { menuBuilder, navigateMenu } from './menu-layout.js?v=1.29.0';
+import { createElementFromComponent, createGanttTimelineSeed } from './components.js?v=1.29.0';
+import { layoutTimelineTasks } from './gantt-layout.js?v=1.29.0';
+import { getPalette } from './brand-palette.js?v=1.29.0';
+import { getAllIcons } from './icons.js?v=1.29.0';
+import { noteError } from './diagnostics.js?v=1.29.0';
 
 let graph, paper, canvasModule, selectionModule, historyModule, persistenceModule, stencilModule;
 let tabListEl;
@@ -1260,6 +1261,7 @@ function openFloating(anchorEl, className, build) {
   // keyboard-opened menu, scripted input) left the menu open.
   panel.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.stopPropagation(); closeFloating(); return; }
+    if (panel.classList.contains('df-menu')) { navigateMenu(e, panel); return; }   // the tab menu's tiles + sections
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     const items = [...panel.querySelectorAll('.df-tab-pop__item')];
     const i = items.indexOf(document.activeElement);
@@ -1470,6 +1472,8 @@ const CLONE_GLYPH = '<g fill="none" stroke="currentColor" stroke-width="1.5" str
 // Two side-by-side panels — a "compare A vs B / diff view" mark (distinct from CLONE_GLYPH's OVERLAPPING
 // rects). Kept in sync with the toolbar "Compare with" button icon in index.html.
 const COMPARE_GLYPH = '<g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="5" height="10" rx="1.4"/><rect x="9" y="3" width="5" height="10" rx="1.4"/></g>';
+// JSON: a pair of braces, for the tab menu's JSON row.
+const JSON_GLYPH = '<path d="M5.5 2.5H5A1.5 1.5 0 003.5 4v2.2c0 .8-.6 1.3-1.5 1.8.9.5 1.5 1 1.5 1.8V12A1.5 1.5 0 005 13.5h.5M10.5 2.5h.5A1.5 1.5 0 0112.5 4v2.2c0 .8.6 1.3 1.5 1.8-.9.5-1.5 1-1.5 1.8V12a1.5 1.5 0 01-1.5 1.5h-.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>';
 
 // A tab's diagram cells: the live graph for the active tab, the stored graph otherwise (and for a failed load, whose
 // canvas is empty but whose stored graph is the real diagram - same rule as getTabGraphJSON).
@@ -1481,101 +1485,96 @@ function tabCells(tab) {
 function tabHasContent(tab) { return !!tab && !tab.loadFailed && tabCells(tab).length > 0; }
 
 // Right-click a tab → clone / export / share it, or assign it to a group (ungroup / create a new group).
+// Icon markup for the tab menu: an SLDS sprite symbol, or one of the 16-box glyphs above.
+const spriteIcon = (id) => `<svg class="df-toolbar__icon" aria-hidden="true"><use href="#${id}"></use></svg>`;
+const glyphIcon = (g) => `<svg class="df-toolbar__icon" aria-hidden="true" viewBox="0 0 16 16">${g}</svg>`;
+
 function openTabGroupMenu(anchorEl, tab) {
   openFloating(anchorEl, 'df-tab-pop--menu', (panel) => {
-    // Rename — the same inline editor double-clicking the tab label opens, reached from the menu so the
-    // rename is discoverable (the dblclick affordance is invisible). Mirrors "Rename group" above: look the
-    // rendered tab up by its data-tab-id and bail if it isn't in the DOM (e.g. inside a collapsed group).
-    // menuItem closes the popover BEFORE the callback runs, so the label element is free to be replaced.
-    panel.appendChild(menuItem('Rename', () => {
-      // Rename IN PLACE on whichever chip was right-clicked. `anchorEl` is the real tab for a tab-strip
-      // right-click and the ACTIVE-TAB PIN PROXY for a pinrail one — and the proxy OVERLAYS the real tab, so
-      // editing the list element there would put the input underneath it, invisible. Both carry a
-      // `.df-tab__label`; fall back to the list element only if the anchor somehow has none.
-      const host = anchorEl?.querySelector?.('.df-tab__label')
-        ? anchorEl
-        : tabListEl.querySelector(`.df-tab[data-tab-id="${tab.id}"]`);
-      const labelEl = host?.querySelector('.df-tab__label');
-      if (host && labelEl) startInlineRename(host, labelEl, tab);
-    }, { icon: 'edit' }));
-    // Clone — an exact duplicate of this diagram as a NEW tab named "<name> (clone)". Deep-copies the cells into
-    // a separate graph (ids may repeat across tabs - each tab is its own isolated graph), so the copy is
-    // byte-identical in layout. importDiagramAsTab uniquifies the name and fits the new tab.
-    panel.appendChild(menuItem('Clone', () => {
-      saveCurrentTabState();   // flush the active tab's live graph so a clone of the ACTIVE tab is current
-      const cells = (tab.id === tbctx.activeTabId ? graph.toJSON().cells : getTabGraphJSON(tab.id)?.cells) || [];
-      const cloneCells = JSON.parse(JSON.stringify(cells));   // separate graph — never share cell object refs
-      // A clone of a held tab is the same thinned graph: it holds its Drive saves too (B2 follow-up).
-      importDiagramAsTab(`${tab.name} (clone)`, tab.diagramType, { cells: cloneCells }, null, tab.mappingMode,
-        { offerColours: false, driveMeta: tab.driveHoldVersion ? { driveHoldVersion: tab.driveHoldVersion } : null });
-      saveTabs();
-    }, { iconSvg: CLONE_GLYPH }));
-    // Compare — diff the ACTIVE tab against THIS (right-clicked) tab, in place: stay on the open diagram and see
-    // it tinted vs the one you right-clicked (the baseline). Does NOT switch tabs. Falls back to the picker if
-    // no handler is wired or you right-clicked the active tab itself (can't diff against itself).
-    panel.appendChild(menuItem('Compare', () => {
-      if (_compareTabHandler) _compareTabHandler(tab);
-      else { switchTab(tab.id); if (tbctx.activeTabId === tab.id) requestAnimationFrame(() => document.getElementById('btn-review-changes')?.click()); }
-    }, { iconSvg: COMPARE_GLYPH }));
-    panel.appendChild(menuSep());
-    // Per-diagram export / share actions.
-    panel.appendChild(menuItem('Export diagram to JSON', () => {
-      saveCurrentTabState();   // flush the active tab's live graph before reading it
-      persistenceModule.exportSelection({ tabIds: [tab.id] });
-    }, { icon: 'download' }));
-    // Copy JSON: the same envelope as the export, straight to the clipboard, for pasting into an LLM. Copies THIS
-    // tab without switching to it (copyTabJSON reads the tab's own graph).
-    if (tabCells(tab).length) panel.appendChild(menuItem('Copy JSON', () => { persistenceModule.copyTabJSON?.(tab.id); }, { icon: 'copy_to_clipboard' }));
-    // Replace with JSON: the other half of the LLM round trip (copy or export above, edit, paste back). Opens the
-    // Paste pane leading with Replace current tab. Replace acts on the ACTIVE tab, so switch first; an Edit-in-Table
-    // prompt that blocks the switch leaves the pane closed. Not offered where the pane would offer no Replace.
-    if (tabHasContent(tab)) {
-      panel.appendChild(menuItem('Replace with JSON', () => {
-        switchTab(tab.id);
-        if (tbctx.activeTabId === tab.id) persistenceModule.openPasteImport?.({ replace: true });
-      }, { icon: 'paste' }));
-    }
+    // The shared action-menu layout (menu-layout.js, 1.29.0), like the canvas right-click menu: tiles (Rename, Clone,
+    // Compare, Share), one labelled row per format (JSON, PNG) and Group, and Close last.
+    const m = menuBuilder(panel, { itemClass: 'df-tab-pop__item', sepClass: 'df-tab-pop__sep' });
+    const run = (fn) => () => { closeFloating(); fn(); };
     // switchTab (NOT activateTab): on the ACTIVE tab it early-returns, so the LIVE canvas — including edits made
-    // since the last tab switch — rasterizes as-is. activateTab() has no same-tab guard and re-runs
-    // graph.fromJSON(tab.graphJSON), silently REVERTING the canvas to the stale stored snapshot. copyCellsAsPng
-    // copies the whole tab (all elements) to the OS clipboard; `deferToNextFrame` lets the just-switched views render
+    // since the last tab switch — is what gets copied or shared. activateTab() has no same-tab guard and re-runs
+    // graph.fromJSON(tab.graphJSON), silently REVERTING the canvas to the stale stored snapshot. An Edit-in-Table
+    // prompt can veto the switch: then the canvas still shows ANOTHER diagram, so do nothing rather than copy or
+    // share it (review C4). The prompt's own answer completes only the switch.
+    const onThisTab = (fn) => run(() => { switchTab(tab.id); if (tbctx.activeTabId === tab.id) fn(); });
+    // copyCellsAsPng copies the whole tab to the OS clipboard; `deferToNextFrame` lets the just-switched views render
     // before the raster (the clipboard write still registers inside this click gesture via the promise).
-    // An Edit-in-Table prompt can veto the switch: then the canvas still shows ANOTHER diagram, so do nothing
-    // rather than copy or share it (review C4). The prompt's own answer completes only the switch.
-    panel.appendChild(menuItem('Copy as PNG', () => {
-      switchTab(tab.id);
-      if (tbctx.activeTabId !== tab.id) return;
-      persistenceModule.copyCellsAsPng(graph.getElements(), { deferToNextFrame: true });
-    }, { icon: 'image' }));
-    panel.appendChild(menuItem('Copy as PNG (transparent)', () => {
-      switchTab(tab.id);
-      if (tbctx.activeTabId !== tab.id) return;
-      persistenceModule.copyCellsAsPng(graph.getElements(), { deferToNextFrame: true, transparent: true });
-    }, { icon: 'image' }));
-    panel.appendChild(menuItem('Share diagram', () => {
-      switchTab(tab.id);                   // same guard as PNG export: never fromJSON-revert the active tab to a stale snapshot before sharing
-      if (tbctx.activeTabId !== tab.id) return;
-      persistenceModule.shareAsURL();
-    }, { icon: 'share_link' }));
-    panel.appendChild(menuSep());
+    const png = (transparent) => onThisTab(() => persistenceModule.copyCellsAsPng(graph.getElements(), { deferToNextFrame: true, transparent }));
 
-    const header = document.createElement('div'); header.className = 'df-tab-pop__header'; header.textContent = 'Move to group';
-    panel.appendChild(header);
-    for (const g of groups) panel.appendChild(menuItem(g.name, () => setTabGroup(tab.id, g.id), { checked: tab.groupId === g.id, icon: g.icon || 'tabset' }));
-    panel.appendChild(menuItem('Create new group', () => {
-      const id = createGroup(uniqueGroupName('Group'));
-      setTabGroup(tab.id, id);
-      const chip = tabListEl.querySelector(`.df-tab-group[data-group-id="${id}"]`);
-      const nameEl = chip?.querySelector('.df-tab-group__name');
-      if (chip && nameEl) startGroupRename(chip, nameEl, getGroup(id));
-    }, { icon: 'add' }));
-    if (tab.groupId) { panel.appendChild(menuSep()); panel.appendChild(menuItem('Remove from group', () => setTabGroup(tab.id, null), { icon: 'unlinked' })); }
+    // Tiles: the tab's own actions. The formats each get ONE complete row below, so copy, export and replace of a
+    // format sit together (owner, 2026-11-30: Copy and As PNG as tiles split each format across a tile and a section,
+    // and a tab's "Copy" meant JSON where a shape's means the shape).
+    m.tiles([
+      // Rename: the same inline editor double-clicking the tab label opens, made discoverable. IN PLACE on whichever
+      // chip was right-clicked: `anchorEl` is the real tab for a tab-strip right-click and the ACTIVE-TAB PIN PROXY for
+      // a pinrail one, and the proxy OVERLAYS the real tab, so editing the list element there would put the input
+      // underneath it, invisible. Both carry a `.df-tab__label`; fall back to the list element only if the anchor has
+      // none. The menu closes BEFORE the callback runs, so the label element is free to be replaced.
+      { id: 'rename', label: 'Rename', icon: spriteIcon('edit'), tip: 'Rename this diagram, as double-clicking its tab does.', onSelect: run(() => {
+        const host = anchorEl?.querySelector?.('.df-tab__label')
+          ? anchorEl
+          : tabListEl.querySelector(`.df-tab[data-tab-id="${tab.id}"]`);
+        const labelEl = host?.querySelector('.df-tab__label');
+        if (host && labelEl) startInlineRename(host, labelEl, tab);
+      }) },
+      // Clone: an exact duplicate as a NEW tab named "<name> (clone)". Deep-copies the cells into a separate graph
+      // (ids may repeat across tabs - each tab is its own isolated graph). importDiagramAsTab uniquifies the name.
+      { id: 'clone', label: 'Clone', icon: glyphIcon(CLONE_GLYPH), tip: 'Open an exact copy of this diagram in a new tab.', onSelect: run(() => {
+        saveCurrentTabState();   // flush the active tab's live graph so a clone of the ACTIVE tab is current
+        const cells = (tab.id === tbctx.activeTabId ? graph.toJSON().cells : getTabGraphJSON(tab.id)?.cells) || [];
+        const cloneCells = JSON.parse(JSON.stringify(cells));   // separate graph — never share cell object refs
+        // A clone of a held tab is the same thinned graph: it holds its Drive saves too (B2 follow-up).
+        importDiagramAsTab(`${tab.name} (clone)`, tab.diagramType, { cells: cloneCells }, null, tab.mappingMode,
+          { offerColours: false, driveMeta: tab.driveHoldVersion ? { driveHoldVersion: tab.driveHoldVersion } : null });
+        saveTabs();
+      }) },
+      // Compare: diff the ACTIVE tab against THIS (right-clicked) tab, in place: stay on the open diagram and see it
+      // tinted against the one you right-clicked (the baseline). Falls back to the picker if no handler is wired or you
+      // right-clicked the active tab itself (it can't diff against itself).
+      { id: 'compare', label: 'Compare', icon: glyphIcon(COMPARE_GLYPH), tip: 'Show what the open diagram changed compared with this one.', onSelect: run(() => {
+        if (_compareTabHandler) _compareTabHandler(tab);
+        else { switchTab(tab.id); if (tbctx.activeTabId === tab.id) requestAnimationFrame(() => document.getElementById('btn-review-changes')?.click()); }
+      }) },
+      { id: 'share', label: 'Share', name: 'Share diagram', icon: spriteIcon('share_link'), tip: 'Create a link that opens a copy of this diagram.', onSelect: onThisTab(() => persistenceModule.shareAsURL()) },
+    ]);
+    m.section('JSON', glyphIcon(JSON_GLYPH), [
+      // Copy: the JSON envelope the export writes, straight to the clipboard, for pasting into an LLM. Copies THIS tab
+      // without switching to it (copyTabJSON reads the tab's own graph).
+      tabCells(tab).length > 0 && { id: 'copyJson', label: 'Copy', name: 'Copy JSON', tip: 'Copy this diagram as JSON, for example to paste into an AI chat.', onSelect: run(() => { persistenceModule.copyTabJSON?.(tab.id); }) },
+      { id: 'exportJson', label: 'Export file', name: 'Export diagram to JSON', tip: 'Download this diagram as a JSON file.', onSelect: run(() => {
+        saveCurrentTabState();   // flush the active tab's live graph before reading it
+        persistenceModule.exportSelection({ tabIds: [tab.id] });
+      }) },
+      // Replace with JSON: the other half of the LLM round trip (copy or export, edit, paste back). Opens the Paste
+      // pane leading with Replace current tab. Replace acts on the ACTIVE tab, so switch first; an Edit-in-Table
+      // prompt that blocks the switch leaves the pane closed. Not offered where the pane would offer no Replace.
+      tabHasContent(tab) && { id: 'replaceJson', label: 'Replace', name: 'Replace with JSON', tip: 'Replace this diagram with JSON you paste in.', onSelect: onThisTab(() => persistenceModule.openPasteImport?.({ replace: true })) },
+    ]);
+    m.section('PNG', spriteIcon('image'), [
+      { id: 'png', label: 'Copy', name: 'Copy as PNG', tip: 'Copy this diagram as an image to paste into a chat or a document.', onSelect: png(false) },
+      { id: 'pngTransparent', label: 'Copy transparent', name: 'Copy as PNG (transparent)', tip: 'Copy this diagram as an image without a background.', onSelect: png(true) },
+    ]);
+    m.section('Group', spriteIcon('tabset'), [
+      ...groups.map((g) => ({ id: `group:${g.id}`, label: g.name, checked: tab.groupId === g.id, tip: tab.groupId === g.id ? `This tab is in ${g.name}.` : `Move this tab to ${g.name}.`, onSelect: run(() => setTabGroup(tab.id, g.id)) })),
+      { id: 'newGroup', label: 'New group', name: 'Create new group', tip: 'Put this tab in a new group and name it.', onSelect: run(() => {
+        const id = createGroup(uniqueGroupName('Group'));
+        setTabGroup(tab.id, id);
+        const chip = tabListEl.querySelector(`.df-tab-group[data-group-id="${id}"]`);
+        const nameEl = chip?.querySelector('.df-tab-group__name');
+        if (chip && nameEl) startGroupRename(chip, nameEl, getGroup(id));
+      }) },
+      tab.groupId && { id: 'ungroup', label: 'Ungroup', name: 'Remove from group', tip: 'Take this tab out of its group.', onSelect: run(() => setTabGroup(tab.id, null)) },
+    ]);
     // Close actions, set apart at the bottom. A Drive-synced tab gets Close and Delete FIRST (trash the master +
     // close), then the plain Close below it; a local-only tab gets just Close (nothing on Drive to delete). Plain
     // Close routes through the unsaved-changes guard when dirty.
-    panel.appendChild(menuSep());
+    m.sep();
     if (tab.driveFileId) {
-      panel.appendChild(menuItem('Close and Delete', async () => {
+      m.end({ id: 'closeDelete', label: 'Close and Delete', icon: spriteIcon('delete'), danger: true, tip: 'Close this tab and move the diagram to your Google Drive trash.', onSelect: run(async () => {
         const ok = await confirmModal({
           title: 'Close and delete from Google Drive?',
           message: 'This diagram moves to your Google Drive trash (recoverable for 30 days) and the tab closes. Any shared copies are unaffected.',
@@ -1594,9 +1593,10 @@ function openTabGroupMenu(anchorEl, tab) {
           }
           doCloseTab(tab.id, { archive: false });   // deleting, so don't re-archive on close
         }
-      }, { danger: true, icon: 'delete' }));
+      }) });
     }
-    panel.appendChild(menuItem('Close', () => closeTab(tab.id), { icon: 'close' }));   // plain Close LAST (below Close and Delete)
+    m.end({ id: 'close', label: 'Close', icon: spriteIcon('close'), tip: 'Close this tab.', onSelect: run(() => closeTab(tab.id)) });   // plain Close LAST
+    m.finish();
   });
 }
 

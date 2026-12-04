@@ -2,23 +2,24 @@
 // from canvas.js (Phase 4, Slice 4). migrateLinks/migrateNodes normalise legacy
 // marker + shape formats; updateSimpleNodeLayout re-centres SimpleNode content.
 // Reads the live graph/paper + refreshAllIconHrefs via the canvas context (cctx).
-import { cctx } from './context.js?v=1.28.2';
-import { flowLinkPorts } from '../persistence/flow-convert.js?v=1.28.2';
-import { getVisibleDataObjectFields } from '../shapes.js?v=1.28.2';
-import { applyMappingLinkStyle, drawsStateAsBand, applyStateBand, GANTT_DEP_STROKE } from './link-styles.js?v=1.28.2';
-import { nodeContrastText } from '../util.js?v=1.28.2';
-import { propAttrPlan } from '../persistence/diagram-schema.js?v=1.28.2';
-import { buildSeqActivationPorts } from '../shapes/ports.js?v=1.28.2';
-import { getIconDataUri } from '../icons.js?v=1.28.2';
-import { SVG as COMPONENT_SVG, getStencilSvgDataUri } from '../components.js?v=1.28.2';
-import { resolveFlowLabelCollisions } from './flow-label-placement.js?v=1.28.2';
-import { isSharedBusDiagram } from './router.js?v=1.28.2';
-import { rerouteAllLinks } from './link-runtime.js?v=1.28.2';
-import { Z_PILL, Z_TIER_SPAN } from './z-tiers.js?v=1.28.2';
+import { cctx } from './context.js?v=1.29.0';
+import { flowLinkPorts } from '../persistence/flow-convert.js?v=1.29.0';
+import { getVisibleDataObjectFields } from '../shapes.js?v=1.29.0';
+import { applyMappingLinkStyle, drawsStateAsBand, applyStateBand, GANTT_DEP_STROKE } from './link-styles.js?v=1.29.0';
+import { nodeContrastText } from '../util.js?v=1.29.0';
+import { propAttrPlan } from '../persistence/diagram-schema.js?v=1.29.0';
+import { buildSeqActivationPorts } from '../shapes/ports.js?v=1.29.0';
+import { getIconDataUri } from '../icons.js?v=1.29.0';
+import { commentHeader, COMMENT_STYLE } from '../comments.js?v=1.29.0';
+import { SVG as COMPONENT_SVG, getStencilSvgDataUri } from '../components.js?v=1.29.0';
+import { resolveFlowLabelCollisions } from './flow-label-placement.js?v=1.29.0';
+import { isSharedBusDiagram } from './router.js?v=1.29.0';
+import { rerouteAllLinks } from './link-runtime.js?v=1.29.0';
+import { Z_PILL, Z_TIER_SPAN } from './z-tiers.js?v=1.29.0';
 
 // Types whose connector labels are resolved collision-only on load (see the end of migrateNodes).
 const LOAD_LABEL_TYPES = new Set(['architecture', 'process', 'org']);
-import { ganttTimelineFor, applyGanttGeometry, applyGanttMilestoneGeometry, deriveGanttMilestoneDate, applyGanttMarkerGeometry, deriveGanttMarkerDate, applyGanttGroupGeometry, backfillGanttDates, backfillGanttOrders, layoutTimelineTasks, migrateGanttTimeline, healTimelineEndDate } from '../gantt-layout.js?v=1.28.2';
+import { ganttTimelineFor, applyGanttGeometry, applyGanttMilestoneGeometry, deriveGanttMilestoneDate, applyGanttMarkerGeometry, deriveGanttMarkerDate, applyGanttGroupGeometry, backfillGanttDates, backfillGanttOrders, layoutTimelineTasks, migrateGanttTimeline, healTimelineEndDate } from '../gantt-layout.js?v=1.29.0';
 
 // sf.Note default icon. A Note always shows a light-bulb UNLESS the user explicitly removed it (the persisted
 // `iconCleared` flag). #5D4037 is the note text colour.
@@ -667,6 +668,14 @@ export function migrateNodes() {
         // JSON-loading guard, so this records no history entry.
         el.attr('fold/fill', border);
         el.attr('fold/stroke', border);
+      }
+      // A review comment (1.29.0) is a Note with a `comment`: its header is the author and date and its icon the comments
+      // glyph. comments.js writes both when a comment is added or changed, but nothing did on load, so a comment authored
+      // in JSON (the spec leaves its label to the app) read "Note" under a light bulb (latency importer, 2026-12-04).
+      if (el.get('comment')) {
+        const header = commentHeader(el.get('comment'));
+        if (el.attr('label/text') !== header) el.attr('label/text', header);
+        if (!el.attr('icon/href') && !el.get('iconCleared')) el.attr('icon/href', getIconDataUri('comments', el.attr('label/fill') || COMMENT_STYLE.ink, 20));
       }
       // Self-heal the default light-bulb icon (item 1.2). A Note with NO icon - an old note from before the
       // default, NOT one whose icon was a slim share-codec placeholder (those keep a data-icon-id and are

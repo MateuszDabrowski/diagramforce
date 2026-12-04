@@ -3,16 +3,18 @@
 // bar CRUD). Build via widgets + finishStandardProps (render-core) + the gantt-layout helpers, reading graph +
 // the panel DOM refs + the showProperties dispatch via prctx (add/delete/reorder re-render the panel); never
 // imports the facade. The showProperties() dispatch imports the five render*Props back.
-import * as history from '../history.js?v=1.28.2';
-import { asUndoBatch, prctx } from './context.js?v=1.28.2';
-import { applyGanttGeometry, applyGanttGroupGeometry, ganttRowLayout, ganttTaskListWidth, ganttTimelineFor, growTimelineToFitDates, orderToY, resequenceGanttOrders, timelineBars } from '../gantt-layout.js?v=1.28.2';
-import { axisEndDate, localISODate, periodsThrough } from '../gantt-scale.js?v=1.28.2';
-import { finishStandardProps } from './render-core.js?v=1.28.2';
-import { addCloneBtn, addColor, addDate, field, addDeleteBtn, addNumber, addNumberWithSuffix, addOrderButtons, addSelect, addText, addTextarea, getActiveCell, section, toHex, typingBatch, wireColorSwatchDrag } from './widgets.js?v=1.28.2';
+import * as history from '../history.js?v=1.29.0';
+import { asUndoBatch, prctx } from './context.js?v=1.29.0';
+import { applyGanttGeometry, applyGanttGroupGeometry, ganttRowLayout, ganttTaskListWidth, ganttTimelineFor, growTimelineToFitDates, orderToY, resequenceGanttOrders, timelineBars } from '../gantt-layout.js?v=1.29.0';
+import { axisEndDate, localISODate, periodsThrough, repeatLabel } from '../gantt-scale.js?v=1.29.0';
+import { finishStandardProps } from './render-core.js?v=1.29.0';
+import { addCloneBtn, addColor, addDate, field, addDeleteBtn, addNumber, addNumberWithSuffix, addOrderButtons, addSelect, addText, addTextarea, getActiveCell, section, toHex, typingBatch, wireColorSwatchDrag } from './widgets.js?v=1.29.0';
 
 // A Schedule date typed in the inspector: set it, then grow the timeline to cover it (past either end), as a drag past
 // the right edge does. One undo step with the date (review L5). Left growth reaches only the date typed here (a Start,
 // a milestone or marker date), never another element's. `after` runs once the write is done.
+// A bar, milestone or marker on an hour-view timeline (1.29.0) edits a time as well as a date.
+const timeOpts = (cell) => ({ time: ganttTimelineFor(cell)?.get('viewMode') === 'hour' });
 const setGanttDate = (cell, prop, after) => asUndoBatch((v) => {
   cell.set(prop, v);
   const tl = ganttTimelineFor(cell);
@@ -75,10 +77,11 @@ export function renderGanttTaskProps(cell) {
       else { h.input.removeAttribute('aria-invalid'); h.input.removeAttribute('title'); }
     }
   };
-  const startHandle = addDate(schedule, 'Start Date', cell.get('startDate') || '', setGanttDate(cell, 'startDate', flagSpan));
-  const endHandle = addDate(schedule, 'End Date', cell.get('endDate') || '', setGanttDate(cell, 'endDate', flagSpan));
+  const startHandle = addDate(schedule, 'Start Date', cell.get('startDate') || '', setGanttDate(cell, 'startDate', flagSpan), timeOpts(cell));
+  const endHandle = addDate(schedule, 'End Date', cell.get('endDate') || '', setGanttDate(cell, 'endDate', flagSpan), timeOpts(cell));
   flagSpan();
   prctx.bindLiveGanttDates(cell, [{ prop: 'startDate', handle: startHandle }, { prop: 'endDate', handle: endHandle }]);   // item 1: reflect drag/resize live (on mouse-up)
+  renderGanttRepeat(schedule, cell);
 
   // Appearance — canonical: Fill → Border → typography → custom features
   const appearance = section(prctx.bodyEl, 'Appearance');
@@ -102,6 +105,39 @@ export function renderGanttTaskProps(cell) {
   finishStandardProps(cell, { sizeMode: 'pair', autoSize: true });
 }
 
+// Repeat (1.29.0, the latency timeline's scheduled runs): the bar's dates are the first run; later runs are drawn to
+// the timeline's right edge. Every N minutes, optionally within a daily window and on chosen weekdays - the cadences
+// Data 360 offers (a 15-minute batch, an hourly rapid publish 06:00-22:00 on weekdays, a daily ruleset).
+const REPEAT_EVERY = [[15, '15 minutes'], [30, '30 minutes'], [60, '1 hour'], [240, '4 hours'], [360, '6 hours'], [720, '12 hours'], [1440, '1 day'], [10080, '1 week']];
+const REPEAT_DAYS = Object.assign(Object.create(null), { all: null, weekdays: [1, 2, 3, 4, 5], weekend: [0, 6] });
+function renderGanttRepeat(parent, cell) {
+  const rep = cell.get('repeat') || null;
+  const every = Number(rep?.every) || 0;
+  const opts = [{ value: '', label: 'Does not repeat' }, ...REPEAT_EVERY.map(([m, l]) => ({ value: String(m), label: `Every ${l}` }))];
+  if (every && !REPEAT_EVERY.some(([m]) => m === every)) opts.push({ value: String(every), label: repeatLabel({ every }) });
+  const write = (next) => { cell.set('repeat', next && Number(next.every) >= 5 ? next : null); prctx.showProperties(cell); };
+  addSelect(parent, 'Repeat', every ? String(every) : '', opts, (v) => write(v ? { ...(rep || {}), every: Number(v) } : null));
+  if (!every) return;
+  // A daily window, "06:00-22:00" (blank = all day). Committed only when it reads as one; anything else is left alone.
+  addText(parent, 'Between', rep.from && rep.to ? `${rep.from}-${rep.to}` : '', (v) => {
+    const t = String(v || '').trim();
+    if (!t) { const { from, to, ...rest } = rep; cell.set('repeat', rest); return; }
+    const m = /^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/.exec(t);
+    if (!m || +m[1] > 23 || +m[3] > 23 || +m[2] > 59 || +m[4] > 59) return;
+    const p2 = (n) => String(n).padStart(2, '0');
+    cell.set('repeat', { ...cell.get('repeat'), from: `${p2(+m[1])}:${m[2]}`, to: `${p2(+m[3])}:${m[4]}` });
+  }, cell, { placeholder: 'All day, or 06:00-22:00' });
+  const days = Array.isArray(rep.days) ? [...rep.days].map(Number).sort().join(',') : '';
+  const key = !days || days === '0,1,2,3,4,5,6' ? 'all' : days === '1,2,3,4,5' ? 'weekdays' : days === '0,6' ? 'weekend' : 'custom';
+  const dayOpts = [{ value: 'all', label: 'Every day' }, { value: 'weekdays', label: 'Monday to Friday' }, { value: 'weekend', label: 'Saturday and Sunday' }];
+  if (key === 'custom') dayOpts.push({ value: 'custom', label: repeatLabel({ every: 5, days: rep.days }).replace(/^every 5 min, /, '') });
+  addSelect(parent, 'Days', key, dayOpts, (v) => {
+    if (v === 'custom') return;
+    const { days: _d, ...rest } = cell.get('repeat') || {};
+    write(REPEAT_DAYS[v] ? { ...rest, days: REPEAT_DAYS[v] } : rest);
+  });
+}
+
 export function renderGanttMilestoneProps(cell) {
   // Content
   const content = section(prctx.bodyEl, 'Content');
@@ -109,7 +145,7 @@ export function renderGanttMilestoneProps(cell) {
     cell.attr('label/text', v);
     prctx.titleEl.textContent = v || '';
   });
-  prctx.bindLiveGanttDates(cell, [{ prop: 'milestoneDate', handle: addDate(content, 'Date', cell.get('milestoneDate') || '', setGanttDate(cell, 'milestoneDate')) }]);   // item 1: live on drag
+  prctx.bindLiveGanttDates(cell, [{ prop: 'milestoneDate', handle: addDate(content, 'Date', cell.get('milestoneDate') || '', setGanttDate(cell, 'milestoneDate'), timeOpts(cell)) }]);   // item 1: live on drag
 
   // Appearance
   const appearance = section(prctx.bodyEl, 'Appearance');
@@ -128,7 +164,7 @@ export function renderGanttMarkerProps(cell) {
     prctx.titleEl.textContent = v || '';
   });
   // Phase 6: a date snaps the triangle to that column (data-first, like a milestone). Blank = free manual position.
-  prctx.bindLiveGanttDates(cell, [{ prop: 'markerDate', handle: addDate(content, 'Date', cell.get('markerDate') || '', setGanttDate(cell, 'markerDate')) }]);   // item 1: live on drag
+  prctx.bindLiveGanttDates(cell, [{ prop: 'markerDate', handle: addDate(content, 'Date', cell.get('markerDate') || '', setGanttDate(cell, 'markerDate'), timeOpts(cell)) }]);   // item 1: live on drag
 
   // Direction toggle
   const dirRow = document.createElement('div');
@@ -193,7 +229,7 @@ export function renderGanttMarkerProps(cell) {
 
 export function renderGanttTimelineProps(cell) {
   const viewMode = cell.get('viewMode') || 'week';
-  const periodLabel = viewMode === 'day' ? 'days' : viewMode === 'week' ? 'weeks' : 'months';
+  const periodLabel = viewMode === 'hour' ? 'hours' : viewMode === 'day' ? 'days' : viewMode === 'week' ? 'weeks' : 'months';
   // A date or Periods field commits on change, which can fire after this timeline is no longer selected (a blank
   // click clears the selection first). Re-render only while it is, or the panel re-opened empty (review J1-6).
   const rerender = () => { if (getActiveCell() === cell) prctx.showProperties(cell); };
@@ -216,7 +252,7 @@ export function renderGanttTimelineProps(cell) {
   const calcEndDate = (startStr, periods) => axisEndDate(axisOf(startStr, periods)) || '';
   function calcPeriods(startStr, endStr) {
     if (!startStr || !endStr) return null;
-    const s = new Date(startStr + 'T00:00:00');
+    const s = new Date(startStr.slice(0, 10) + 'T00:00:00');   // a start with a time (hour view) counts by its day
     const e = new Date(endStr + 'T00:00:00');
     if (isNaN(s.getTime()) || isNaN(e.getTime()) || e < s) return null;
     const p = periodsThrough(axisOf(startStr), endStr);

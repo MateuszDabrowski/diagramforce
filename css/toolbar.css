@@ -413,6 +413,50 @@
   cursor: not-allowed;
 }
 
+/* ── View menu layout (1.29.0, the action-menu layout of js/menu-layout.js in static markup) ──
+   Tiles for the two actions (Present, Compare), then labelled sections: Canvas (app-wide view preferences) and This
+   diagram (saved with the diagram) as two columns of toggles, and Layout (one-shot actions) as two columns of
+   actions. A section with nothing shown hides itself (display-options.js syncViewMenuSections). */
+.df-toolbar__menu.df-view-menu { padding: 4px; width: max-content; max-width: min(460px, calc(100vw - 16px)); }
+.df-view-menu .df-toolbar__menu-item { border-radius: var(--border-radius-sm); padding: 5px 8px; }
+.df-view-menu__tiles { display: flex; gap: 2px; padding-bottom: 4px; margin-bottom: 2px; border-bottom: 1px solid var(--border-color); }
+.df-view-menu .df-view-menu__tile {
+  flex: 1 1 0;
+  width: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px 6px;
+  text-align: center;
+  font-size: var(--font-size-xs, 11px);
+}
+.df-view-menu__tile .df-toolbar__icon { width: 18px; height: 18px; color: var(--text-muted); }
+.df-view-menu__tile:hover .df-toolbar__icon,
+.df-view-menu__tile:focus-visible .df-toolbar__icon { color: inherit; }
+/* Each section after the first is ruled off, and its heading is a small uppercase caption in the brand blue, icon
+   included, so it never reads as one more toggle (owner, 2026-11-30). */
+.df-view-menu__section + .df-view-menu__section { border-top: 1px solid var(--border-color); margin-top: 4px; }
+.df-view-menu__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 8px 3px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--brand-blue-text);
+}
+.df-view-menu__head svg { flex-shrink: 0; }
+.df-view-menu__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 4px; }
+/* The Gantt week and weekend pickers are cycling buttons with long labels: a row each. */
+.df-view-menu__grid #btn-gantt-week-start,
+.df-view-menu__grid #btn-gantt-weekend-start { grid-column: 1 / -1; }
+@media (max-width: 480px) {
+  .df-view-menu__grid { grid-template-columns: minmax(0, 1fr); }
+}
+
 .df-toolbar__menu-item--icon {
   display: flex;
   align-items: center;

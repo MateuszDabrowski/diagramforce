@@ -15,16 +15,16 @@
 // key is referrer-locked to Drive+Picker, so a copy buys at most quota — never
 // data). They are resolved per-origin below.
 
-import { showToast, showError, buildModal, confirmModal } from '../feedback.js?v=1.28.2';
-import { pctx } from './context.js?v=1.28.2';
-import { driveFileName, driveBackupFileName, isBackupPrefixed, BACKUP_PREFIX, TEMPLATES_DRIVE_NAME, DGF_MIME, PICKER_MIMES, myDiagramsQuery } from './df-format.js?v=1.28.2';
-import { listedFileNotOwned, sourceAccessLost, revisionMoved, upsertCopy, removeCopy, conflictActions, shouldFanOut, sortRevisions, revisionSizeLabel, healDecision, importsToUnflag, sharedSourcePushDecision, importedFileRole, isRecognizedDgfMaster, reconcileTabFileLinks, tabShareRole, sharedMasterDeleteDecision, revisionAuthorLabel, upstreamNoticeDecision, deadCopyDecision, reservedDriveFileIds, saveFailureText, heldSyncText, heldSaveText } from './drive-sync-logic.js?v=1.28.2';
-import { newerHoldVersion } from './json-pipeline.js?v=1.28.2';   // when a load's dropped parts hold a tab's Drive saves
-import { isInSlot, pickerBlockedInSlot, allowPickerInSlotForDev, silentRefreshDelay, shouldAutoConnect, tokenLoginHint, SLOT_PICKER_NOTE, SLOT_OPEN_IN_BROWSER, SLOT_OPEN_WITH_ROUTE } from './host-env.js?v=1.28.2';
-import { countDiagramShapes, compareSemver, escHtml, formatRelativeTime, diffGraphs } from '../util.js?v=1.28.2';
-import { noteError } from '../diagnostics.js?v=1.28.2';
-import { isSessionHalted } from '../tabs/single-window.js?v=1.28.2';
-import { holdUpdateReload } from '../update-reload.js?v=1.28.2';
+import { showToast, showError, buildModal, confirmModal } from '../feedback.js?v=1.29.0';
+import { pctx } from './context.js?v=1.29.0';
+import { driveFileName, driveBackupFileName, isBackupPrefixed, BACKUP_PREFIX, TEMPLATES_DRIVE_NAME, DGF_MIME, PICKER_MIMES, myDiagramsQuery } from './df-format.js?v=1.29.0';
+import { listedFileNotOwned, sourceAccessLost, revisionMoved, upsertCopy, removeCopy, conflictActions, shouldFanOut, sortRevisions, revisionSizeLabel, healDecision, importsToUnflag, sharedSourcePushDecision, importedFileRole, isRecognizedDgfMaster, reconcileTabFileLinks, tabShareRole, sharedMasterDeleteDecision, revisionAuthorLabel, upstreamNoticeDecision, deadCopyDecision, reservedDriveFileIds, saveFailureText, heldSyncText, heldSaveText } from './drive-sync-logic.js?v=1.29.0';
+import { newerHoldVersion } from './json-pipeline.js?v=1.29.0';   // when a load's dropped parts hold a tab's Drive saves
+import { isInSlot, pickerBlockedInSlot, allowPickerInSlotForDev, silentRefreshDelay, shouldAutoConnect, tokenLoginHint, SLOT_PICKER_NOTE, SLOT_OPEN_IN_BROWSER, SLOT_OPEN_WITH_ROUTE } from './host-env.js?v=1.29.0';
+import { countDiagramShapes, compareSemver, escHtml, formatRelativeTime, diffGraphs } from '../util.js?v=1.29.0';
+import { noteError } from '../diagnostics.js?v=1.29.0';
+import { isSessionHalted } from '../tabs/single-window.js?v=1.29.0';
+import { holdUpdateReload } from '../update-reload.js?v=1.29.0';
 
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 // `email` is requested SEPARATELY + lazily (incremental auth) — ONLY the first time someone uses
@@ -428,7 +428,8 @@ function checkAccount(token) {
   _accountCheckedAt = Date.now();
   _accountCheck = (async () => {
     try {
-      const res = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(permissionId,emailAddress)', { headers: { Authorization: 'Bearer ' + token } });
+      // displayName (1.29.0): the author name a new comment carries. Same call, same scope - no extra request.
+      const res = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(permissionId,emailAddress,displayName)', { headers: { Authorization: 'Bearer ' + token } });
       if (!res.ok) { noteError('drive:account-check', new Error(`about ${res.status}`)); return; }
       const user = (await res.json())?.user;
       if (!user || !user.permissionId) return;
@@ -436,6 +437,7 @@ function checkAccount(token) {
       // The Drive account's own address names its Organisation. The `email`-scope token is a separate grant, which
       // Google can give for another signed-in account after a switch (review round 2, S1-6 follow-up).
       if (user.emailAddress) _userEmail = user.emailAddress;
+      _userName = typeof user.displayName === 'string' ? user.displayName.trim() : '';
       let stored = null;
       try { stored = JSON.parse(localStorage.getItem(LS.account) || 'null'); } catch { stored = null; }
       if (!stored || !stored.permissionId) {
@@ -3158,7 +3160,11 @@ let _userEmail = null;
 let _emailAccount = null;   // the Drive account (permissionId) checkAccount last saw: the cached email is that account's
 /** Disconnect, or a token for another account. Kept, the next Organisation share went to the previous account's
  *  company (review round 2, S1-6). */
-function forgetUserEmail() { _userEmail = null; _emailTokenClient = null; }
+function forgetUserEmail() { _userEmail = null; _userName = ''; _emailTokenClient = null; }
+let _userName = '';
+/** The connected Drive account's display name, or '' (not signed in, or not checked yet). Synchronous: a comment's
+ *  author is read at the click that adds it, and waiting on the network there would stall the canvas. */
+export function getDriveUserName() { return isDriveConnected() ? _userName : ''; }
 async function getUserEmail() {
   await _accountCheck;   // a share right after an account switch waits for the new account's address
   if (_userEmail) return _userEmail;

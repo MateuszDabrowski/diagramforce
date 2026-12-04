@@ -4,6 +4,7 @@
   --brand-amber-line: var(--brand-amber);     /* dark mode: thin Gantt lines take the brand amber too (variables.css) */
   --brand-amber-text: var(--brand-amber);     /* dark mode: amber labels read at about 9:1 (variables.css, review R7) */
   --brand-green-text: var(--brand-green);     /* dark mode: the brand green reads as text (variables.css, review R7) */
+  --brand-blue-text: #5B9BE0;                 /* dark mode: menu section captions at 5.3-6.0:1 on the menu surfaces (variables.css) */
 
   /* Cloud-sync status — lighter stops for contrast on the dark toolbar (see variables.css). */
   --sync-error: #F09595;

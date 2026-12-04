@@ -3,40 +3,42 @@
 // notice stays. Licensed under the EUPL 1.2.
 // Initializes all modules in order. JointJS is a global (vendored script tag, assets/vendor/joint.min.js).
 
-import * as theme       from './theme.js?v=1.28.2';
-import * as icons       from './icons.js?v=1.28.2';
-import { getAllStencilSvgs } from './components.js?v=1.28.2';
-import * as shapes      from './shapes.js?v=1.28.2';
-import * as canvas      from './canvas.js?v=1.28.2';
-import * as stencil     from './stencil.js?v=1.28.2';
-import * as selection   from './selection.js?v=1.28.2';
-import * as history     from './history.js?v=1.28.2';
-import * as clipboard   from './clipboard.js?v=1.28.2';
-import * as templates    from './templates.js?v=1.28.2';
-import * as keyboard    from './keyboard.js?v=1.28.2';
-import * as toolbar     from './toolbar.js?v=1.28.2';
-import * as properties  from './properties.js?v=1.28.2';
-import * as persistence from './persistence.js?v=1.28.2';
-import * as tabs        from './tabs.js?v=1.28.2';
-import * as mermaidImport from './mermaid-import.js?v=1.28.2';
-import * as tableView    from './table-view.js?v=1.28.2';
-import * as walkthrough  from './walkthrough.js?v=1.28.2';
-import * as present      from './present.js?v=1.28.2';
-import * as whatsNew     from './whats-new.js?v=1.28.2';
-import * as migrationBridge from './persistence/migration-bridge.js?v=1.28.2';
-import { EMBED, startEmbed } from './embed.js?v=1.28.2';
-import * as singleWindow from './tabs/single-window.js?v=1.28.2';
-import { setBrowserBackupHealthGetter } from './storage-ui.js?v=1.28.2';
-import * as externalImport from './persistence/external-import.js?v=1.28.2';   // 3rd-party postMessage import (open a diagram from another site)
-import * as a11y         from './a11y.js?v=1.28.2';
-import { seedDefaultPalette } from './brand-palette.js?v=1.28.2';
-import { showNewDiagramModal } from './tabs/new-diagram-modal.js?v=1.28.2';   // external-import timeout fallback
-import { installErrorCapture } from './diagnostics.js?v=1.28.2';
-import { holdUpdateReload, isUpdateReloadHeld, releaseLoss, reloadWhenIdle, setUpdateReadyHandler, updateReady } from './update-reload.js?v=1.28.2';
-import { isInSlot } from './persistence/host-env.js?v=1.28.2';
-import { showToast } from './feedback.js?v=1.28.2';
-import { offerAutoLayout } from './toolbar/layout-suggest.js?v=1.28.2';
-import { holdJoinColours } from './tabs/join-colours.js?v=1.28.2';
+import * as theme       from './theme.js?v=1.29.0';
+import * as icons       from './icons.js?v=1.29.0';
+import { getAllStencilSvgs } from './components.js?v=1.29.0';
+import * as shapes      from './shapes.js?v=1.29.0';
+import * as canvas      from './canvas.js?v=1.29.0';
+import * as stencil     from './stencil.js?v=1.29.0';
+import * as selection   from './selection.js?v=1.29.0';
+import * as history     from './history.js?v=1.29.0';
+import * as comments    from './comments.js?v=1.29.0';
+import * as commentsList from './comments-list.js?v=1.29.0';
+import * as clipboard   from './clipboard.js?v=1.29.0';
+import * as templates    from './templates.js?v=1.29.0';
+import * as keyboard    from './keyboard.js?v=1.29.0';
+import * as toolbar     from './toolbar.js?v=1.29.0';
+import * as properties  from './properties.js?v=1.29.0';
+import * as persistence from './persistence.js?v=1.29.0';
+import * as tabs        from './tabs.js?v=1.29.0';
+import * as mermaidImport from './mermaid-import.js?v=1.29.0';
+import * as tableView    from './table-view.js?v=1.29.0';
+import * as walkthrough  from './walkthrough.js?v=1.29.0';
+import * as present      from './present.js?v=1.29.0';
+import * as whatsNew     from './whats-new.js?v=1.29.0';
+import * as migrationBridge from './persistence/migration-bridge.js?v=1.29.0';
+import { EMBED, startEmbed } from './embed.js?v=1.29.0';
+import * as singleWindow from './tabs/single-window.js?v=1.29.0';
+import { setBrowserBackupHealthGetter } from './storage-ui.js?v=1.29.0';
+import * as externalImport from './persistence/external-import.js?v=1.29.0';   // 3rd-party postMessage import (open a diagram from another site)
+import * as a11y         from './a11y.js?v=1.29.0';
+import { seedDefaultPalette } from './brand-palette.js?v=1.29.0';
+import { showNewDiagramModal } from './tabs/new-diagram-modal.js?v=1.29.0';   // external-import timeout fallback
+import { installErrorCapture } from './diagnostics.js?v=1.29.0';
+import { holdUpdateReload, isUpdateReloadHeld, releaseLoss, reloadWhenIdle, setUpdateReadyHandler, updateReady } from './update-reload.js?v=1.29.0';
+import { isInSlot } from './persistence/host-env.js?v=1.29.0';
+import { showToast } from './feedback.js?v=1.29.0';
+import { offerAutoLayout } from './toolbar/layout-suggest.js?v=1.29.0';
+import { holdJoinColours } from './tabs/join-colours.js?v=1.29.0';
 
 // Record uncaught errors, unhandled rejections and console errors in memory for Help > Copy diagnostics. First
 // statement after the imports, so every later failure is caught. Nothing is sent anywhere (js/diagnostics.js).
@@ -106,6 +108,18 @@ async function main() {
   // icon href, or migrating a legacy connector, shows up as a phantom undoable change + marks the tab dirty).
   history.setLoadingGuard(canvas.isLoadingJSON);
   clipboard.init(graph, paper, selection);
+  // Review comments (1.29.0): Notes that point at a shape. The module gets the editor, the selection and the Drive
+  // account's name injected, so it imports neither properties.js nor the Drive layer.
+  comments.init(graph, paper, {
+    editText: properties.editCellText,
+    select: selection.selectOnly,
+    clearSelection: selection.clearSelection,
+    refresh: () => properties.refresh(),
+    selectedIds: () => selection.getSelectedIds(),
+    authorSource: () => persistence.getDriveUserName?.() || '',
+  });
+  commentsList.init(graph);   // the Comments panel (View > All Comments, a comment's right-click menu)
+  selection.onChange((ids) => comments.markSelectionComments(ids));   // a selected shape's comments are marked
 
   // Custom templates library (capture from multi-select, drop from stencil). The 4th arg is the post-insert
   // heal for OFFICIAL templates (compacted saves): the same migrateLinks+migrateNodes the load path runs,

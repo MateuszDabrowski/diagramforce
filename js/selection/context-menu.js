@@ -6,11 +6,14 @@
 // action-provider, style, capture) live here now; selection.js re-exports their setters + copySelectionAsPng
 // so app.js / keyboard.js wiring is unchanged.
 
-import * as clipboard from '../clipboard.js?v=1.28.2';
-import * as history from '../history.js?v=1.28.2';
-import { wireMenuDismiss } from '../menu.js?v=1.28.2';
-import { saveSelectionAsTemplate } from '../templates.js?v=1.28.2';
-import { noteError } from '../diagnostics.js?v=1.28.2';
+import * as clipboard from '../clipboard.js?v=1.29.0';
+import * as history from '../history.js?v=1.29.0';
+import { addComment } from '../comments.js?v=1.29.0';
+import { wireMenuDismiss } from '../menu.js?v=1.29.0';
+import { saveSelectionAsTemplate } from '../templates.js?v=1.29.0';
+import { noteError } from '../diagnostics.js?v=1.29.0';
+import { kbd } from '../keyboard.js?v=1.29.0';
+import { menuBuilder, navigateMenu } from '../menu-layout.js?v=1.29.0';
 
 // ── Injected selection context (wired by selection.init → initContextMenu). Read at CALL time; the
 // selectedIds Set is shared BY REFERENCE with selection.js so the menu sees the live selection. ──
@@ -197,6 +200,8 @@ function autoSizeSelection() {
 // action reads identically wherever it appears; the rest are matching 16-box line glyphs.
 const _ctxSvg = (inner) => `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
 const CTX_ICON = Object.assign(Object.create(null), {
+  comment: _ctxSvg('<path d="M2.5 3.5A1.5 1.5 0 014 2h8a1.5 1.5 0 011.5 1.5v6A1.5 1.5 0 0112 11H7l-3 2.5V11a1.5 1.5 0 01-1.5-1.5z"/>'),
+  resolve: _ctxSvg('<path d="M2.5 3.5A1.5 1.5 0 014 2h8a1.5 1.5 0 011.5 1.5v6A1.5 1.5 0 0112 11H7l-3 2.5V11a1.5 1.5 0 01-1.5-1.5z"/><path d="M5.5 6.5l1.8 1.8L10.5 5"/>'),
   clone: _ctxSvg('<rect x="5" y="5" width="9" height="9" rx="2"/><path d="M3 11H2.5A1.5 1.5 0 011 9.5V2.5A1.5 1.5 0 012.5 1h7A1.5 1.5 0 0111 2.5V3"/>'),
   copy: _ctxSvg('<rect x="4" y="3" width="8" height="11" rx="1.5"/><path d="M6 3V1.8h4V3"/>'),
   copyPng: _ctxSvg('<rect x="2.5" y="3.5" width="11" height="9" rx="1.5"/><circle cx="5.5" cy="6.5" r="1"/><path d="M3 11.5l3-3 2 2 2.5-2.5 2.5 2.5"/>'),
@@ -228,6 +233,21 @@ const CTX_ICON = Object.assign(Object.create(null), {
   ungroup: _ctxSvg('<rect x="2" y="3.5" width="7.5" height="9" rx="1.5" stroke-dasharray="2.2 1.6"/><path d="M8.5 8H14M11.5 5.5L14 8l-2.5 2.5"/>'),
   // Group: a (dashed) container with an arrow entering it — capture the selected shapes into a container.
   group: _ctxSvg('<rect x="6.5" y="3.5" width="7.5" height="9" rx="1.5" stroke-dasharray="2.2 1.6"/><path d="M1.5 8H7M4.5 5.5L7 8l-2.5 2.5"/>'),
+});
+// Section-label icons (1.29.0 menu layout): one per section, the same glyph as the tile of that name where there is one,
+// so an icon keeps one meaning in every menu.
+const SEC_ICON = {
+  select: CTX_ICON.addSel, clone: CTX_ICON.clone, convert: CTX_ICON.convert, comment: CTX_ICON.comment,
+  ends: CTX_ICON.endOneMany, group: CTX_ICON.group, style: CTX_ICON.copyStyle, order: CTX_ICON.front,
+  size: CTX_ICON.autosize, save: CTX_ICON.saveShape,
+};
+// The multi-select wording of the per-shape actions it mirrors across a single-type selection.
+const MULTI_TIP = Object.assign(Object.create(null), {
+  toContainer: 'Turn the selected nodes into containers that hold other shapes.',
+  toIcon: 'Show the selected nodes as icons with their names underneath.',
+  toNode: 'Turn the selected items into node boxes.',
+  front: 'Draw the selected shapes above the shapes they overlap.',
+  back: 'Draw the selected shapes below the shapes they overlap.',
 });
 
 /** Whether a cell participates in any grouping — it either CAPTURED children (a captor) or IS captured
@@ -294,165 +314,143 @@ export function showContextMenu(clientX, clientY, model, opts = {}) {
   const menu = document.createElement('div');
   menu.className = 'df-ctx-menu';
 
-  const addItem = (label, action, { disabled = false, danger = false, icon = '' } = {}) => {
-    const b = document.createElement('button');
-    b.className = 'df-ctx-menu__item' + (danger ? ' df-ctx-menu__item--danger' : '');
-    // Icon (item 18: same glyphs as the properties-pane actions) + label.
-    b.innerHTML = `<span class="df-ctx-menu__icon" aria-hidden="true">${icon}</span><span>${label}</span>`;   // labels are static literals
-    b.disabled = !!disabled;
-    b.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (b.disabled) return;
-      closeContextMenu();
-      action();
-    });
-    menu.appendChild(b);
-  };
-  // Idempotent: never emit a LEADING separator (nothing above it) or a CONSECUTIVE one. Several call sites add
-  // a separator before a group of items that are each individually conditional (e.g. the style block always
-  // seps then may add zero of Copy/Paste style) — without this guard a skipped group leaves a dangling sep that
-  // stacks with the next group's sep into a double spacer. A trailing sep is stripped before the menu shows.
-  const addSep = () => {
-    const last = menu.lastElementChild;
-    if (!last || last.classList.contains('df-ctx-menu__sep')) return;
-    const s = document.createElement('div'); s.className = 'df-ctx-menu__sep'; menu.appendChild(s);
-  };
-  // "Copy as PNG" — raster the current selection to the clipboard (paste into Slack/docs/chat as an image).
-  // Offered for any element selection (single or multi), never a bare link.
-  const addCopyPng = () => { if (_copyAsPng) addItem('Copy as PNG', () => _copyAsPng(getSelectedElements()), { icon: CTX_ICON.copyPng }); };
+  // The shared menu layout (menu-layout.js, 1.29.0): tiles, then labelled sections in one fixed sequence (Select,
+  // Clone, Convert, the item's own, Group, Style, Order, Size, Save), then Delete alone. Every option keeps its full
+  // name as its accessible name, shows a short word inside its section and explains itself in a one-line tooltip.
+  const m = menuBuilder(menu);
+  const run = (fn) => () => { closeContextMenu(); fn(); };
+  // An option from a buildCellActions descriptor: the section shows its short word, the full label names it.
+  const opt = (a, extra) => a && { id: a.id, label: a.short || a.label, name: a.label, tip: a.tip, onSelect: run(a.handler), ...extra };
+  const tile = (a) => opt(a, { icon: CTX_ICON[a?.iconKey] || '' });
 
   if (model) {
-    // Component-specific menu mirroring the properties-pane actions, with the SAME icons. Links: Clone / Reverse
-    // direction / Simplify path. Elements: Clone / Copy / Auto size. "Add to selection" (when a prior selection
-    // exists) lets you build a multi-select via right-clicks. Both end in a danger Delete.
+    const single = selectedIds.size <= 1;
     const prev = (opts.prevSelection || []).filter((id) => id !== model.id);
-    if (prev.length) {
-      // Re-add the previously-selected cells alongside this one → a growing multi-select built by right-clicking.
-      addItem('Add to selection', () => selectMany([...prev, model.id]), { icon: CTX_ICON.addSel });
-      addSep();   // set "Add to selection" apart from the per-shape actions below (#1)
-    }
+    // Re-add the previously-selected cells alongside this one: a growing multi-select built by right-clicking.
+    const addSel = prev.length > 0 && { id: 'addToSelection', label: 'Add to selection', tip: 'Select this together with what you had selected before.', onSelect: run(() => selectMany([...prev, model.id])) };
+    const png = (what) => _copyAsPng && { id: 'png', label: 'As PNG', name: 'Copy as PNG', icon: CTX_ICON.copyPng, tip: `Copy ${what} as an image to paste into a chat or a document (${kbd('Ctrl+C')} copies one too).`, onSelect: run(() => _copyAsPng(getSelectedElements())) };
+    const delKey = ` (${kbd('Delete')})`;
+    let deleteTip = single ? `Delete this shape${delKey}.` : `Delete everything selected${delKey}.`;
+
     if (model.isLink()) {
-      addItem('Clone', () => clipboard.duplicate(), { icon: CTX_ICON.clone });
+      const it = single ? 'this connector' : 'the selected connectors';
+      deleteTip = single ? `Delete this connector${delKey}.` : `Delete everything selected${delKey}.`;
+      m.tiles([
+        { id: 'clone', label: 'Clone', icon: CTX_ICON.clone, tip: `Duplicate ${it} next to the original (${kbd('Ctrl+D')}).`, onSelect: run(() => clipboard.duplicate()) },
+        { id: 'reverse', label: 'Reverse', name: 'Reverse direction', icon: CTX_ICON.reverse, tip: `Swap the start and end of ${it}.`, onSelect: run(reverseSelectedLinks) },
+        { id: 'simplify', label: 'Simplify', name: 'Simplify path', icon: CTX_ICON.simplify, tip: `Remove the manual bends so ${it} routes itself again.`, onSelect: run(simplifySelectedLinks) },
+        // A review comment on the connector itself (1.29.0): its line ends on the connector's middle.
+        single && { id: 'comment', label: 'Comment', name: 'Add comment', icon: CTX_ICON.comment, tip: 'Attach a review comment to this connector.', onSelect: run(() => addComment(model)) },
+      ]);
+      m.section('Select', SEC_ICON.select, [addSel]);
+      // Quick-set the most common ER endings without opening the properties marker pickers (item R1).
       if (_endpointSetter) {
-        // Quick-set the most common ER endings without opening the properties marker pickers (item R1).
-        addSep();
-        addItem('Set to standard', () => applyEndpointPreset('none', 'arrow'), { icon: CTX_ICON.endArrow });
-        addItem('Set to 1:1', () => applyEndpointPreset('one', 'one'), { icon: CTX_ICON.endOneOne });
-        addItem('Set to 1:M', () => applyEndpointPreset('one', 'many'), { icon: CTX_ICON.endOneMany });
-        addItem('Set to M:1', () => applyEndpointPreset('many', 'one'), { icon: CTX_ICON.endManyOne });
+        m.section('Ends', SEC_ICON.ends, [
+          { id: 'endStandard', label: 'Standard', name: 'Set to standard', tip: 'A plain line with an arrow at the end.', onSelect: run(() => applyEndpointPreset('none', 'arrow')) },
+          { id: 'endOneOne', label: '1:1', name: 'Set to 1:1', tip: 'One-to-one: a bar at both ends.', onSelect: run(() => applyEndpointPreset('one', 'one')) },
+          { id: 'endOneMany', label: '1:M', name: 'Set to 1:M', tip: "One-to-many: a bar at the start and a crow's foot at the end.", onSelect: run(() => applyEndpointPreset('one', 'many')) },
+          { id: 'endManyOne', label: 'M:1', name: 'Set to M:1', tip: "Many-to-one: a crow's foot at the start and a bar at the end.", onSelect: run(() => applyEndpointPreset('many', 'one')) },
+        ]);
       }
-      addSep();
-      addItem('Reverse direction', () => reverseSelectedLinks(), { icon: CTX_ICON.reverse });
-      addItem('Simplify path', () => simplifySelectedLinks(), { icon: CTX_ICON.simplify });
-      addSep();   // set Delete apart (item R1)
-    } else if (_actionProvider && selectedIds.size <= 1) {
-      // Single element → mirror the FULL bottom-of-properties action set for this shape (#6): the 3 clone
-      // variants, Copy, Convert(s), Bring to Front / Send to Back, Auto size. Separators between logical groups.
+    } else if (_actionProvider && single) {
+      // Single element: the same actions as the bottom of its properties panel (#6), from buildCellActions.
       const acts = _actionProvider(model) || [];
-      let lastGroup = null;
-      for (const a of acts) {
-        if (lastGroup !== null && a.group !== lastGroup) addSep();
-        lastGroup = a.group;
-        addItem(a.label, a.handler, { icon: CTX_ICON[a.iconKey] || '' });
-        if (a.label === 'Copy') addCopyPng();   // Copy as PNG sits directly under Copy, in the same group (#3)
-      }
-      if (acts.length) addSep();
+      const by = (id) => acts.find((a) => a.id === id);
+      m.tiles([tile(by('clone')), tile(by('copy')), png('this shape'), tile(by('comment') || by('resolve'))]);
+      m.section('Select', SEC_ICON.select, [addSel]);
+      m.section('Clone', SEC_ICON.clone, [opt(by('cloneDangling'), { full: true }), opt(by('cloneConnected'), { full: true })]);
+      m.section('Convert', SEC_ICON.convert, [opt(by('toContainer')), opt(by('toIcon')), opt(by('toNode'))]);
+      // Two lines (owner, 2026-12-02: one line of four made the menu wider than the rest): the thread, then the shape.
+      m.section('Comment', SEC_ICON.comment, [opt(by('reply')), opt(by('allComments')),
+        opt(by('selectTarget'), { br: true }), opt(by('detach'), { br: !by('selectTarget') })]);
+      // Grouping for one element. "N shapes inside" appears on a captor (Zone/Container/...) with un-grouped shapes
+      // sitting inside it (the capture overlay's dashed-halo set): one click embeds them all, like the floating Group
+      // pill. "Ungroup" dissolves a captor's group, or takes a captured shape out of its group.
+      const enclosed = (_captureApi?.isCaptorType?.(model.get('type')) && _captureApi.enclosedShapes)
+        ? (_captureApi.enclosedShapes(model) || []) : [];
+      const n = enclosed.length;
+      const captor = (model.getEmbeddedCells() || []).length > 0;
+      m.section('Group', SEC_ICON.group, [
+        n > 0 && _captureApi?.groupInto && { id: 'groupInside', label: `${n} shape${n === 1 ? '' : 's'} inside`, name: `Group ${n} shape${n === 1 ? '' : 's'} inside`, tip: `Group the ${n === 1 ? 'shape' : `${n} shapes`} sitting inside this one, so ${n === 1 ? 'it moves' : 'they move'} with it.`, onSelect: run(() => _captureApi.groupInto(model, enclosed)) },
+        isGroupedCell(model) && { id: 'ungroup', label: 'Ungroup', tip: captor ? 'Release the shapes in this group, leaving them where they are.' : 'Take this shape out of the group it is in.', onSelect: run(() => ungroupCells([model])) },
+      ]);
+      m.section('Style', SEC_ICON.style, [opt(by('copyStyle')), opt(by('pasteStyle'))]);
+      m.section('Order', SEC_ICON.order, [opt(by('front')), opt(by('back'))]);
+      m.section('Size', SEC_ICON.size, [opt(by('autoSize')), opt(by('matchHeight'))]);
+      m.section('Save', SEC_ICON.save, [opt(by('saveShape'))]);
     } else {
-      // Multi-select: the common whole-selection actions, the two connector clones (selection-wide, offered when the
-      // selection has connectors to clone), PLUS the per-shape actions that make sense uniformly when EVERY selected
-      // element is the same type (Convert, Order), each applied to every element in one undo step (#8). A mixed-type
-      // selection keeps the reduced set. Copy style is offered only for a single-type selection (mixing styles has no
-      // one source); Paste style always applies to all.
+      // Multi-select: the whole-selection actions, the two connector clones (offered when the selection has
+      // connectors to clone), PLUS the per-shape actions that make sense uniformly when EVERY selected element is the
+      // same type (Convert, Order), each applied to every element in one undo step (#8). A mixed-type selection keeps
+      // the reduced set. Copy style needs one coherent source, so only a single-type selection offers it; Paste style
+      // always applies to all.
       const els = getSelectedElements().filter((c) => c.isElement && c.isElement());
       const homogeneous = els.length > 0 && new Set(els.map((c) => c.get('type'))).size === 1;
       const repActs = (homogeneous && _actionProvider) ? (_actionProvider(els[0]) || []) : [];
-      addItem('Clone', () => clipboard.duplicate(), { icon: CTX_ICON.clone });
-      // The connector variants clone the selection as ONE unit, as the multi-select panel does: one shared offset,
-      // links inside the selection rewired clone to clone, every clone selected. Running each element's own clone
-      // put every copy one width right of its original (on its neighbour), copied the links the earlier copies had
-      // just made, and left only the last copy selected (review I8).
-      if (clipboard.countExternalConnectors(els) > 0) {
-        addItem('Clone with Connectors', () => clipboard.cloneSelectionWithMode('dangling'), { icon: CTX_ICON.clone });
-      }
-      if (clipboard.countExternalConnectedConnectors(els) > 0) {
-        addItem('Clone with connected Connectors', () => clipboard.cloneSelectionWithMode('connected'), { icon: CTX_ICON.clone });
-      }
-      // Mirror the convert / order actions across the uniform selection.
-      const multiActs = repActs.filter((a) => ['convert', 'order'].includes(a.group));
-      let lastGroup = 'clone';   // so the first mirrored group gets its separator
-      for (const a of multiActs) {
-        if (lastGroup !== null && a.group !== lastGroup) addSep();
-        lastGroup = a.group;
-        // Capture each element's own handler NOW (before any Convert mutates the graph), then run them all batched.
-        const handlers = els.map((c) => (_actionProvider(c) || []).find((x) => x.label === a.label)?.handler).filter(Boolean);
-        addItem(a.label, () => {
+      // Mirror one per-shape action across the selection. Each element's own handler is captured NOW (before any
+      // Convert mutates the graph), then they all run in one batch.
+      const mirror = (id) => {
+        const a = repActs.find((x) => x.id === id);
+        if (!a) return null;
+        const handlers = els.map((c) => (_actionProvider(c) || []).find((x) => x.id === id)?.handler).filter(Boolean);
+        return opt({ ...a, tip: MULTI_TIP[id] || a.tip, handler: () => {
           history.startBatch();
           try { handlers.forEach((h) => { try { h(); } catch (e) { noteError('menu:action', e); /* one bad cell shouldn't abort the rest */ } }); }
           finally { history.endBatch(); }
-        }, { icon: CTX_ICON[a.iconKey] || '' });
+        } });
+      };
+      m.tiles([
+        { id: 'clone', label: 'Clone', icon: CTX_ICON.clone, tip: `Duplicate the selection, with the connectors between the selected shapes (${kbd('Ctrl+D')}).`, onSelect: run(() => clipboard.duplicate()) },
+        { id: 'copy', label: 'Copy', icon: CTX_ICON.copy, tip: `Copy the selection to paste it here or into another diagram (${kbd('Ctrl+C')}).`, onSelect: run(() => clipboard.copy()) },
+        png('the selection'),
+      ]);
+      // The connector variants clone the selection as ONE unit, as the multi-select panel does: one shared offset,
+      // links inside the selection rewired clone to clone, every clone selected (review I8).
+      m.section('Clone', SEC_ICON.clone, [
+        clipboard.countExternalConnectors(els) > 0 && { id: 'cloneDangling', label: 'With connectors', name: 'Clone with Connectors', full: true, tip: 'Duplicate the selection with its outside connectors, left loose at their far ends.', onSelect: run(() => clipboard.cloneSelectionWithMode('dangling')) },
+        clipboard.countExternalConnectedConnectors(els) > 0 && { id: 'cloneConnected', label: 'With connected connectors', name: 'Clone with connected Connectors', full: true, tip: 'Duplicate the selection with its outside connectors, still attached to the same shapes.', onSelect: run(() => clipboard.cloneSelectionWithMode('connected')) },
+      ]);
+      m.section('Convert', SEC_ICON.convert, ['toContainer', 'toIcon', 'toNode'].map(mirror));
+      // Group: when exactly one selected captor can embed every other selected element, capture them all into it
+      // (stage d), the inverse of a multi-select drag-into-a-container. Ungroup: the role-based ungroup applied to
+      // EVERY selected element in one undo entry. Offered when any element is grouped.
+      const grp = groupTarget(els);
+      m.section('Group', SEC_ICON.group, [
+        grp && { id: 'group', label: 'Group', tip: 'Put the other selected shapes inside the selected container.', onSelect: run(() => groupIntoCaptor(grp.captor, grp.children)) },
+        els.some(isGroupedCell) && { id: 'ungroup', label: 'Ungroup', tip: 'Release the shapes in selected groups, and take selected shapes out of theirs.', onSelect: run(() => ungroupCells(els)) },
+      ]);
+      if (_styleApi) {
+        m.section('Style', SEC_ICON.style, [
+          repActs.some((a) => a.id === 'copyStyle') && { id: 'copyStyle', label: 'Copy', name: 'Copy style', tip: 'Copy the colours of the selected shapes to apply them to others.', onSelect: run(() => _styleApi.copy(els[0])) },
+          _styleApi.has() && { id: 'pasteStyle', label: 'Paste', name: 'Paste style', tip: 'Apply the colours you copied to every selected shape.', onSelect: run(() => _styleApi.paste(els)) },
+        ]);
       }
-      if (multiActs.length) addSep();
-      addItem('Copy', () => clipboard.copy(), { icon: CTX_ICON.copy });
-      addCopyPng();
-      if (_autoSizer) addItem('Auto size', () => autoSizeSelection(), { icon: CTX_ICON.autosize });
+      m.section('Order', SEC_ICON.order, ['front', 'back'].map(mirror));
       // Match Container Height across the SELECTION (the single-container entry does the whole diagram). Needs at
-      // least two selected top-level containers — one lane has nothing to match against, and a nested container
-      // is content rather than a lane.
-      if (_laneMatcher?.isAvailable?.()) {
-        const laneIds = els.filter((c) => c.get('type') === 'sf.Container' && !c.get('parent')).map((c) => c.id);
-        if (laneIds.length >= 2) {
-          addItem(_laneMatcher.label, () => _laneMatcher.run(laneIds), { icon: CTX_ICON.matchHeight });
-        }
-      }
-      // Save as Template — the whole-selection counterpart to single-select "Save Shape": capture every selected
-      // shape + connector as one reusable My Templates block (mirrors the multi-select properties footer button).
-      // Its own separated group, matching where Save Shape sits after Auto size in the single-element menu.
-      addSep();
-      addItem('Save as Template', () => saveSelectionAsTemplate(), { icon: CTX_ICON.saveShape });
-      if (_styleApi && !model.isLink()) {
-        addSep();
-        // Copy style needs ONE coherent source — only when the selection is a single styled type (item 8).
-        if (repActs.some((a) => a.group === 'style')) addItem('Copy style', () => _styleApi.copy(els[0]), { icon: CTX_ICON.copyStyle });
-        if (_styleApi.has()) addItem('Paste style', () => _styleApi.paste(els), { icon: CTX_ICON.pasteStyle });
-      }
-      // Group / Ungroup (multi-select) — the grouping verbs, fenced together under one separator.
-      //  • Group: when exactly one selected captor can embed every other selected element, capture them all
-      //    into it (stage d). The inverse of a multi-select drag-into-a-container, without the drag.
-      //  • Ungroup: the role-based ungroup applied to EVERY selected element in one undo entry — captors
-      //    release their children, captured shapes leave their parent. Offered when any element is grouped.
-      const _grp = groupTarget(els);
-      const _showUngroup = els.some(isGroupedCell);
-      if (_grp || _showUngroup) addSep();                          // fence the grouping verbs from the actions above
-      if (_grp) addItem('Group', () => groupIntoCaptor(_grp.captor, _grp.children), { icon: CTX_ICON.group });
-      if (_showUngroup) addItem('Ungroup', () => ungroupCells(els), { icon: CTX_ICON.ungroup });
-      if (_grp || _showUngroup) addSep();                          // ...and fence the danger Delete below them
+      // least two selected top-level containers: one lane has nothing to match, and a nested container is content.
+      const laneIds = _laneMatcher?.isAvailable?.()
+        ? els.filter((c) => c.get('type') === 'sf.Container' && !c.get('parent')).map((c) => c.id) : [];
+      m.section('Size', SEC_ICON.size, [
+        _autoSizer && { id: 'autoSize', label: 'Auto size', tip: 'Resize every selected shape to fit its content.', onSelect: run(autoSizeSelection) },
+        laneIds.length >= 2 && { id: 'matchHeight', label: 'Match height', name: _laneMatcher.label, tip: 'Give the selected container lanes the same height.', onSelect: run(() => _laneMatcher.run(laneIds)) },
+      ]);
+      // Save as Template: the whole-selection counterpart to the single shape's Save Shape (every selected shape and
+      // connector as one reusable My Templates block, like the multi-select properties footer button).
+      m.section('Save', SEC_ICON.save, [{ id: 'saveTemplate', label: 'Save as template', name: 'Save as Template', tip: 'Keep the selected shapes and connectors as one block in My Templates.', onSelect: run(() => saveSelectionAsTemplate()) }]);
     }
-    // Grouping verbs for a single element (before the danger Delete). "Group N inside" appears on a captor
-    // (Zone/Container/...) that has un-grouped shapes sitting inside it (the capture-overlay's dashed-halo set)
-    // — one click embeds them all, matching the floating Group pill. "Ungroup" (was "Release shapes") dissolves
-    // a captor's group or leaves a group. The action loop above already adds a separator, so these need ONE
-    // separator BELOW to fence off the danger Delete. The multi-select branch offers its own variants.
-    if (!model.isLink() && selectedIds.size <= 1) {
-      const enclosed = (_captureApi?.isCaptorType?.(model.get('type')) && _captureApi.enclosedShapes)
-        ? (_captureApi.enclosedShapes(model) || []) : [];
-      if (enclosed.length && _captureApi?.groupInto) {
-        addItem(`Group ${enclosed.length} shape${enclosed.length === 1 ? '' : 's'} inside`, () => _captureApi.groupInto(model, enclosed), { icon: CTX_ICON.group });
-      }
-      if (isGroupedCell(model)) addItem('Ungroup', () => ungroupCells([model]), { icon: CTX_ICON.ungroup });
-      if (enclosed.length || isGroupedCell(model)) addSep();
-    }
-    addItem('Delete', () => {
+    m.sep();
+    m.end({ id: 'delete', label: 'Delete', icon: CTX_ICON.delete, danger: true, tip: deleteTip, onSelect: run(() => {
       if (navigator.vibrate) navigator.vibrate(30);
       deleteSelected();
-    }, { danger: true, icon: CTX_ICON.delete });
+    }) });
   } else {
-    // Blank canvas — Paste (disabled when the clipboard is empty) + Select all.
-    addItem('Paste', () => clipboard.paste(), { disabled: !clipboard.hasClipboard(), icon: CTX_ICON.paste });
-    addItem('Select all', () => selectAll(), { icon: CTX_ICON.selectAll });
+    // Blank canvas: Paste (disabled when the clipboard is empty) + Select all.
+    m.tiles([
+      { id: 'paste', label: 'Paste', icon: CTX_ICON.paste, disabled: !clipboard.hasClipboard(), tip: `Paste the shapes you copied (${kbd('Ctrl+V')}).`, onSelect: run(() => clipboard.paste()) },
+      { id: 'selectAll', label: 'Select all', icon: CTX_ICON.selectAll, tip: `Select every shape and connector in this diagram (${kbd('Ctrl+A')}).`, onSelect: run(() => selectAll()) },
+    ]);
   }
-
-  // Strip any trailing separator (a group whose items were all conditionally skipped can leave one dangling).
-  while (menu.lastElementChild?.classList.contains('df-ctx-menu__sep')) menu.lastElementChild.remove();
+  m.finish();
 
   document.body.appendChild(menu);
 
@@ -478,32 +476,20 @@ export function showContextMenu(clientX, clientY, model, opts = {}) {
   // Shared dismissal lifecycle (V3): persistent outside-press close + Escape-closes-without-clearing-selection.
   longPressMenuDismiss = wireMenuDismiss(menu, closeContextMenu);
 
-  // Keyboard (review I12): a real menu. Up / Down / Home / End move through the enabled items, also when it was
-  // opened with the mouse, and Left / Right do nothing (all four arrows used to nudge the selection behind it);
-  // Enter / Space press the focused item; Tab closes it; Escape is wireMenuDismiss's. Opened from the keyboard
-  // (`opts.keyboard`), it starts on its first item, and closing it returns focus to where it was opened.
+  // Keyboard (review I12): a real menu. The arrows and Home / End move through the enabled options in reading order
+  // (menu-layout.js navigateMenu), also when it was opened with the mouse, and never nudge the selection behind it;
+  // Enter / Space press the focused option; Tab closes it; Escape is wireMenuDismiss's. Opened from the keyboard
+  // (`opts.keyboard`), it starts on its first option, and closing it returns focus to where it was opened.
   menu.setAttribute('role', 'menu');
-  menu.querySelectorAll('.df-ctx-menu__item').forEach((b) => b.setAttribute('role', 'menuitem'));
-  menu.querySelectorAll('.df-ctx-menu__sep').forEach((s) => s.setAttribute('role', 'separator'));
   menu.addEventListener('contextmenu', (e) => e.preventDefault());   // no browser menu on top of this one
   longPressMenuOpener = document.activeElement;
   longPressMenuKeys = (e) => {
     if (e.target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;   // a field keeps its keys
-    const items = [...menu.querySelectorAll('.df-ctx-menu__item:not(:disabled)')];
-    const i = items.indexOf(document.activeElement);
-    let next;
-    if (e.key === 'ArrowDown') next = items[(i + 1) % items.length];
-    else if (e.key === 'ArrowUp') next = items[i < 0 ? items.length - 1 : (i - 1 + items.length) % items.length];
-    else if (e.key === 'Home') next = items[0];
-    else if (e.key === 'End') next = items[items.length - 1];
-    else if (e.key === 'Tab') { closeContextMenu(); return; }
-    else if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;   // Left / Right: no submenu, but no nudge either
-    e.preventDefault();
-    e.stopPropagation();
-    next?.focus();
+    if (e.key === 'Tab') { closeContextMenu(); return; }
+    navigateMenu(e, menu);
   };
   document.addEventListener('keydown', longPressMenuKeys, true);
-  if (opts.keyboard) menu.querySelector('.df-ctx-menu__item:not(:disabled)')?.focus();
+  if (opts.keyboard) menu.querySelector('[role^="menuitem"]:not(:disabled)')?.focus();
 }
 
 let longPressMenuKeys = null;     // the open menu's capture keydown (arrows / Home / End / Tab)

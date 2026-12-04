@@ -3,17 +3,17 @@
 // (analyzeSequenceLayout / applySequenceAutoLayout). Reads the live graph,
 // paper, and fitContent through the canvas context (cctx); canvas.js is the
 // sole writer and wires cctx.fitContent in init().
-import { cctx } from './context.js?v=1.28.2';
-import { STUB as ROUTER_STUB, PAD as ROUTER_PAD } from './router.js?v=1.28.2';
-import { JOIN_LANE_GAP, assignJoinLanes, joinLaneCounts } from './join-lanes.js?v=1.28.2';
+import { cctx } from './context.js?v=1.29.0';
+import { STUB as ROUTER_STUB, PAD as ROUTER_PAD } from './router.js?v=1.29.0';
+import { JOIN_LANE_GAP, assignJoinLanes, joinLaneCounts } from './join-lanes.js?v=1.29.0';
 // The layered engine, extracted pure (Stage C C2) so it can also drive scoped group interiors (C5).
-import { layoutGraphSubset, detectFlowAxis, planLaneNormalisation, planFlowZoneChains, planFlowZoneRefit, orderLayerColumns, planHubLayout, DATAMODEL_COLUMN_GAP } from './layout-core.js?v=1.28.2';
-import { startBatch, endBatch } from '../history.js?v=1.28.2';
-import { undoableLifelineOp } from './lifeline-undo.js?v=1.28.2';
+import { layoutGraphSubset, detectFlowAxis, planLaneNormalisation, planFlowZoneChains, planFlowZoneRefit, orderLayerColumns, planHubLayout, DATAMODEL_COLUMN_GAP } from './layout-core.js?v=1.29.0';
+import { startBatch, endBatch } from '../history.js?v=1.29.0';
+import { undoableLifelineOp } from './lifeline-undo.js?v=1.29.0';
 // Flow tree layout (S3) — pure, does NOT use the barycentre core (avoids the F7 join defect).
-import { computeFlowLayout } from './flow-layout.js?v=1.28.2';
-import { flowConnectorType } from './link-styles.js?v=1.28.2';
-import { resolveFlowLabelCollisions } from './flow-label-placement.js?v=1.28.2';
+import { computeFlowLayout } from './flow-layout.js?v=1.29.0';
+import { flowConnectorType } from './link-styles.js?v=1.29.0';
+import { resolveFlowLabelCollisions } from './flow-label-placement.js?v=1.29.0';
 
 
 // ── Auto Layout (improved force-directed with tight packing) ─────────
@@ -42,7 +42,9 @@ export function autoLayout(direction, opts = {}) {
   };
   // Nothing to arrange (fewer than two top-level units) returns BEFORE the frame settle below, so a no-op run
   // changes no geometry at all; it only frames the camera (review H2-5).
-  const elements = graph.getElements();
+  // A review comment ON a shape (a Note with comment.for, js/comments.js) sits out: it follows its shape when the shape
+  // moves, so laying it out or parking it in the margin would only fight that. A comment on nothing is a Note again.
+  const elements = graph.getElements().filter((el) => !(el.get('type') === 'sf.Note' && el.get('comment')?.for));
   if (elements.length < 2) { if (elements.length) fitContent(); return 0; }
 
 

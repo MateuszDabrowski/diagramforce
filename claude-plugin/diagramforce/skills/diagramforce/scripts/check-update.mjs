@@ -46,15 +46,17 @@ export function liveVersionFrom(swText) {
 // uploaded under the same name REPLACES the old one in place (measured 2026-11-29), where a same-name skill upload used
 // to fail. Copies from before 1.27.2 still print the old steps. Since 1.28.0 the plugin is also in the owner's own
 // marketplace (github.com/MateuszDabrowski/claude), which updates in place; the plugin cannot tell which way it came,
-// so the message gives both.
+// so the message gives both. The upload leads (owner, 2026-12-01): in the Claude app a marketplace you add yourself is
+// not refreshed on its own, and its update is buried - Plugins > the marketplace at the very bottom > Add > Manage
+// marketplaces > ... > Check for updates, then Update on the plugin.
 export function updateMessage(current, latest) {
   return `ℹ A newer Diagramforce plugin is available: this one is ${current}, the latest is ${latest}. `
-    + 'If you added it from the mateuszdabrowski marketplace: in the Claude app, use Update on the plugin, and if it '
-    + 'stays on this version, remove Diagramforce and add the marketplace MateuszDabrowski/claude again; in Claude Code, run '
-    + '`claude plugin update diagramforce@mateuszdabrowski`. If you uploaded the file, download diagramforce.plugin from '
-    + `${SITE} (the ? Help menu > Diagram with AI > Download plugin), then open Plugins > Add > Upload plugin and choose it: `
-    + 'it replaces the old "diagramforce" plugin. Diagrams made with this version still open fine: the update brings newer '
-    + 'guidance and checks.';
+    + `In the Claude app, download diagramforce.plugin from ${SITE} (the ? Help menu > Diagram with AI > Download plugin), `
+    + 'then open Plugins > Add > Upload plugin and choose it: '
+    + 'it replaces the old "diagramforce" plugin. In Claude Code, run `claude plugin update diagramforce@mateuszdabrowski`. '
+    + 'If you added the mateuszdabrowski marketplace in the Claude app, it updates from Plugins, the marketplace at the very '
+    + 'bottom, Add > Manage marketplaces, ... > Check for updates, then Update on Diagramforce. Diagrams made with this '
+    + 'version still open fine: the update brings newer guidance and checks.';
 }
 
 /** { current, latest, newer, message } from the live site, or null when it could not be read. Never throws. */

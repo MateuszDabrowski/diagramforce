@@ -1,7 +1,70 @@
 // Gantt-chart shapes (GanttTask/Milestone/Marker/Timeline/Group) (CLEANUP S3). registerGantt() is called by shapes.js register(); it defines the block's
 // JointJS shapes/views. Reads the shared leaves (ports/markdown-fo/fields/context) + app modules; never the facade.
 
-import { GANTT_SUMMARY_GROUP_H, GANTT_SUMMARY_MARKER_H, applyGanttGeometry, applyGanttGroupGeometry, applyGanttMarkerGeometry, applyGanttMilestoneGeometry, dateToLocalX, ganttGroupSummary, ganttHeaderH, ganttRowLayout, ganttSummaryLaneH, ganttTaskListWidth, ganttTimelineFor, layoutTimelineTasks, recolorGroupTasks } from '../gantt-layout.js?v=1.28.2';
+import { GANTT_SUMMARY_GROUP_H, GANTT_SUMMARY_MARKER_H, applyGanttGeometry, applyGanttGroupGeometry, applyGanttMarkerGeometry, applyGanttMilestoneGeometry, dateToLocalX, ganttGroupSummary, ganttHeaderH, ganttRepeatSegments, ganttRowLayout, ganttSummaryLaneH, ganttTaskListWidth, ganttTimelineFor, layoutTimelineTasks, recolorGroupTasks } from '../gantt-layout.js?v=1.29.0';
+
+const GANTT_SLIVER_W = 40;   // a bar narrower than this shows three letters of its label at most (owner, 2026-12-03)
+
+// ── Elements dated before the axis ────────────────────────────────────────────────────────────────────────────────
+// An element dated before its timeline's axis start (a JSON load, a Start Date moved later) was drawn left of the axis,
+// over the row names and past the frame, in every view (2026-12-03). The axis is a window that moves only to a date
+// someone types (growTimelineToFitDates, review L5), so the views cut at the axis edge and the data stays as it is. A
+// bar is cut at the edge and marked with a "◀" (it starts earlier), its label moved after the mark; a bar that ends
+// before the edge keeps only the mark, at the edge, to click. A milestone or Day Marker before the edge is hidden, as
+// the Timeline Summary lane already skips one.
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const EARLY_CUE_W = 14;   // the mark's slot: a 6 px triangle 4 px in from the edge, then a gap before the label
+/** How far right of the element's left side its timeline's axis begins (px). 0 or less: the element is on the axis. */
+function axisCut(model) {
+  const tl = ganttTimelineFor(model);
+  return tl ? Math.round((tl.position().x + ganttTaskListWidth(tl) - model.position().x) * 10) / 10 : 0;
+}
+const ownChild = (view, cls) => [...view.el.children].find((c) => c.classList?.contains(cls)) || null;
+/** Cut a bar-like view at the axis edge (a clip in its own coordinates, so a drag moves it along). Returns the cut,
+ *  0 when nothing is cut; pass `cut` 0 to clear it. A full render rebuilds the element's children, so the clip is
+ *  recreated when missing. */
+function clipViewToAxis(view, cut = axisCut(view.model)) {
+  let clip = ownChild(view, 'df-gantt-axis-clip');
+  if (!(cut > 0.5)) {
+    clip?.remove();
+    view.el.removeAttribute('clip-path');
+    return 0;
+  }
+  if (!clip) {
+    clip = document.createElementNS(SVG_NS, 'clipPath');
+    clip.setAttribute('class', 'df-gantt-axis-clip');
+    clip.setAttribute('id', `df-axis-clip-${view.cid}`);
+    clip.appendChild(document.createElementNS(SVG_NS, 'rect'));
+    view.el.appendChild(clip);
+  }
+  // Everything right of the edge stays: a label or a percentage can overhang the bar's own box.
+  const r = clip.firstChild;
+  r.setAttribute('x', String(cut)); r.setAttribute('y', '-10000');
+  r.setAttribute('width', '100000'); r.setAttribute('height', '20000');
+  view.el.setAttribute('clip-path', `url(#${clip.id})`);
+  return cut;
+}
+/** Shorten a one-line label in place, with an ellipsis, to `avail` px (the label's own wrap was measured for the
+ *  whole bar). Starts from the full text every time, so a drag that widens the visible part gets letters back. */
+function fitLabelText(textEl, full, avail) {
+  const span = textEl.querySelector('tspan') || textEl;
+  span.textContent = full;
+  if (!(avail > 0)) { span.textContent = ''; return; }
+  if (!(textEl.getComputedTextLength() > avail)) return;   // fits, or not laid out (0): leave it whole
+  let lo = 0, hi = full.length;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    span.textContent = `${full.slice(0, mid).trimEnd()}…`;
+    if (textEl.getComputedTextLength() <= avail) lo = mid; else hi = mid - 1;
+  }
+  span.textContent = lo ? `${full.slice(0, lo).trimEnd()}…` : '';
+}
+/** Hide a point (milestone, Day Marker) whose centre is before the axis edge. */
+function hideBeforeAxis(view) {
+  const early = axisCut(view.model) > view.model.size().width / 2 + 0.5;
+  if (early) view.el.setAttribute('visibility', 'hidden');
+  else view.el.removeAttribute('visibility');
+}
 
 export function registerGantt() {
   // --- GanttTask ---
@@ -18,6 +81,7 @@ export function registerGantt() {
       endDate: '',
       assignee: '',
       groupId: null,          // 4.5b: id of the timeline group this bar belongs to, or null = ungrouped
+      repeat: null,           // 1.29.0: { every: minutes, from?: 'HH:MM', to?: 'HH:MM', days?: [0-6] } - later runs drawn
       attrs: {
         body: {
           width: 'calc(w)',
@@ -103,8 +167,15 @@ export function registerGantt() {
   joint.shapes.sf.GanttTaskView = joint.dia.ElementView.extend({
     initialize() {
       joint.dia.ElementView.prototype.initialize.apply(this, arguments);
-      this.listenTo(this.model, 'change:progress', () => this._updateProgress());
+      // change:size too: a sliver's colour depends on the width, and a load-path resize after the first render did not
+      // reach update(), so a bar narrowed to a sliver kept the card fill until something else re-rendered it.
+      this.listenTo(this.model, 'change:progress change:size', () => this._updateProgress());
+      // A repeating bar (1.29.0) draws its later runs; they follow its dates, its size and the repeat itself.
+      this.listenTo(this.model, 'change:repeat', () => { this._updateProgress(); this._renderRepeats(); });
+      this.listenTo(this.model, 'change:startDate change:endDate change:size', () => this._renderRepeats());
       this.listenTo(this.model, 'change:assignee change:showAssignee change:showProgress', () => this._updateDisplay());
+      // A move (a drag, the axis re-laid after its Start Date changed) can take the bar across the axis edge.
+      this.listenTo(this.model, 'change:position', () => this._clipToAxis());
       // Dates are the source of truth: editing start/end re-derives the bar's x + width on the timeline (gantt-scale).
       this.listenTo(this.model, 'change:startDate change:endDate', () => applyGanttGeometry(this.model));
       // Issue 6: a task's bar colour follows its GROUP — when it joins/changes a group (drop / drag / editor), recolour
@@ -122,6 +193,36 @@ export function registerGantt() {
       joint.dia.ElementView.prototype.update.apply(this, arguments);
       this._updateProgress();
       this._updateDisplay();
+      this._renderRepeats();
+    },
+    // The later runs of a repeating bar (`repeat`, 1.29.0), drawn behind the bar in its own coordinates, in its colour.
+    // A band (runs merged because they would touch: a 15-minute batch) is drawn lighter with an outline. Recreated on
+    // every update: a full render rebuilds the element's children.
+    _renderRepeats() {
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+      let g = [...this.el.children].find((c) => c.classList?.contains('df-gantt-repeats')) || null;
+      const segs = ganttRepeatSegments(this.model);
+      if (!segs.length) { g?.remove(); return; }
+      if (!g) {
+        g = document.createElementNS(SVG_NS, 'g');
+        g.setAttribute('class', 'df-gantt-repeats');
+        this.el.insertBefore(g, this.el.firstChild);
+      }
+      g.textContent = '';
+      const h = this.model.size().height;
+      const color = this.model.attr('progressBar/fill') || '#1D73C9';
+      for (const sg of segs) {
+        const r = document.createElementNS(SVG_NS, 'rect');
+        r.setAttribute('x', String(Math.round(sg.x * 10) / 10));
+        r.setAttribute('y', '0');
+        r.setAttribute('width', String(Math.max(2, Math.round(sg.w * 10) / 10)));
+        r.setAttribute('height', String(h));
+        r.setAttribute('rx', '3');
+        r.setAttribute('fill', color);
+        if (sg.n > 1) { r.setAttribute('fill-opacity', '0.4'); r.setAttribute('stroke', color); r.setAttribute('stroke-width', '1'); }
+        r.setAttribute('data-runs', String(sg.n));
+        g.appendChild(r);
+      }
     },
     _updateDisplay() {
       // Delegate to _updateProgress which handles all text, colors, and visibility
@@ -131,11 +232,6 @@ export function registerGantt() {
       const model = this.model;
       const progress = Math.max(0, Math.min(100, model.get('progress') || 0));
       const { width } = model.size();
-      const barWidth = Math.round(width * progress / 100);
-      model.attr('progressBar/width', barWidth, { silent: true });
-
-      const showProgress = model.get('showProgress') !== false;
-      model.attr('percentLabel/text', showProgress && progress > 0 ? `${progress}%` : '', { silent: true });
 
       // Only override body fill if the user hasn't set a custom background color.
       // Custom means anything other than the two auto-managed values.
@@ -148,10 +244,22 @@ export function registerGantt() {
       } else {
         bodyFill = currentFill;
       }
+      // A SLIVER (narrower than its label can use: a 15-minute run in hour view, a 0-day task in week view) draws in its
+      // own colour, or an empty card-coloured sliver vanished on the row (owner, 2026-12-03). The progress bar draws it,
+      // full width: a derived attr every redraw applies (a fill set on the drawing alone was lost when a bar outside
+      // the viewport was drawn later from the model), and the body keeps its fill, so a bar that widens is normal again.
+      // A repeating bar draws in its colour too, so its first run matches the runs drawn after it.
+      const repeating = Number(model.get('repeat')?.every) >= 5;
+      const sliver = isDefaultFill && (width < GANTT_SLIVER_W || repeating);
+      const barWidth = sliver ? width : Math.round(width * progress / 100);
+      model.attr('progressBar/width', barWidth, { silent: true });
+
+      const showProgress = model.get('showProgress') !== false;
+      model.attr('percentLabel/text', showProgress && progress > 0 ? `${progress}%` : '', { silent: true });
 
       // Text color: respect user override, otherwise auto-compute from progress
       const userTextColor = model.get('userTextColor');
-      const labelColor = userTextColor || (progress > 0 ? '#FFFFFF' : 'var(--node-text)');
+      const labelColor = userTextColor || (progress > 0 || sliver ? '#FFFFFF' : 'var(--node-text)');
       const pctColor = userTextColor || (progress > 0 ? '#FFFFFF' : 'var(--text-secondary)');
       const assigneeColor = userTextColor || (progress > 0 ? '#FFFFFF' : 'var(--text-secondary)');
       model.attr('label/fill', labelColor, { silent: true });
@@ -180,6 +288,49 @@ export function registerGantt() {
         assigneeEl.textContent = showAssignee ? assignee : '';
         assigneeEl.setAttribute('fill', assigneeColor);
       }
+      this._clipToAxis();
+    },
+    // Dated before the axis: cut at the edge, with the "◀" mark (see clipViewToAxis). Drawn on the DOM only, so the saved
+    // label stays at its own x; every redraw of the attrs passes through update() and comes back here.
+    _clipToAxis() {
+      const model = this.model;
+      const { width: w, height: h } = model.size();
+      const cut = clipViewToAxis(this);
+      const labelEl = this.el.querySelector('[joint-selector="label"]');
+      const labelX = model.attr('label/x') ?? 8;
+      if (labelEl) labelEl.setAttribute('x', String(cut && cut < w ? cut + EARLY_CUE_W : labelX));
+      // The label starts after the mark, so it gets the room left after it (the label's own 8 px each side). JointJS
+      // caches the text it drew and skips a redraw it thinks changes nothing, so the view keeps that text itself and
+      // puts it back when the bar is on the axis again.
+      const span = labelEl && (labelEl.querySelector('tspan') || labelEl);
+      if (span && cut && cut < w) {
+        if (span.textContent !== this._labelShort) this._labelWhole = span.textContent;   // a fresh JointJS drawing
+        fitLabelText(labelEl, String(model.attr('label/text') ?? ''), w - cut - EARLY_CUE_W - 8);
+        this._labelShort = span.textContent;
+      } else if (this._labelShort != null) {
+        if (span && span.textContent === this._labelShort) span.textContent = this._labelWhole ?? '';
+        this._labelShort = null;
+      }
+      let cue = ownChild(this, 'df-gantt-early');
+      if (!cut) { cue?.remove(); return; }
+      if (!cue) {
+        cue = document.createElementNS(SVG_NS, 'g');
+        cue.setAttribute('class', 'df-gantt-early');
+        const hit = document.createElementNS(SVG_NS, 'rect');   // a bar left wholly before the axis is clicked here
+        hit.setAttribute('fill', 'transparent');
+        // No native <title>: it is not a usable canvas tooltip (limits/gotchas-rendering.md); the panel shows the dates.
+        cue.append(hit, document.createElementNS(SVG_NS, 'path'));
+        this.el.appendChild(cue);
+      }
+      const [hit, mark] = cue.children;
+      const colour = model.attr('progressBar/fill') || '#1D73C9';
+      // On the bar's own fill (progress, a sliver, a repeat) the mark is white; on the card or past the bar, the colour.
+      const filled = cut < w && Number(model.attr('progressBar/width')) >= cut + EARLY_CUE_W;
+      const cx = cut + 4, cy = h / 2;
+      hit.setAttribute('x', String(cut)); hit.setAttribute('y', '0');
+      hit.setAttribute('width', String(EARLY_CUE_W)); hit.setAttribute('height', String(h));
+      mark.setAttribute('d', `M ${cx + 6} ${cy - 5} L ${cx} ${cy} L ${cx + 6} ${cy + 5} Z`);
+      mark.setAttribute('fill', filled ? '#FFFFFF' : colour);
     },
   });
 
@@ -259,6 +410,11 @@ export function registerGantt() {
         applyGanttMilestoneGeometry(this.model);
         this.model.attr('dateLabel/text', fmtGanttDate(this.model.get('milestoneDate')));
       });
+      this.listenTo(this.model, 'change:position change:size', () => hideBeforeAxis(this));
+    },
+    update() {
+      joint.dia.ElementView.prototype.update.apply(this, arguments);
+      hideBeforeAxis(this);
     },
   });
 
@@ -347,6 +503,11 @@ export function registerGantt() {
       const sync = () => { applyGanttMarkerGeometry(this.model); this.model.attr('dateLabel/text', fmtGanttDate(this.model.get('markerDate'))); };
       this.listenTo(this.model, 'change:markerDate', sync);
       this.model.attr('dateLabel/text', fmtGanttDate(this.model.get('markerDate')), { silent: true });
+      this.listenTo(this.model, 'change:position change:size', () => hideBeforeAxis(this));
+    },
+    update() {
+      joint.dia.ElementView.prototype.update.apply(this, arguments);
+      hideBeforeAxis(this);
     },
   });
 
@@ -362,7 +523,7 @@ export function registerGantt() {
       startDate: '',          // YYYY-MM-DD format
       endDate: '',            // YYYY-MM-DD format (auto-calculated or manual)
       todayDate: '',          // Phase 6: YYYY-MM-DD — draws a full-height "today" line at this date's column
-      viewMode: 'week',       // 'day', 'week' or 'month'
+      viewMode: 'week',       // 'hour' (1.29.0), 'day', 'week' or 'month'
       numPeriods: 12,         // number of columns to show
       tasks: [],              // LEGACY (pre-4.5b): array of { id, type:'group'|'task', label, groupId?, color? }
       groups: [],             // 4.5b: [{ id, label, color, order }] group header rows; bars reference one via groupId
@@ -441,7 +602,7 @@ export function registerGantt() {
         requestAnimationFrame(() => { this._panelRaf = false; this._renderColumns(); });
       };
       if (this.model.graph) {
-        this.listenTo(this.model.graph, 'add remove change:parent change:order change:taskLabel change:groupId change:markerDate change:milestoneDate change:progress change:startDate change:endDate', (cell) => {
+        this.listenTo(this.model.graph, 'add remove change:parent change:order change:taskLabel change:groupId change:markerDate change:milestoneDate change:progress change:startDate change:endDate change:repeat', (cell) => {
           const ct = cell?.get?.('type');
           // Re-draw on a task change (panel rows + group summary bars react to dates/progress) OR a marker/
           // milestone change (the event lines + glyph columns + the Timeline Summary lane).
@@ -527,8 +688,11 @@ export function registerGantt() {
       if (!colGroup) return;
       colGroup.innerHTML = '';
 
-      const start = startStr ? new Date(startStr + 'T00:00:00') : new Date();
+      // A start may carry a time (hour view, 1.29.0): the hour axis begins at its hour, every other view at midnight.
+      const start = startStr ? new Date(startStr.includes('T') ? startStr : startStr + 'T00:00:00') : new Date();
       if (isNaN(start.getTime())) return;
+      if (viewMode === 'hour') start.setMinutes(0, 0, 0);
+      else start.setHours(0, 0, 0, 0);
 
       // Snap start to the configured first-day-of-week (week view) or 1st of month (month view)
       if (viewMode === 'week') {
@@ -575,7 +739,37 @@ export function registerGantt() {
       // Offset X for task list panel
       const oX = taskListWidth;
 
-      if (viewMode === 'day') {
+      if (viewMode === 'hour') {
+        // Hour view (1.29.0): top row = days, bottom row = hours, a firmer line at each midnight. Hours are counted on
+        // the wall clock from the start (the axis engine's arithmetic), so a clock change shows no doubled or missing
+        // hour label. Labels thin out as the columns narrow.
+        const DAYS_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+        const h0 = start.getHours();
+        const dayOf = (k) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + k);
+        const spans = [];
+        for (let i = 0; i < numPeriods; i++) {
+          const k = Math.floor((h0 + i) / 24);
+          if (!spans.length || spans[spans.length - 1].k !== k) spans.push({ k, startX: oX + i * colW });
+        }
+        spans.forEach((sp, i) => {
+          sp.endX = i + 1 < spans.length ? spans[i + 1].startX : width;
+          const spanW = sp.endX - sp.startX;
+          const d = dayOf(sp.k);
+          if (i % 2 === 1) colGroup.appendChild(mkRect(sp.startX, 0, spanW, topH, 'var(--stencil-item-hover)'));
+          if (sp.startX > oX) colGroup.appendChild(mkLine(sp.startX, 0, sp.startX, height, '0.6'));
+          const label = spanW > 90 ? `${DAYS_SHORT[d.getDay()]} ${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}` : spanW > 44 ? `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}` : '';
+          if (label) colGroup.appendChild(mkText(sp.startX + spanW / 2, topH / 2, label, '11', '700', 'var(--text-primary)'));
+        });
+        const every = colW >= 18 ? 1 : colW >= 9 ? 3 : 6;
+        for (let i = 0; i < numPeriods; i++) {
+          const hour = (h0 + i) % 24;
+          const x = oX + i * colW;
+          if (i > 0 && hour !== 0) colGroup.appendChild(mkLine(x, topH, x, height, '0.3'));
+          if (hour % every) continue;
+          const label = colW >= 34 ? `${String(hour).padStart(2, '0')}:00` : String(hour).padStart(2, '0');
+          colGroup.appendChild(mkText(x + (every === 1 ? colW / 2 : 0), topH + botH / 2, label, '9', '500', 'var(--text-secondary)'));
+        }
+      } else if (viewMode === 'day') {
         // Day view: top row = weeks/months, bottom row = individual dates
         const DAYS_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
         const days = [];
@@ -998,6 +1192,20 @@ export function registerGantt() {
           if (cell && cell.get && cell.get('type') === 'sf.GanttTask') reSpan();
         });
       }
+      this.listenTo(this.model, 'change:position change:size change:groupId', () => this._clipToAxis());
+    },
+    update() {
+      joint.dia.ElementView.prototype.update.apply(this, arguments);
+      this._clipToAxis();
+    },
+    // A linked phase spans its tasks, so a task dated before the axis took it over the row names too: cut it at the edge
+    // and start its label there. An unlinked phase sits where its author put it and is left alone.
+    _clipToAxis() {
+      const linked = !!this.model.get('groupId');
+      const cut = clipViewToAxis(this, linked ? undefined : 0);
+      const labelEl = this.el.querySelector('[joint-selector="label"]');
+      const labelX = this.model.attr('label/x') ?? 4;
+      if (labelEl) labelEl.setAttribute('x', String(cut && cut < this.model.size().width ? cut + 4 : labelX));
     },
   });
 

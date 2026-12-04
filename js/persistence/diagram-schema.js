@@ -189,7 +189,9 @@ const isLink = (c) => c && typeof c === 'object' && c.source != null && c.target
 // df.Venn (1.27.0). The join names mirror js/venn-model.js JOINS: this leaf imports nothing, so
 // dev/tests/venn-model.test.js holds the two lists equal. A wrong value draws (the view falls back), so these warn.
 export const VENN_JOIN_TYPES = ['inner', 'left', 'right', 'full', 'leftExcluding', 'rightExcluding', 'fullExcluding'];
-const VENN_REGION_KEYS = Object.assign(Object.create(null), { 2: ['A', 'B', 'AB'], 3: ['A', 'B', 'C', 'AB', 'AC', 'BC', 'ABC'] });
+const VENN_REGION_KEYS = Object.assign(Object.create(null), { 2: ['A', 'B', 'AB'], 3: ['A', 'B', 'C', 'AB', 'AC', 'BC', 'ABC'],
+  4: ['A', 'B', 'C', 'D', 'AB', 'AC', 'AD', 'BC', 'BD', 'CD', 'ABC', 'ABD', 'ACD', 'BCD', 'ABCD'] });
+const VENN_LETTERS = 'ABCD';
 /** The marker (`**` or `~~`) that is balanced across a text but not within one of its lines, else null. Markers pair
  *  within a line everywhere in the app (js/markdown.js, the Venn labels), so such a pair is printed literally: the
  *  usual cause is one pair around two lines, "**SALESFORCE\nIMPORT**", which validated clean and drew its asterisks
@@ -236,8 +238,8 @@ function vennWarnings(c) {
   const out = [];
   const at = `df.Venn "${c.id ?? '?'}"`;
   const sets = Array.isArray(c.sets) ? c.sets : null;
-  if (!sets || sets.length < 2 || sets.length > 3) out.push(`${at} needs \`sets\` with 2 or 3 entries ({label, color}) - it draws 2 default sets.`);
-  const n = sets && sets.length >= 3 ? 3 : 2;
+  if (!sets || sets.length < 2 || sets.length > 4) out.push(`${at} needs \`sets\` with 2 to 4 entries ({label, color}) - it draws ${sets && sets.length > 4 ? 'the first 4' : '2 default sets'}.`);
+  const n = sets ? Math.max(2, Math.min(4, sets.length)) : 2;
   if (c.vennMode != null && c.vennMode !== 'join' && c.vennMode !== 'overlaps') out.push(`${at}: \`vennMode\` is "join" or "overlaps" (or omit it: joins imply "join") - it falls back to that rule.`);
   const joins = c.joins == null ? [] : c.joins;
   const mode = c.vennMode === 'join' || c.vennMode === 'overlaps' ? c.vennMode : (Array.isArray(joins) && joins.some(Boolean) ? 'join' : 'overlaps');
@@ -248,6 +250,33 @@ function vennWarnings(c) {
     if (joins.length > n - 1) out.push(`${at}: ${n} sets take ${n - 1} join(s), one per pair read left to right; the extra ${joins.length - (n - 1)} is ignored.`);
   }
   if (mode === 'join' && !(Array.isArray(joins) && joins[0])) out.push(`${at}: \`vennMode: "join"\` with no first join fills nothing - set \`joins\`, e.g. ["left"].`);
+  // 1.29.0 (Fill from SQL): what each join's ON needs, and the WHERE as conditions over tables, by letter.
+  const letterWarn = (where, v, max) => {
+    if (v == null || v === '') return;
+    if (typeof v !== 'string' || ![...v].every((l) => VENN_LETTERS.slice(0, max).includes(l))) {
+      out.push(`${at}: ${where} ${JSON.stringify(v)} is not letters of the tables (${VENN_LETTERS.slice(0, max).split('').join(', ')}).`);
+    }
+  };
+  if (c.joinOn != null) {
+    if (!Array.isArray(c.joinOn)) out.push(`${at}: \`joinOn\` must be an array, one string of letters per join.`);
+    else c.joinOn.slice(0, n - 1).forEach((v, j) => letterWarn(`joinOn[${j}] (the earlier tables join ${j + 1}'s ON needs)`, v, j + 1));
+  }
+  if (c.where != null) {
+    if (!Array.isArray(c.where)) out.push(`${at}: \`where\` must be an array of conditions, one per condition joined by AND.`);
+    else {
+      if (mode !== 'join' && c.where.length) out.push(`${at}: \`where\` is drawn only in a join - set \`vennMode: "join"\`.`);
+      c.where.forEach((w, k) => {
+        const label = `where[${k}]`;
+        if (!w || typeof w !== 'object' || Array.isArray(w)) { out.push(`${at}: ${label} must be an object ({text, needs, without, anyOf, filters}).`); return; }
+        letterWarn(`${label}.needs`, w.needs, n); letterWarn(`${label}.without`, w.without, n); letterWarn(`${label}.filters`, w.filters, n);
+        if (w.anyOf != null) {
+          if (!Array.isArray(w.anyOf)) out.push(`${at}: ${label}.anyOf must be an array of {needs, without}.`);
+          else w.anyOf.forEach((a, i) => { letterWarn(`${label}.anyOf[${i}].needs`, a && a.needs, n); letterWarn(`${label}.anyOf[${i}].without`, a && a.without, n); });
+        }
+        if (!w.text && !w.needs && !w.without && !w.anyOf && !w.filters) out.push(`${at}: ${label} has no \`text\` and no reading - it draws nothing.`);
+      });
+    }
+  }
   if (c.sharedCentre === false && !(n === 3 && mode === 'overlaps')) out.push(`${at}: \`sharedCentre: false\` applies to three sets showing overlaps (a join draws circles, which always share a centre) - ignored.`);
   const openCentre = c.sharedCentre === false && n === 3 && mode === 'overlaps';
   if (c.regions != null && (typeof c.regions !== 'object' || Array.isArray(c.regions))) {
@@ -311,6 +340,20 @@ export function validateDiagram(diagram) {
     }
     if (ct === 'df.Venn') warnings.push(...vennWarnings(c));
     warnings.push(...markdownWarnings(c, ct));
+  }
+
+  // A review comment (1.29.0): a Note whose `comment` names the shape it is on. A comment on a missing shape loads, but
+  // draws no line - say so rather than leave the reader wondering what it was about.
+  for (const c of cells) {
+    if (c?.type !== 'sf.Note' || c.comment == null) continue;
+    if (typeof c.comment !== 'object' || Array.isArray(c.comment)) { warnings.push(`Note "${c.id}": \`comment\` must be an object ({ for, author, createdAt, resolved, hidden }).`); continue; }
+    const t = c.comment.for;
+    if (t != null && !ids.has(t)) warnings.push(`Note "${c.id}" is a comment on "${t}", which is not in the diagram - it draws no line.`);
+    // Replies (1.29.0): a list of { author, createdAt, text }, drawn under the comment's text.
+    const r = c.comment.replies;
+    if (r != null && (!Array.isArray(r) || r.some((x) => !x || typeof x !== 'object' || typeof x.text !== 'string'))) {
+      warnings.push(`Note "${c.id}": \`comment.replies\` must be a list of { author, createdAt, text }, each with its text.`);
+    }
   }
 
   // Second pass: dangling links (the loader drops a link whose source/target id isn't present).
