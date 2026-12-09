@@ -11,7 +11,8 @@
 // and embedding's auto-fit reacts to the resulting change events — so the drop must settle first.
 // Reads cctx.graph/paper; imports the pure Gantt geometry helpers from gantt-layout.js.
 
-import { deriveGanttDates, deriveGanttMove, deriveGanttMilestoneDate, deriveGanttMarkerDate, resequenceGanttOrders, ganttTimelineFor, snapGanttX, snapGanttRowCentreY, ganttDropTarget, growTimelineToFitDates } from '../gantt-layout.js?v=1.29.2';
+import { isRelativeAxis, relativeDay, relativeEndDay } from '../gantt-scale.js?v=1.30.0';
+import { deriveGanttDates, deriveGanttMove, deriveGanttMilestoneDate, deriveGanttMarkerDate, resequenceGanttOrders, ganttTimelineFor, snapGanttX, snapGanttRowCentreY, ganttDropTarget, growTimelineToFitDates, ganttAxisOf } from '../gantt-layout.js?v=1.30.0';
 
 export function registerGanttDrag(cctx) {
   const { graph, paper } = cctx;
@@ -56,7 +57,11 @@ export function registerGanttDrag(cctx) {
   const drawGanttDragDates = (bar, start, end) => {
     const layer = ganttDropLayer();
     const cx = bar.position().x + bar.size().width / 2, ty = bar.position().y - 8;
-    const text = `${fmtGD(start)} – ${fmtGD(end)}`;
+    // A relative axis (1.30.0) counts days: "Day 3 – Day 5", the bar's last day (its endDate is the edge after it).
+    const ax = ganttAxisOf(bar);
+    const text = ax && isRelativeAxis(ax)
+      ? `Day ${relativeDay(ax, start)} – Day ${relativeEndDay(ax, start, end)}`
+      : `${fmtGD(start)} – ${fmtGD(end)}`;
     const t = document.createElementNS(SVG_NS_DROP, 'text');
     t.setAttribute('x', cx); t.setAttribute('y', ty);
     t.setAttribute('text-anchor', 'middle'); t.setAttribute('font-size', '11'); t.setAttribute('font-weight', '600');

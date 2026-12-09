@@ -286,16 +286,18 @@ export function vennLegend(states, w, fontSize = 14) {
 // The caption (1.29.1): text under the sets and the legend - a SQL route writes its FROM, joins and WHERE there
 // (sql-join.js joinCaption), so the picture says which query it draws. Monospace, so its width is known without
 // measuring: a line longer than the box wraps at its last space that fits, the rest indented two spaces, and a word
-// longer than a line is cut. The author's own line breaks stay.
+// longer than a line is cut. The author's own line breaks stay, and a tab moves to the next 4-column stop (1.30.0), so
+// SQL aligned with tabs keeps its columns: SVG would collapse a tab to one space.
 // A monospace character's width as a share of the font size: SF Mono (ui-monospace on a Mac) measured 0.618 in the app
 // (6.8 px at 11 px, 2026-12-04), Menlo 0.602, Consolas 0.55; a little over the widest, so a line never overflows.
 const CAPTION_CHAR = 0.64, CAPTION_PAD = 6;
 export const CAPTION_FONT = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+const expandTabs = (l) => { let out = ''; for (const ch of l) out += ch === '\t' ? ' '.repeat(4 - (out.length % 4)) : ch; return out; };
 /** The caption in a w px wide box: { lines, size, line, height }; height 0 when there is none. */
 export function vennCaption(text, w, fontSize = 14) {
   const size = Math.max(10, Math.round(fontSize * 0.8));
   const line = Math.round(size * 1.45);
-  const src = (typeof text === 'string' ? text : '').replace(/\r\n?/g, '\n').split('\n').map((l) => l.replace(/\s+$/, ''));
+  const src = (typeof text === 'string' ? text : '').replace(/\r\n?/g, '\n').split('\n').map((l) => expandTabs(l).replace(/\s+$/, ''));
   while (src.length && !src[src.length - 1].trim()) src.pop();
   if (!src.some((l) => l.trim())) return { lines: [], size, line, height: 0 };
   const max = Math.max(8, Math.floor((w - 2 * CAPTION_PAD) / (size * CAPTION_CHAR)));
@@ -313,6 +315,49 @@ export function vennCaption(text, w, fontSize = 14) {
     } while (rest.length);
   }
   return { lines, size, line, height: lines.length * line + 2 * CAPTION_PAD };
+}
+
+// A caption is SQL by design, so its keywords print bold (1.30.0; a report from another session, 2026-12-07: a SQL JOIN
+// cheat sheet bolds INNER JOIN, LEFT JOIN and WHERE, and a rebuild could not). Automatic, not markdown: SQL's own `*`
+// (SELECT *, multiplication) would read as emphasis. A keyword is a whole word in any case, outside a quoted string or
+// identifier ('…', "…", […]) and a `--` comment, and not part of a qualified name (`s.From`, `@on`). The fonts keep
+// one advance width across weights, so bold breaks no alignment.
+const CAPTION_KEYWORDS = new Set(['SELECT', 'DISTINCT', 'TOP', 'FROM', 'JOIN', 'INNER', 'LEFT', 'RIGHT', 'FULL', 'OUTER',
+  'CROSS', 'APPLY', 'ON', 'USING', 'WHERE', 'AND', 'OR', 'NOT', 'IS', 'NULL', 'IN', 'EXISTS', 'BETWEEN', 'LIKE', 'AS',
+  'GROUP', 'BY', 'HAVING', 'ORDER', 'UNION', 'INTERSECT', 'EXCEPT', 'MINUS', 'ALL']);
+/** One caption line as runs `[{ text, bold }]`, adjacent runs of the same weight merged; '' gives []. */
+export function captionRuns(line) {
+  const runs = [];
+  const push = (text, bold) => {
+    if (!text) return;
+    const last = runs[runs.length - 1];
+    if (last && last.bold === bold) last.text += text; else runs.push({ text, bold });
+  };
+  const s = String(line ?? '');
+  let i = 0;
+  while (i < s.length) {
+    const ch = s[i];
+    if (ch === '-' && s[i + 1] === '-') { push(s.slice(i), false); break; }
+    const close = ch === "'" ? "'" : ch === '"' ? '"' : ch === '[' ? ']' : null;
+    if (close) {
+      const end = s.indexOf(close, i + 1);
+      const to = end < 0 ? s.length : end + 1;
+      push(s.slice(i, to), false); i = to; continue;
+    }
+    const m = /^[A-Za-z_][\w$#@]*/.exec(s.slice(i));
+    if (m) {
+      const prev = s[i - 1], next = s[i + m[0].length];
+      const qualified = (prev && /[.@#$]/.test(prev)) || next === '.';
+      push(m[0], !qualified && CAPTION_KEYWORDS.has(m[0].toUpperCase()));
+      i += m[0].length; continue;
+    }
+    // Anything else (digits run with a following word, spaces, operators) is plain, one character at a time; a digit
+    // run is taken whole so `1on` never reads as a keyword.
+    const d = /^[\w$#@]+/.exec(s.slice(i));
+    const take = d ? d[0] : ch;
+    push(take, false); i += take.length;
+  }
+  return runs;
 }
 
 // Four sets name their sets OUTSIDE the ellipses (1.29.0): each set's own area is a thin crescent, and names fitted

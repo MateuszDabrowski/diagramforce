@@ -12,7 +12,7 @@
  * keep CACHE_VERSION in lockstep with every `?v=`; version-consistency.test.js enforces it.
  */
 
-const CACHE_VERSION = '1.29.2';
+const CACHE_VERSION = '1.30.0';
 const CACHE_NAME = `diagramforce-v${CACHE_VERSION}`;
 
 // Same-origin assets to pre-cache on install. Anything not listed here is
@@ -131,6 +131,7 @@ const PRECACHE_URLS = [
   `./js/persistence/latency-convert.js?v=${CACHE_VERSION}`,
   `./js/persistence/latency-import.js?v=${CACHE_VERSION}`,
   `./js/persistence/insight-import.js?v=${CACHE_VERSION}`,
+  `./js/persistence/metric-lineage.js?v=${CACHE_VERSION}`,
   `./js/persistence/sql-convert.js?v=${CACHE_VERSION}`,
   `./js/persistence/sql-import.js?v=${CACHE_VERSION}`,
   `./js/embed.js?v=${CACHE_VERSION}`,

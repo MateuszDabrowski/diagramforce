@@ -6,10 +6,10 @@
 // The graph interface used here is narrow: getElements() / getLinks() / getCell(id) /
 // getConnectedLinks(cell), and per-cell .id / .get(prop) / .attr(path) / .prop(name) / .labels().
 // A test fake implementing just those drives every builder below.
-import { keyImpliesRequired } from '../field-model.js?v=1.29.2';
-import { ganttRowLayout, ganttDependencies } from '../gantt-layout.js?v=1.29.2';
-import { durationDays, durationMinutes, repeatLabel } from '../gantt-scale.js?v=1.29.2';
-import { FLOW_ELEMENTS } from '../shapes/flow.js?v=1.29.2';
+import { keyImpliesRequired } from '../field-model.js?v=1.30.0';
+import { ganttAxisOf, ganttRowLayout, ganttDependencies } from '../gantt-layout.js?v=1.30.0';
+import { durationDays, durationMinutes, isRelativeAxis, relativeDay, relativeEndDay, repeatLabel } from '../gantt-scale.js?v=1.30.0';
+import { FLOW_ELEMENTS } from '../shapes/flow.js?v=1.30.0';
 
 // ── Property evaluation helpers (graph-free — operate on a passed cell) ──────
 export const fidOfPort = port => (typeof port === 'string' && port.startsWith('field-'))
@@ -290,6 +290,8 @@ export function buildGanttData(graph) {
       const start = bar.get('startDate') || '', end = bar.get('endDate') || '';
       // An hour-view timeline (1.29.0) counts hours: "1.5h", not "0d".
       const hourly = tl.get('viewMode') === 'hour';
+      // A relative axis (1.30.0) shows days from its start: "Day 3", the End as the bar's last day.
+      const axis = tl.get('relativeAxis') ? ganttAxisOf(tl) : null, relative = !!axis && isRelativeAxis(axis);
       const mins = (start && end) ? durationMinutes(start, end) : null;
       const dur = (start && end) ? durationDays(start, end) : null;
       const deps = ganttDependencies(bar).map(d => ganttDepLabel(labelOf(d.predecessorId), d.depType, d.lag)).join(', ');
@@ -298,7 +300,9 @@ export function buildGanttData(graph) {
       rows.push({
         _barId: bar.id, _tlId: tl.id,
         name: bar.get('taskLabel') || bar.attr('label/text') || 'Task',
-        start, end,
+        start: relative ? (start ? `Day ${relativeDay(axis, start)}` : '') : start,
+        end: relative ? (end ? `Day ${relativeEndDay(axis, start, end)}` : '') : end,
+        _relative: relative,
         duration: [hourly ? (mins != null ? `${+(mins / 60).toFixed(2)}h` : '') : (dur != null) ? `${dur}d` : '',
           repeatLabel(bar.get('repeat'))].filter(Boolean).join(', '),   // a repeating bar says how often (1.29.0)
         _hourly: hourly,

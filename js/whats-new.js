@@ -8,8 +8,8 @@
 // and shown nothing — first-run onboarding is the walkthrough's job, not this.
 // Patch + dev-build bumps never trigger it (only major.minor is compared).
 
-import { compareSemver } from './util.js?v=1.29.2';
-import { buildModal } from './feedback.js?v=1.29.2';
+import { compareSemver } from './util.js?v=1.30.0';
+import { buildModal } from './feedback.js?v=1.30.0';
 
 const SEEN_KEY = 'df_whats_new_seen';
 
@@ -19,6 +19,31 @@ const SEEN_KEY = 'df_whats_new_seen';
 // brush …) are SLDS icons registered by icons.js. `text` is trusted inline HTML
 // (authored, not user input), so keep it to <strong>.
 export const WHATS_NEW = [
+  // 1.30.0 - approved by the owner (2026-12-09), rewritten to the owner's own writing style the same day. Order: semantic
+  // models first (owner), then the Gantt relative axis, then the Venn set operations as Fill from SQL's one new
+  // capability (the Joins box, overlap font size and tint moved into the grouped point). The smaller changes form ONE
+  // grouped point with children (owner: "a grouped multiple fixes and improvements point to show this release as a
+  // sweeping update"), so this entry names fixes, unlike the 1.26.0 rule. "Over a dozen": the children list 18
+  // changes. The plugin line names the marketplace first. Left out: the Container header colour, the sequence lane
+  // load fix, the Note outline, the New Diagram tiles, Fill from SQL in both modes, two-line Gantt bar labels.
+  {
+    version: '1.30.0',
+    title: "What's new in Diagramforce",
+    intro: 'Data 360 semantic models as diagrams, Gantt plans in days instead of dates, Venns for UNION, INTERSECT and EXCEPT, and over a dozen smaller improvements and fixes.',
+    highlights: [
+      { icon: 'data_model', text: '<strong>Draw your Data 360 semantic models.</strong> Paste a semantic model into Load and pick what to draw. The data model shows its objects, logical views and the joins between them. The metric lineage traces each metric through its calculated fields to the object fields it reads. Every line carries its formula or filter. Load shows the request to copy.' },
+      { icon: 'date_time', text: '<strong>Plan in days, not dates.</strong> Switch a Gantt timeline\'s Axis from Dates to 1, 2, 3. The columns then count from the start - Day 1, Week 1 or Month 1, depending on the view. It fits an onboarding, a warm-up or any plan that has no start date yet.' },
+      { icon: 'join', text: '<strong>Venns for UNION, INTERSECT and EXCEPT.</strong> Paste a query that combines two to four SELECTs into Fill from SQL. Each SELECT becomes one set, named after its table. The Venn then highlights the rows the whole query returns.' },
+      { icon: 'settings', text: '<strong>Over a dozen smaller improvements and fixes.</strong>', children: [
+        { icon: 'palette', text: '<strong>Cards.</strong> A card\'s title now starts beside its icon. Pick a fill and the border takes the same colour. Text on a coloured card turns white if white is easier to read.' },
+        { icon: 'merge', text: '<strong>Connectors.</strong> Two shapes close together get one straight arrow between them. A Pill placed on a connector sits on the line instead of pushing it aside. A label you placed beside its line stays at that distance, even when it has to move. A Legend key can now be a line (solid, dashed or dotted, with or without an arrow) to explain your connector styles.' },
+        { icon: 'formula', text: '<strong>Venns.</strong> The Joins box keeps your spacing (aligned SQL stays aligned) and prints SQL keywords in bold. Overlap labels take their own font size, and Tint sets how strong the set colours are.' },
+        { icon: 'image', text: '<strong>Exports.</strong> Text in exported images no longer sits a few pixels low. Venns keep their hatching. Images the Claude plugin renders keep their dashed and dotted lines.' },
+        { icon: 'check', text: '<strong>Fixes.</strong> Undo now covers every side panel setting, including a Venn\'s Joins box and a Legend key. A card shows every description line it has room for. A Mermaid import is saved as soon as it opens. One-to-one relationships between Data 360 objects now appear.' },
+      ] },
+      { icon: 'icon-claude', text: '<strong>Update the Claude plugin.</strong> It now maps Data 360 semantic models and their metrics straight from your org, and can draw plans in days. If you installed it from the marketplace, update it there. If you uploaded it, download the new file from Help &gt; Diagram with AI and upload it under Plugins &gt; Add &gt; Upload plugin, where it replaces the old one.' },
+    ],
+  },
   // 1.29.0 - approved by the owner (2026-12-04). Order: the menus first (owner, 2026-12-04: "not the most important
   // change, but it's with the impact on everyone and their workflows"), so that point ORIENTS rather than sells: what
   // moved and where to look. Label colours and org-chart trunks left it for that reason. Then comments (they serve every diagram type), Data 360 latency (the

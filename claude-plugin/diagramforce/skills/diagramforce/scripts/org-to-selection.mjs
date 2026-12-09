@@ -18,6 +18,11 @@
 //   and --only picks the DMOs to draw (186 DMOs, 780 KB on the demo org):
 //     sf api request rest "/services/data/v64.0/ssot/metadata?entityType=DataModelObject" -o <org> > dmos.json
 //     node scripts/org-to-selection.mjs dmos.json --only ssot__Individual__dlm,ssot__ContactPointEmail__dlm
+//   A Data 360 semantic model (1.30.0): one GET returns the model's objects with their dimensions and measures, its
+//   logical views and its joins (many-to-one, many-to-many, one-to-one); --only takes the model's object API names:
+//     sf api request rest "/services/data/v65.0/ssot/semantic/models" -o <org>                 (the model names)
+//     sf api request rest "/services/data/v65.0/ssot/semantic/models/<apiName>" -o <org> > model.json
+//     node scripts/org-to-selection.mjs model.json --only Opportunity,Account,Account_Contact
 //   Or ONE GET per DMO - the list endpoint is paged with no page token:
 //     sf api request rest "/services/data/v67.0/ssot/data-model-objects/ssot__Individual__dlm" -o <org> > ind.json
 //   ...plus that DMO's relationships, which the definition does not carry (limit=500: the endpoint's
@@ -108,6 +113,9 @@ if (isMain) {
     } else csv.push(raw);
   }
   if ((csv.length || fieldJson.length) && dmoDocs.length) die('Mix of FieldDefinition rows and DMO JSON - pass one kind at a time.');
+  // A Data 360 semantic model (1.30.0) is read whole: its many-to-many and one-to-one joins draw only from the model.
+  const semanticDocs = dmoDocs.filter((d) => Array.isArray(d?.semanticDataObjects));
+  if (semanticDocs.length && dmoDocs.length > 1) die('One semantic model at a time, and not with DMO files - the model names its own objects and joins.');
   if (csv.length + fieldJson.length > 1) die('One FieldDefinition result at a time - name every object in its query\'s IN list instead.');
   if (relDocs.length && !dmoDocs.length) die('A DMO relationships file needs the DMO definitions beside it - pass both.');
   if (csv.length > 1) die('One FieldDefinition CSV at a time - name every object in its query\'s IN list instead.');
@@ -119,7 +127,7 @@ if (isMain) {
       if (partial) console.error(`  note: one page of a longer result (${partial.received} of ${partial.total ?? 'more'} fields) - sf data query --json fetches every page`);
       input = { fieldRows: rows };
     } catch (e) { die(e.message); }
-  } else input = csv.length ? csv[0]
+  } else input = csv.length ? csv[0] : semanticDocs.length ? semanticDocs[0]
     : { dataModelObject: [...new Map(dmoDocs.flatMap(dmoList).map((o) => [o.name, o])).values()],
       // A `/ssot/metadata` response carries its own relationships, so the DMO files are read for them too.
       relationships: [...dmoDocs, ...relDocs].flatMap(dmoRelationships) };
@@ -159,13 +167,13 @@ if (isMain) {
     // --only FILTERS the input, it cannot add to it: a FieldDefinition CSV holds only the objects its query named.
     + `${stats.droppedRels ? `\n  ${stats.droppedRels} relationship(s) point outside the selection and were dropped (${typeof input === 'string' || input.fieldRows
       ? 'add those objects to the FieldDefinition query\'s IN list and re-export to keep them'
-      : 'add those DMOs to --only, or fetch them and their /relationships, to keep them'})` : ''}`
+      : semanticDocs.length ? 'add those objects to --only to keep them'
+        : 'add those DMOs to --only, or fetch them and their /relationships, to keep them'})` : ''}`
     + `${stats.opaqueObjects?.length ? `\n  ${stats.opaqueObjects.length} object(s) named by a CustomObject id`
       + ` (${stats.opaqueObjects.join(', ')}): add EntityDefinition.QualifiedApiName to the FieldDefinition query's`
       + ' SELECT and re-export, or their cards carry the id and their relationships are dropped' : ''}`
-    + `${stats.oneToOne ? `\n  ${stats.oneToOne} one-to-one relationship(s) not drawn - the ERD marks only many-to-one` : ''}`
     // Only DMO input can lack relationships: a FieldDefinition result states its lookups, and `/ssot/metadata` its own.
-    + `${!csv.length && !fieldJson.length && !input.relationships?.length ? '\n  NO RELATIONSHIPS: a DMO definition carries none - also pass each DMO\'s'
+    + `${!csv.length && !fieldJson.length && !semanticDocs.length && !input.relationships?.length ? '\n  NO RELATIONSHIPS: a DMO definition carries none - also pass each DMO\'s'
       + ' /relationships?limit=500 response to draw them' : ''}`
     + `${truncated ? `\n  ${truncated} relationships page(s) hold fewer rows than their totalSize - re-fetch with a larger limit` : ''}`
     + `${stats.annotatedSharing ? `\n  sharing model on ${stats.annotatedSharing} object(s)` : ''}`

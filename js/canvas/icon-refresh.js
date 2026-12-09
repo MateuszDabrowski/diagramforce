@@ -5,7 +5,7 @@
 // every element's icon (current normalized viewBoxes). registerIconRefresh(cctx) exposes
 // refreshAllIconHrefs + freqClockUri (the frequency-label clock-glyph builder used by the inline
 // link-styles frequency label) on cctx. Reads the live graph via cctx.
-import { cctx } from './context.js?v=1.29.2';
+import { cctx } from './context.js?v=1.30.0';
 
 let _iconDataUriFn = null;
 export function setIconDataUriFn(fn) { _iconDataUriFn = fn; }
@@ -49,7 +49,11 @@ function refreshAllIconHrefs() {
     if (type === 'sf.SimpleNode') {
       _refreshElementIcon(el, 'icon/href', 'label/fill');
     } else if (type === 'sf.Container') {
-      _refreshElementIcon(el, 'headerIcon/href', null, '#FFFFFF');
+      // The header icon wears the header label's colour (1.30.0). This repaint, which runs on every load, undo and
+      // theme switch, painted it white whatever the Label color said, so a dark label on a light header kept a white,
+      // invisible icon after any reload (a report from another session, 2026-12-06).
+      const ink = el.attr('headerLabel/fill');
+      _refreshElementIcon(el, 'headerIcon/href', null, ink && !String(ink).startsWith('var(') ? ink : '#FFFFFF');
     } else if (type === 'sf.DataObject') {
       // Optional header icon (Account/Contact/Snowflake…) — white, like the Container's,
       // matching the white header label on the coloured header bar.

@@ -3,12 +3,12 @@
 // bar CRUD). Build via widgets + finishStandardProps (render-core) + the gantt-layout helpers, reading graph +
 // the panel DOM refs + the showProperties dispatch via prctx (add/delete/reorder re-render the panel); never
 // imports the facade. The showProperties() dispatch imports the five render*Props back.
-import * as history from '../history.js?v=1.29.2';
-import { asUndoBatch, prctx } from './context.js?v=1.29.2';
-import { applyGanttGeometry, applyGanttGroupGeometry, ganttRowLayout, ganttTaskListWidth, ganttTimelineFor, growTimelineToFitDates, orderToY, resequenceGanttOrders, timelineBars } from '../gantt-layout.js?v=1.29.2';
-import { axisEndDate, localISODate, periodsThrough, repeatLabel } from '../gantt-scale.js?v=1.29.2';
-import { finishStandardProps } from './render-core.js?v=1.29.2';
-import { addCloneBtn, addColor, addDate, field, addDeleteBtn, addNumber, addNumberWithSuffix, addOrderButtons, addSelect, addText, addTextarea, getActiveCell, section, toHex, typingBatch, wireColorSwatchDrag } from './widgets.js?v=1.29.2';
+import * as history from '../history.js?v=1.30.0';
+import { asUndoBatch, prctx } from './context.js?v=1.30.0';
+import { applyGanttGeometry, applyGanttGroupGeometry, ganttAxisOf, ganttRowLayout, ganttTaskListWidth, ganttTimelineFor, growTimelineToFitDates, orderToY, resequenceGanttOrders, timelineBars } from '../gantt-layout.js?v=1.30.0';
+import { axisEndDate, isRelativeAxis, localISODate, periodsThrough, relativeDay, relativeDayISO, relativeEndDay, repeatLabel } from '../gantt-scale.js?v=1.30.0';
+import { finishStandardProps } from './render-core.js?v=1.30.0';
+import { addCloneBtn, addColor, addDate, field, addDeleteBtn, addNumber, addNumberWithSuffix, addOrderButtons, addSegmented, addSelect, addText, addTextarea, getActiveCell, section, toHex, typingBatch, wireColorSwatchDrag } from './widgets.js?v=1.30.0';
 
 // A Schedule date typed in the inspector: set it, then grow the timeline to cover it (past either end), as a drag past
 // the right edge does. One undo step with the date (review L5). Left growth reaches only the date typed here (a Start,
@@ -21,6 +21,32 @@ const setGanttDate = (cell, prop, after) => asUndoBatch((v) => {
   if (tl) growTimelineToFitDates(tl, { leftTo: prop === 'endDate' ? null : v });
   after?.();
 });
+
+/** True when the cell's timeline counts days from its start (1.30.0, gantt-scale.js isRelativeAxis). */
+const onRelativeAxis = (cell) => { const t = ganttAxisOf(cell); return !!t && isRelativeAxis(t); };
+/** A day field for a relative axis: the day number a date falls on, and typing one writes the date (the dates stay the
+ *  record). `end` reads and writes a bar's `endDate`, an edge, so the field shows the bar's LAST day. Returns the same
+ *  { input, set } handle as addDate, so a drag updates it live. */
+function addRelativeDay(parent, label, cell, prop, { end = false, after } = {}) {
+  const f = field(parent, label);
+  const input = document.createElement('input');
+  input.type = 'number'; input.className = 'df-properties__input'; input.min = '1'; input.step = '1';
+  const show = (iso) => {
+    const t = ganttAxisOf(cell);
+    const n = t ? (end ? relativeEndDay(t, cell.get('startDate'), iso) : relativeDay(t, iso)) : null;
+    return n == null ? '' : String(n);
+  };
+  input.value = show(cell.get(prop));
+  const commit = setGanttDate(cell, prop, after);
+  input.addEventListener('change', () => {
+    const t = ganttAxisOf(cell), n = Math.round(Number(input.value));
+    const iso = t && Number.isFinite(n) && n >= 1 ? relativeDayISO(t, end ? n + 1 : n) : null;
+    if (!iso) { input.value = show(cell.get(prop)); return; }
+    commit(iso);
+  });
+  f.appendChild(input);
+  return { input, set: (iso) => { input.value = show(iso); } };
+}
 
 export function renderGanttTaskProps(cell) {
   // Content
@@ -77,8 +103,12 @@ export function renderGanttTaskProps(cell) {
       else { h.input.removeAttribute('aria-invalid'); h.input.removeAttribute('title'); }
     }
   };
-  const startHandle = addDate(schedule, 'Start Date', cell.get('startDate') || '', setGanttDate(cell, 'startDate', flagSpan), timeOpts(cell));
-  const endHandle = addDate(schedule, 'End Date', cell.get('endDate') || '', setGanttDate(cell, 'endDate', flagSpan), timeOpts(cell));
+  // On a relative axis (1.30.0) the fields take day numbers: Start day and the last day the bar covers.
+  const relative = onRelativeAxis(cell);
+  const startHandle = relative ? addRelativeDay(schedule, 'Start day', cell, 'startDate', { after: () => flagSpan() })
+    : addDate(schedule, 'Start Date', cell.get('startDate') || '', setGanttDate(cell, 'startDate', flagSpan), timeOpts(cell));
+  const endHandle = relative ? addRelativeDay(schedule, 'End day', cell, 'endDate', { end: true, after: () => flagSpan() })
+    : addDate(schedule, 'End Date', cell.get('endDate') || '', setGanttDate(cell, 'endDate', flagSpan), timeOpts(cell));
   flagSpan();
   prctx.bindLiveGanttDates(cell, [{ prop: 'startDate', handle: startHandle }, { prop: 'endDate', handle: endHandle }]);   // item 1: reflect drag/resize live (on mouse-up)
   renderGanttRepeat(schedule, cell);
@@ -145,7 +175,8 @@ export function renderGanttMilestoneProps(cell) {
     cell.attr('label/text', v);
     prctx.titleEl.textContent = v || '';
   });
-  prctx.bindLiveGanttDates(cell, [{ prop: 'milestoneDate', handle: addDate(content, 'Date', cell.get('milestoneDate') || '', setGanttDate(cell, 'milestoneDate'), timeOpts(cell)) }]);   // item 1: live on drag
+  prctx.bindLiveGanttDates(cell, [{ prop: 'milestoneDate', handle: onRelativeAxis(cell) ? addRelativeDay(content, 'Day', cell, 'milestoneDate')
+    : addDate(content, 'Date', cell.get('milestoneDate') || '', setGanttDate(cell, 'milestoneDate'), timeOpts(cell)) }]);   // item 1: live on drag
 
   // Appearance
   const appearance = section(prctx.bodyEl, 'Appearance');
@@ -164,7 +195,8 @@ export function renderGanttMarkerProps(cell) {
     prctx.titleEl.textContent = v || '';
   });
   // Phase 6: a date snaps the triangle to that column (data-first, like a milestone). Blank = free manual position.
-  prctx.bindLiveGanttDates(cell, [{ prop: 'markerDate', handle: addDate(content, 'Date', cell.get('markerDate') || '', setGanttDate(cell, 'markerDate'), timeOpts(cell)) }]);   // item 1: live on drag
+  prctx.bindLiveGanttDates(cell, [{ prop: 'markerDate', handle: onRelativeAxis(cell) ? addRelativeDay(content, 'Day', cell, 'markerDate')
+    : addDate(content, 'Date', cell.get('markerDate') || '', setGanttDate(cell, 'markerDate'), timeOpts(cell)) }]);   // item 1: live on drag
 
   // Direction toggle
   const dirRow = document.createElement('div');
@@ -248,8 +280,8 @@ export function renderGanttTimelineProps(cell) {
   // month -> the 1st), a partial period rounded up, so the End Date is always on the axis (review L2). The End Date
   // is INCLUSIVE, the last day the axis draws (owner call 2026-10-15), so a Periods edit and an End Date edit
   // round-trip.
-  const axisOf = (startStr, periods) => ({ startDate: startStr, numPeriods: periods, viewMode: cell.get('viewMode') || 'week', weekStartDay: cell.get('weekStartDay') });
-  const calcEndDate = (startStr, periods) => axisEndDate(axisOf(startStr, periods)) || '';
+  const axisOf = (startStr, periods, relative = !!cell.get('relativeAxis')) => ({ startDate: startStr, numPeriods: periods, viewMode: cell.get('viewMode') || 'week', weekStartDay: cell.get('weekStartDay'), relativeAxis: relative });
+  const calcEndDate = (startStr, periods, relative) => axisEndDate(axisOf(startStr, periods, relative)) || '';
   function calcPeriods(startStr, endStr) {
     if (!startStr || !endStr) return null;
     const s = new Date(startStr.slice(0, 10) + 'T00:00:00');   // a start with a time (hour view) counts by its day
@@ -274,6 +306,26 @@ export function renderGanttTimelineProps(cell) {
     } finally { history.endBatch(); }
     rerender();
   });
+
+  // Axis (1.30.0; owner, 2026-12-08): dates, or days / weeks / months counted from the Start Date, for a plan with no
+  // calendar (an IP or a domain warm-up). The dates stay underneath. In week view the columns then start on the Start
+  // Date's weekday, so the End Date moves with them. Not in hour view, which keeps its clock times.
+  if (viewMode !== 'hour') {
+    const unit = viewMode === 'day' ? 'Day' : viewMode === 'month' ? 'Month' : 'Week';
+    addSegmented(content, 'Axis', cell.get('relativeAxis') ? 'relative' : 'dates',
+      [{ value: 'dates', label: 'Dates' }, { value: 'relative', label: `${unit} 1, 2, 3` }], (v) => {
+        const on = v === 'relative';
+        if (!!cell.get('relativeAxis') === on) return;
+        history.startBatch();
+        try {
+          cell.set('relativeAxis', on);
+          const end = calcEndDate(cell.get('startDate'), cell.get('numPeriods') || 12, on);
+          if (end) cell.set('endDate', end);
+          growTimelineToFitDates(cell, { spare: 0 });
+        } finally { history.endBatch(); }
+        rerender();
+      });
+  }
 
   // End Date — changing it recalculates periods and resizes to keep column width constant. The task list width is
   // the view's own (ganttTaskListWidth): the legacy tasks[] test read 0 on every modern timeline, so the column width

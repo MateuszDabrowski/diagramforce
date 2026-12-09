@@ -43,6 +43,19 @@ export function parseISO(iso) {
 export const hasTime = (iso) => typeof iso === 'string' && /T\d{2}:\d{2}/.test(iso);
 const minuteOfDay = (d) => d.getHours() * 60 + d.getMinutes();
 
+// RELATIVE AXIS (1.30.0; owner, 2026-12-08, a plan counted from its start: an IP or a domain warm-up): `relativeAxis`
+// labels the columns Day 1..n, Week 1..n or Month 1..n instead of dates. The dates stay underneath (drag, the Table
+// view, dependencies and growth all keep working on them); the timeline's start is Day 1. In week view the columns then
+// start on the start's own weekday, so Day 1 is always the first column. Hour view keeps its clock times.
+
+/** The weekday a week column starts on (0-6): the timeline's `weekStartDay`, or on a relative axis its start's own. */
+export function weekStartOf(t) {
+  if (t.relativeAxis) { const d = parseISO(t.startDate); if (d) return d.getDay(); }
+  return wrap7(t.weekStartDay ?? 1);
+}
+/** True when the axis counts from its start (Day 1..n) rather than showing dates. Never in hour view. */
+export const isRelativeAxis = (t) => !!t?.relativeAxis && (t.viewMode || 'week') !== 'hour';
+
 /** The snapped column origin as a local Date, or null when startDate is missing/invalid: local midnight, except in
  *  hour view, where a start with a time begins the axis at that hour. */
 export function originDate(t) {
@@ -52,7 +65,7 @@ export function originDate(t) {
   if (vm === 'hour') { d.setMinutes(0, 0, 0); return d; }
   d.setHours(0, 0, 0, 0);
   if (vm === 'week') {
-    const wsd = wrap7(t.weekStartDay ?? 1);
+    const wsd = weekStartOf(t);
     d.setDate(d.getDate() - ((d.getDay() - wsd + 7) % 7));   // back to the configured first-day-of-week
   } else if (vm === 'month') {
     d.setDate(1);
@@ -213,6 +226,29 @@ export function addDaysISO(startISO, days) {
   d.setDate(d.getDate() + Math.round(Number(days) || 0));
   return hasTime(startISO) ? toISOTime(d) : toISO(d);
 }
+/** On a relative axis: the day a date falls on, counted from the axis's first day (Day 1), or null. A time of day
+ *  counts within its day. */
+export function relativeDay(t, iso) {
+  const o = originDate(t), d = parseISO(iso);
+  if (!o || !d) return null;
+  return Math.floor(wallDays(o, d)) + 1;
+}
+/** The last day a bar covers, counted as `relativeDay` does: its `endDate` is an edge (the day after its last day), so
+ *  the day before it, and never before the bar's own first day. */
+export function relativeEndDay(t, startISO, endISO) {
+  const s = relativeDay(t, startISO), e = relativeDay(t, endISO);
+  if (e == null) return s;
+  const last = hasTime(endISO) ? e : e - 1;
+  return s == null ? last : Math.max(s, last);
+}
+/** The date of relative day `n` ('YYYY-MM-DD'), the inverse of `relativeDay`. Null without a start. */
+export function relativeDayISO(t, n) {
+  const o = originDate(t);
+  if (!o || !Number.isFinite(Number(n))) return null;
+  o.setDate(o.getDate() + Math.round(Number(n)) - 1);
+  return toISO(o);
+}
+
 /** Wall-clock minutes from one value to another (dates are midnight). Null when either is missing or invalid. */
 export function durationMinutes(startISO, endISO) {
   const s = parseISO(startISO), e = parseISO(endISO);

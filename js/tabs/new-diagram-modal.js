@@ -3,12 +3,12 @@
 // from tbctx.modules + the forward-refs (importDiagramAsTab/setTabGroup/createDiagramOfType/getGroup) at CALL
 // time; never imports the facade back.
 
-import { EMBED } from '../embed-flag.js?v=1.29.2';
-import { tbctx } from './context.js?v=1.29.2';
-import { DIAGRAM_TYPES } from './diagram-types.js?v=1.29.2';
-import { getOfficialTemplates, loadOfficialTemplate, renderOfficialThumbnail } from '../official-templates.js?v=1.29.2';
-import { normalizeDiagramType } from '../persistence.js?v=1.29.2';
-import { showError, trapFocus } from '../feedback.js?v=1.29.2';
+import { EMBED } from '../embed-flag.js?v=1.30.0';
+import { tbctx } from './context.js?v=1.30.0';
+import { DIAGRAM_TYPES } from './diagram-types.js?v=1.30.0';
+import { getOfficialTemplates, loadOfficialTemplate, renderOfficialThumbnail } from '../official-templates.js?v=1.30.0';
+import { normalizeDiagramType } from '../persistence.js?v=1.30.0';
+import { showError, trapFocus } from '../feedback.js?v=1.30.0';
 
 /** Close the open New Diagram modal the way its own close does (focus trap released, focus restored). Use this, not
  *  `.remove()`: a removed overlay whose trap stayed on the stack would keep Tab wrapping into a detached dialog. */
@@ -78,7 +78,7 @@ export function showNewDiagramModal(targetGroupId = null) {
             <path d="M24 12 H32 V24 H40 M24 36 H32 V24" fill="none" stroke="var(--color-primary)" stroke-width="2.4" stroke-linejoin="round"/>
           </svg>
           <span class="df-new-modal__card-title">Architecture</span>
-          <span class="df-new-modal__card-desc">Map system architecture, integrations, and infrastructure landscape.</span>
+          <span class="df-new-modal__card-desc">Map system architecture, integrations, Agentforce agents, and infrastructure landscape.</span>
         </button>
         <button class="df-new-modal__card" data-type="datamodel">
           <svg class="df-new-modal__icon" viewBox="0 0 64 48">
@@ -99,7 +99,7 @@ export function showNewDiagramModal(targetGroupId = null) {
             </g>
           </svg>
           <span class="df-new-modal__card-title">Data Model</span>
-          <span class="df-new-modal__card-desc">Define objects, fields, and relationships like Schema Builder.</span>
+          <span class="df-new-modal__card-desc">Define objects, fields, and relationships like Schema Builder, Data&nbsp;360 models included.</span>
         </button>
         <button class="df-new-modal__card" data-type="datamapping">
           <svg class="df-new-modal__icon" viewBox="0 0 64 48">
@@ -111,7 +111,7 @@ export function showNewDiagramModal(targetGroupId = null) {
             <path d="M25 32 L36 32 M32.5 28.5 L36 32 L32.5 35.5" fill="none" stroke="var(--color-accent)" stroke-width="1.5" stroke-linejoin="round" opacity="0.55"/>
           </svg>
           <span class="df-new-modal__card-title">Data Mapping</span>
-          <span class="df-new-modal__card-desc">Map how fields flow from source to target, in Data 360 or any other pipeline.</span>
+          <span class="df-new-modal__card-desc">Map how fields flow from source to target, in Data&nbsp;360, SQL or any other pipeline.</span>
         </button>
         <button class="df-new-modal__card" data-type="flow">
           <svg class="df-new-modal__icon" viewBox="0 0 64 48">
@@ -124,7 +124,7 @@ export function showNewDiagramModal(targetGroupId = null) {
             <rect x="29.4" y="38.4" width="5.2" height="5.2" rx="1" fill="#fff"/>
           </svg>
           <span class="df-new-modal__card-title">Flow</span>
-          <span class="df-new-modal__card-desc">Document Salesforce Flows, Data 360 batch transforms and marketing journeys.</span>
+          <span class="df-new-modal__card-desc">Document Salesforce Flows, Data&nbsp;360 batch transforms and marketing journeys.</span>
         </button>
         <button class="df-new-modal__card" data-type="process">
           <svg class="df-new-modal__icon" viewBox="0 0 64 48">
@@ -166,7 +166,7 @@ export function showNewDiagramModal(targetGroupId = null) {
             <polygon points="30,35 33,28 36,35" fill="var(--color-accent)"/>
           </svg>
           <span class="df-new-modal__card-title">Gantt Chart</span>
-          <span class="df-new-modal__card-desc">Plan project timelines, tasks, milestones, and dependencies.</span>
+          <span class="df-new-modal__card-desc">Plan project timelines, tasks, milestones, and dependencies, or chart Data&nbsp;360 latency.</span>
         </button>
         <button class="df-new-modal__card" data-type="org">
           <svg class="df-new-modal__icon" viewBox="0 0 64 48">

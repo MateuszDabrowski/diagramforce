@@ -5,21 +5,22 @@
 // renderFieldEditor (field-editor, the DataObject field list), startImageAddFlow (image-component), reading graph +
 // the panel DOM refs + the showProperties dispatch + the df.Table openTableEditorModal overlay via prctx; never
 // imports the facade. The showProperties() dispatch imports all 14 render*Props back.
-import * as history from '../history.js?v=1.29.2';
-import { isComment, commentHeader, setResolved, detach as detachComment, rememberAuthor, replyHeader, editReply, deleteReply } from '../comments.js?v=1.29.2';
-import * as commentsList from '../comments-list.js?v=1.29.2';
-import { prctx } from './context.js?v=1.29.2';
-import { updateContainerHeaderLayout, updateDataObjectHeaderLayout, updateNoteIconLayout, updateSimpleNodeLayout } from '../canvas.js?v=1.29.2';
-import { SVG as COMPONENT_SVG, contrastTextColor, getStencilSvgDataUri, resizeDataObjectToFit } from '../components.js?v=1.29.2';
-import { startImageAddFlow } from '../image-component.js?v=1.29.2';
-import { recolorCellIcon } from './color-schema.js?v=1.29.2';
-import { DASH_BY_LINE_STYLE, BRACKET_PATHS, BRACKET_LABEL_X } from '../persistence/diagram-schema.js?v=1.29.2';
-import { convertFromIcon, convertToContainer, convertToIcon, convertToNode, convertPlaceholderToNode } from './convert.js?v=1.29.2';
-import { renderFieldEditor } from './field-editor.js?v=1.29.2';
-import { finishStandardProps } from './render-core.js?v=1.29.2';
-import { TABLE_TAB_TYPES, addActionBtn, addAutoSizeBtn, addChipInput, addCloneBtn, addColor, addDeleteBtn, addIconPicker, addNumber, addNumberPair, addOrderButtons, addRaciPicker, addSegmented, addSelect, addText, addTextarea, addToggle, section, showRowsInTable, wireMarkdownShortcuts } from './widgets.js?v=1.29.2';
+import { borderForFill, borderFollowsFill } from '../util.js?v=1.30.0';
+import * as history from '../history.js?v=1.30.0';
+import { isComment, commentHeader, setResolved, detach as detachComment, rememberAuthor, replyHeader, editReply, deleteReply } from '../comments.js?v=1.30.0';
+import * as commentsList from '../comments-list.js?v=1.30.0';
+import { prctx } from './context.js?v=1.30.0';
+import { updateContainerHeaderLayout, updateDataObjectHeaderLayout, updateNoteIconLayout, updateSimpleNodeLayout } from '../canvas.js?v=1.30.0';
+import { SVG as COMPONENT_SVG, contrastTextColor, getStencilSvgDataUri, resizeDataObjectToFit } from '../components.js?v=1.30.0';
+import { startImageAddFlow } from '../image-component.js?v=1.30.0';
+import { recolorCellIcon } from './color-schema.js?v=1.30.0';
+import { DASH_BY_LINE_STYLE, LEGEND_DASH, BRACKET_PATHS, BRACKET_LABEL_X } from '../persistence/diagram-schema.js?v=1.30.0';
+import { convertFromIcon, convertToContainer, convertToIcon, convertToNode, convertPlaceholderToNode } from './convert.js?v=1.30.0';
+import { renderFieldEditor } from './field-editor.js?v=1.30.0';
+import { finishStandardProps } from './render-core.js?v=1.30.0';
+import { TABLE_TAB_TYPES, addActionBtn, addAutoSizeBtn, addChipInput, addCloneBtn, addColor, addDeleteBtn, addIconPicker, addNumber, addNumberPair, addOrderButtons, addRaciPicker, addSegmented, addSelect, addText, addTextarea, addToggle, section, showRowsInTable, wireMarkdownShortcuts } from './widgets.js?v=1.30.0';
 // Cycle-safe: tabs.js never imports the properties stack (see renderers-flow.js).
-import { getActiveTabType } from '../tabs.js?v=1.29.2';
+import { getActiveTabType } from '../tabs.js?v=1.30.0';
 
 /** df.Placeholder — Label + Description, and deliberately nothing else.
  *  No icon picker and no background colour: the ? glyph and the dashed rule ARE the shape's meaning, and letting
@@ -78,7 +79,10 @@ export function renderSimpleNodeProps(cell) {
   // Appearance
   const appearance = section(prctx.bodyEl, 'Appearance');
   addColor(appearance, 'Fill',          cell.attr('body/fill'),   v => {
+    const prevFill = cell.attr('body/fill'), prevStroke = cell.attr('body/stroke');
     cell.attr('body/fill', v);
+    // The border follows the fill until the user picks one (util.borderForFill, 1.30.0): no rim on a coloured card.
+    if (borderFollowsFill(prevStroke, prevFill)) cell.attr('body/stroke', borderForFill(v));
     const tc = contrastTextColor(v);
     if (tc) {
       cell.attr('label/fill', tc);
@@ -151,7 +155,12 @@ export function renderContainerProps(cell) {
 
   // Appearance
   const appearance = section(prctx.bodyEl, 'Appearance');
-  addColor(appearance, 'Accent',      cell.attr('accent/fill'),     v => { cell.attr('accent/fill', v); cell.attr('accentFill/fill', v); });
+  addColor(appearance, 'Accent',      cell.attr('accent/fill'),     v => {
+    cell.attr('accent/fill', v); cell.attr('accentFill/fill', v);
+    // The header's title and icon flip with it, as a Node's do with its fill (1.30.0): white on a light header vanished.
+    const tc = contrastTextColor(v);
+    if (tc) { cell.attr('headerLabel/fill', tc); recolorCellIcon(cell, tc); }
+  });
   addColor(appearance, 'Fill',        cell.attr('body/fill'),        v => cell.attr('body/fill', v));
   addColor(appearance, 'Border',      cell.attr('body/stroke'),      v => cell.attr('body/stroke', v));
   addColor(appearance, 'Label color', cell.attr('headerLabel/fill'), v => {
@@ -209,8 +218,37 @@ export function renderLegendProps(cell) {
     cell.attr('label/text', v);   // the model auto-widths to the new text
     prctx.titleEl.textContent = v || 'Legend';
   });
+  // The key (1.30.0): a colour swatch, or a line sample for a connector style - its dashes and an optional arrow.
+  const isLine = cell.get('keyKind') === 'line';
+  addSegmented(content, 'Key', isLine ? 'line' : 'swatch', [{ value: 'swatch', label: 'Swatch' }, { value: 'line', label: 'Line' }], (v) => {
+    if ((v === 'line') === isLine) return;
+    history.startBatch();
+    try {
+      cell.set('keyKind', v);
+      const ink = cell.attr('swatch/fill') || '#1D73C9';
+      cell.attr(v === 'line'
+        ? { swatch: { display: 'none' }, keyLine: { display: 'block', stroke: ink }, keyArrow: { fill: ink, display: cell.get('keyArrow') ? 'block' : 'none' }, label: { x: 38 } }
+        : { swatch: { display: null }, keyLine: { display: 'none' }, keyArrow: { display: 'none' }, label: { x: 28 } });
+    } finally { history.endBatch(); }
+    prctx.refresh?.();
+  });
+  if (isLine) {
+    const style = cell.get('lineStyle') || 'solid';
+    addSegmented(content, 'Line style', style in LEGEND_DASH ? style : 'solid',
+      [{ value: 'solid', label: 'Solid' }, { value: 'dashed', label: 'Dashed' }, { value: 'dotted', label: 'Dotted' }], (v) => {
+        history.startBatch();
+        try { cell.set('lineStyle', v); cell.attr('keyLine/strokeDasharray', LEGEND_DASH[v]); } finally { history.endBatch(); }
+      });
+    addToggle(content, 'Arrow', !!cell.get('keyArrow'), (on) => {
+      history.startBatch();
+      try { cell.set('keyArrow', on); cell.attr('keyArrow/display', on ? 'block' : 'none'); } finally { history.endBatch(); }
+    });
+  }
   const appearance = section(prctx.bodyEl, 'Appearance');
-  addColor(appearance, 'Fill', cell.attr('swatch/fill'), v => cell.attr('swatch/fill', v));
+  // One colour for the key, swatch or line (and its arrow).
+  addColor(appearance, isLine ? 'Color' : 'Fill', cell.attr('swatch/fill'), v => {
+    cell.attr({ swatch: { fill: v }, keyLine: { stroke: v }, keyArrow: { fill: v } });
+  });
   addColor(appearance, 'Label color', cell.attr('label/fill'), v => cell.attr('label/fill', v));
   // Width auto-fits the label until set here (then manualWidth sticks it).
   finishStandardProps(cell, { sizeMode: 'none', rotation: true, sizeExtras: (s) => {

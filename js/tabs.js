@@ -1,30 +1,30 @@
 // Tabs — multi-diagram tab management
 // Each tab holds its own graph JSON, viewport, and undo/redo history.
 
-import { APP_VERSION, normalizeDiagramType, compactGraphForSave, dateSuffix } from './persistence.js?v=1.29.2';
-import { tbctx } from './tabs/context.js?v=1.29.2';
-import { DIAGRAM_TYPES, diagramTypeIconMarkup } from './tabs/diagram-types.js?v=1.29.2';
-import { showNewDiagramModal, dismissNewDiagramModal, reofferIfStranded } from './tabs/new-diagram-modal.js?v=1.29.2';
-import { showCloseConfirmModal, showCloseTabsModal, closeNeedsPrompt } from './tabs/close-manager.js?v=1.29.2';
-import { saveCurrentTabState, commitActiveTab, activateTab, saveTabs, scheduleSaveTabs, checkStoragePressure, restoreTabs, getSessionUpdate, setupAutoSave, setupSessionFlush, isSessionBackupHealthy, getReplaceTarget, replaceActiveContent, isHoldingForVersionPrompt } from './tabs/session-store.js?v=1.29.2';
+import { APP_VERSION, normalizeDiagramType, compactGraphForSave, dateSuffix } from './persistence.js?v=1.30.0';
+import { tbctx } from './tabs/context.js?v=1.30.0';
+import { DIAGRAM_TYPES, diagramTypeIconMarkup } from './tabs/diagram-types.js?v=1.30.0';
+import { showNewDiagramModal, dismissNewDiagramModal, reofferIfStranded } from './tabs/new-diagram-modal.js?v=1.30.0';
+import { showCloseConfirmModal, showCloseTabsModal, closeNeedsPrompt } from './tabs/close-manager.js?v=1.30.0';
+import { saveCurrentTabState, commitActiveTab, activateTab, saveTabs, scheduleSaveTabs, checkStoragePressure, restoreTabs, getSessionUpdate, setupAutoSave, setupSessionFlush, isSessionBackupHealthy, getReplaceTarget, replaceActiveContent, isHoldingForVersionPrompt } from './tabs/session-store.js?v=1.30.0';
 export { setupSessionFlush, isSessionBackupHealthy };
 export { commitActiveTab, getSessionUpdate, setupAutoSave };  // re-export: app.js/save-manager reach these via tctx.modules.tabs
 export { showCloseTabsModal };  // re-export: toolbar/load-manager reaches it via tctx.modules.tabs
 export { reofferIfStranded };   // re-export: the Load Manager's Google Picker handoff re-offers New Diagram when it ends with no tab
 export { getReplaceTarget };    // re-export: the Paste pane's Replace button gates on it (tctx.modules.tabs)
-export { DIAGRAM_TYPES } from './tabs/diagram-types.js?v=1.29.2';
-import { escHtml, countDiagramShapes, sanitizeCssColor, contrastInk } from './util.js?v=1.29.2';
-import { tabShareRole, shareGlyphKind, archiveDedupName, driveIdentityOf, ARCHIVE_DRIVE_FIELDS, hasVerifiedMyDriveBackup } from './persistence/drive-sync-logic.js?v=1.29.2';
-import { DEVICE_ONLY_RISK, tabIsDeviceOnly } from './tabs/device-only.js?v=1.29.2';
-import { offerJoinColours } from './tabs/join-colours.js?v=1.29.2';
-import { showToast, buildModal, confirmModal } from './feedback.js?v=1.29.2';
-import { wireMenuDismiss } from './menu.js?v=1.29.2';
-import { menuBuilder, navigateMenu } from './menu-layout.js?v=1.29.2';
-import { createElementFromComponent, createGanttTimelineSeed } from './components.js?v=1.29.2';
-import { layoutTimelineTasks } from './gantt-layout.js?v=1.29.2';
-import { getPalette } from './brand-palette.js?v=1.29.2';
-import { getAllIcons } from './icons.js?v=1.29.2';
-import { noteError } from './diagnostics.js?v=1.29.2';
+export { DIAGRAM_TYPES } from './tabs/diagram-types.js?v=1.30.0';
+import { escHtml, countDiagramShapes, sanitizeCssColor, contrastInk } from './util.js?v=1.30.0';
+import { tabShareRole, shareGlyphKind, archiveDedupName, driveIdentityOf, ARCHIVE_DRIVE_FIELDS, hasVerifiedMyDriveBackup } from './persistence/drive-sync-logic.js?v=1.30.0';
+import { DEVICE_ONLY_RISK, tabIsDeviceOnly } from './tabs/device-only.js?v=1.30.0';
+import { offerJoinColours } from './tabs/join-colours.js?v=1.30.0';
+import { showToast, buildModal, confirmModal } from './feedback.js?v=1.30.0';
+import { wireMenuDismiss } from './menu.js?v=1.30.0';
+import { menuBuilder, navigateMenu } from './menu-layout.js?v=1.30.0';
+import { createElementFromComponent, createGanttTimelineSeed } from './components.js?v=1.30.0';
+import { layoutTimelineTasks } from './gantt-layout.js?v=1.30.0';
+import { getPalette } from './brand-palette.js?v=1.30.0';
+import { getAllIcons } from './icons.js?v=1.30.0';
+import { noteError } from './diagnostics.js?v=1.30.0';
 
 let graph, paper, canvasModule, selectionModule, historyModule, persistenceModule, stencilModule;
 let tabListEl;
@@ -413,6 +413,22 @@ export function newTab(name = 'Draft', diagramType = 'architecture') {
   tabs.push({ id, name, diagramType: normalizeDiagramType(diagramType), groupId: null, graphJSON: null, viewport: null, mappingMode: false, dirty: false, lastSavedAt: null, lastSaveType: null, lastModifiedAt: null, browserSaveName: null });
   activateTab(id, true);
   render();
+  return id;
+}
+
+/** The close of a load into a fresh tab, for an importer that fills the tab itself instead of going through
+ *  importDiagramAsTab (the Mermaid import, 1.30.0). It does what that function's tail does: snapshot the live graph
+ *  into the tab, stamp lastModifiedAt, write the session, and save the tab to My Drive a frame later. A Mermaid
+ *  sequence import runs wholly inside the load guard, so without this its tab stayed empty in the session and out of
+ *  Drive until the first edit. A flush racing the deferred save (a tab switch) cannot create the Drive file twice:
+ *  doSave chains per tab, so the later save waits for the first to set the file id. Returns the tab id. */
+export function finishImportedTab() {
+  const id = tbctx.activeTabId;
+  saveCurrentTabState();
+  const tab = tabs.find(t => t.id === id);
+  if (tab) tab.lastModifiedAt = Date.now();
+  saveTabs();
+  requestAnimationFrame(() => tbctx.modules.persistence?.saveTabNow?.(id));
   return id;
 }
 

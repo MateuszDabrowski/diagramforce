@@ -1,29 +1,29 @@
 // Toolbar — wires all button clicks to module actions
 // Also keeps undo/redo button states in sync
 
-import { diagramEmbedsImages } from './image-component.js?v=1.29.2';
-import { showToast, trapFocus, buildModal } from './feedback.js?v=1.29.2';
-import { resizeDataObjectToFit } from './components.js?v=1.29.2';
-import { isAutoSizingEnabled, setAutoSizingEnabled, refitAllParents, isConnectorGroupingEnabled, setConnectorGroupingEnabled, rerouteAllLinks, isCrossingBumpsEnabled, setCrossingBumpsEnabled, isFocusDimmingEnabled, setFocusDimmingEnabled, isGridVisible, DATAMODEL_COLUMN_GAP } from './canvas.js?v=1.29.2';
-import * as comments from './comments.js?v=1.29.2';
-import * as commentsList from './comments-list.js?v=1.29.2';
-import { escHtml, compareSemver } from './util.js?v=1.29.2';
+import { diagramEmbedsImages } from './image-component.js?v=1.30.0';
+import { showToast, trapFocus, buildModal } from './feedback.js?v=1.30.0';
+import { resizeDataObjectToFit } from './components.js?v=1.30.0';
+import { isAutoSizingEnabled, setAutoSizingEnabled, refitAllParents, isConnectorGroupingEnabled, setConnectorGroupingEnabled, rerouteAllLinks, isCrossingBumpsEnabled, setCrossingBumpsEnabled, isFocusDimmingEnabled, setFocusDimmingEnabled, isGridVisible, DATAMODEL_COLUMN_GAP } from './canvas.js?v=1.30.0';
+import * as comments from './comments.js?v=1.30.0';
+import * as commentsList from './comments-list.js?v=1.30.0';
+import { escHtml, compareSemver } from './util.js?v=1.30.0';
 // The version, via the persistence CONTEXT leaf rather than persistence.js itself: persistence.js imports the
 // toolbar, so importing it back here would close a cycle. context.js has zero imports by design.
-import { pctx } from './persistence/context.js?v=1.29.2';
-import { showWhatsNewNow } from './whats-new.js?v=1.29.2';
-import { openDiagnosticsModal } from './toolbar/diagnostics-report.js?v=1.29.2';
-import { kbd, SHORTCUT_GROUPS, MOUSE_TIPS, RIGHT_CLICK_TIPS } from './keyboard.js?v=1.29.2';
-import { tctx, btn, setupDropdown } from './toolbar/context.js?v=1.29.2';
-import { setupSyncControl } from './toolbar/sync-control.js?v=1.29.2';
-import { showLoadManagerModal, showLoadModal, showDriveLibraryModal, showPasteImportModal, initWindowFileDrop } from './toolbar/load-manager.js?v=1.29.2';
-import { showSaveManagerModal } from './toolbar/save-manager.js?v=1.29.2';
-import { setShapeStateApplier, compareActiveWithTab, openReviewPicker } from './toolbar/review.js?v=1.29.2';
+import { pctx } from './persistence/context.js?v=1.30.0';
+import { showWhatsNewNow } from './whats-new.js?v=1.30.0';
+import { openDiagnosticsModal } from './toolbar/diagnostics-report.js?v=1.30.0';
+import { kbd, SHORTCUT_GROUPS, MOUSE_TIPS, RIGHT_CLICK_TIPS } from './keyboard.js?v=1.30.0';
+import { tctx, btn, setupDropdown } from './toolbar/context.js?v=1.30.0';
+import { setupSyncControl } from './toolbar/sync-control.js?v=1.30.0';
+import { showLoadManagerModal, showLoadModal, showDriveLibraryModal, showPasteImportModal, initWindowFileDrop } from './toolbar/load-manager.js?v=1.30.0';
+import { showSaveManagerModal } from './toolbar/save-manager.js?v=1.30.0';
+import { setShapeStateApplier, compareActiveWithTab, openReviewPicker } from './toolbar/review.js?v=1.30.0';
 // Re-export for app.js: setShapeStateApplier (app.js:144) + compareActiveWithTab (app.js:170, optional-chained - a missing re-export silently kills tab right-click Compare).
-export { setShapeStateApplier, compareActiveWithTab } from './toolbar/review.js?v=1.29.2';
-import { setViewMode, updateDisplayMenuVisibility, updateDisplayToggleLabels, updateGanttToggleLabels, updateSequenceToggleLabels, refreshDisplayDotIndicator, refreshViewMenuState, isDisplayFlagOn, applyDisplayFlagToAll, dataObjectsAllCollapsed, getGanttTimelineSetting, applyToAllGanttTimelines } from './toolbar/display-options.js?v=1.29.2';
-import { startFlowAnimation, stopFlowAnimation } from './toolbar/flow-animation.js?v=1.29.2';
-import { noteError } from './diagnostics.js?v=1.29.2';
+export { setShapeStateApplier, compareActiveWithTab } from './toolbar/review.js?v=1.30.0';
+import { setViewMode, updateDisplayMenuVisibility, updateDisplayToggleLabels, updateGanttToggleLabels, updateSequenceToggleLabels, refreshDisplayDotIndicator, refreshViewMenuState, isDisplayFlagOn, applyDisplayFlagToAll, dataObjectsAllCollapsed, getGanttTimelineSetting, applyToAllGanttTimelines } from './toolbar/display-options.js?v=1.30.0';
+import { startFlowAnimation, stopFlowAnimation } from './toolbar/flow-animation.js?v=1.30.0';
+import { noteError } from './diagnostics.js?v=1.30.0';
 
 let modules = {};
 // The diagram type's own Auto Layout, as the View menu offers it (set in init; null before it). The suggestion prompt
@@ -947,6 +947,10 @@ const SF_META = [
   {
     title: 'Data 360 Latency',
     blurb: 'Run five read-only list requests and paste the responses into Load. Pick the data stream a record arrives through and the jobs it waits for (identity resolution, calculated insights, a segment and its activation) and when it is created. You get a Gantt timeline in hours: each job repeating on its schedule in the org, and the record\'s path to the moment it is usable, or to the job that never runs on its own.',
+  },
+  {
+    title: 'Data 360 Semantic Models',
+    blurb: 'Fetch one semantic model with a single REST call and paste it into Load, then pick the objects to draw. You get a Data Model of the model\'s objects with their dimensions and measures, its logical views, and its joins, marked many-to-one, many-to-many or one-to-one. Many of those joins exist only in the model, not between the data model objects themselves. Or trace the model\'s metrics: a Data Mapping of each metric through its calculated fields to the object fields they read, every line carrying its formula or filter.',
   },
   {
     title: 'SQL Queries',

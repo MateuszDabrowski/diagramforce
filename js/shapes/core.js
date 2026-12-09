@@ -1,11 +1,11 @@
 // Core / architecture shapes (SimpleNode/Container/TextLabel/Pill/Legend/Table/Line/Image/Link/Note) + Zone (CLEANUP S3). registerCore() is called by shapes.js register(); it defines the block's
 // JointJS shapes/views. Reads the shared leaves (ports/markdown-fo/fields/context) + app modules; never the facade.
 
-import { SVG_NS_SHAPES, ensureMarkdownFO } from './markdown-fo.js?v=1.29.2';
-import { portGroups, portItems } from './ports.js?v=1.29.2';
-import { sanitizeCssColor, textUnits } from '../util.js?v=1.29.2';
-import { getIconDataUri } from '../icons.js?v=1.29.2';
-import { raciPillsWidth, renderRaciPills } from './raci.js?v=1.29.2';
+import { SVG_NS_SHAPES, ensureMarkdownFO } from './markdown-fo.js?v=1.30.0';
+import { portGroups, portItems } from './ports.js?v=1.30.0';
+import { sanitizeCssColor, textUnits } from '../util.js?v=1.30.0';
+import { getIconDataUri } from '../icons.js?v=1.30.0';
+import { raciPillsWidth, renderRaciPills } from './raci.js?v=1.30.0';
 
 // The Placeholder's ? glyph and its dashed rule read as "undecided", so the ink is a deliberate mid-grey rather
 // than the theme's node-text: it must stay legible on BOTH the light and dark card without ever looking like a
@@ -39,9 +39,11 @@ export function registerCore() {
           href: '',
         },
         label: {
-          x: 'calc(0.5 * w + 20)',
+          // Starts after the icon slot (1.30.0): updateSimpleNodeLayout (canvas/migration.js) lays every node out on
+          // load and drop, centring the title only on a node with neither icon nor description.
+          x: 52,
           y: 'calc(0.5 * h)',
-          textAnchor: 'middle',
+          textAnchor: 'start',
           textVerticalAnchor: 'middle',
           fontSize: 13,
           fontFamily: 'system-ui, -apple-system, sans-serif',
@@ -365,7 +367,12 @@ export function registerCore() {
       const fill = label.fill ?? 'var(--text-primary)';
       const textAnchor = label.textAnchor ?? 'middle';
       const justify = textAnchor === 'middle' ? 'center' : textAnchor === 'end' ? 'flex-end' : 'flex-start';
-      const css = `display:flex;align-items:center;justify-content:${justify};`
+      // textVerticalAnchor top / bottom (1.30.0; a report from another session, 2026-12-07): the box always centred, so
+      // a one-line label beside a two-line one in boxes of one height sat 10 px lower, whatever the attrs said. The
+      // spec's example sets this attr; `y` stays unread, as the HTML box fills the element.
+      const vAnchor = label.textVerticalAnchor;
+      const align = vAnchor === 'top' ? 'flex-start' : vAnchor === 'bottom' ? 'flex-end' : 'center';
+      const css = `display:flex;align-items:${align};justify-content:${justify};`
         + `width:100%;height:100%;`
         + `font-size:${fontSize}px;font-weight:${fontWeight};font-family:${fontFamily};`
         + `color:${fill};line-height:1.3;text-align:${textAnchor === 'middle' ? 'center' : textAnchor === 'end' ? 'right' : 'left'};`
@@ -403,8 +410,8 @@ export function registerCore() {
         },
         icon: { x: 12, y: 'calc(0.5 * h - 16)', width: 32, height: 32, href: '' },
         label: {
-          x: 'calc(0.5 * w + 20)', y: 'calc(0.5 * h)',
-          textAnchor: 'middle', textVerticalAnchor: 'middle',
+          x: 52, y: 'calc(0.5 * h)',
+          textAnchor: 'start', textVerticalAnchor: 'middle',
           fontSize: 13, fontFamily: 'system-ui, -apple-system, sans-serif',
           fill: 'var(--node-text)', text: 'Placeholder',
           textWrap: { width: 'calc(w - 64)', maxLineCount: 4, ellipsis: true },
@@ -513,6 +520,13 @@ export function registerCore() {
     {
       size: { width: 120, height: 28 },
       z: 2400,
+      // 1.30.0 (a report from another session, 2026-12-06: no key for a line style): `keyKind: 'line'` swaps the swatch
+      // for a short line in the key's colour, `lineStyle` (solid | dashed | dotted, the connectors' own dashes) and
+      // `keyArrow` an arrowhead - a path, not an SVG marker, so Safari cannot dash it (gotchas-rendering 1.1).
+      // diagram-schema.js PROP_ATTR_RULES turns the props into these attrs on load.
+      keyKind: 'swatch',
+      lineStyle: 'solid',
+      keyArrow: false,
       attrs: {
         body: {
           x: 0, y: 0,
@@ -525,6 +539,14 @@ export function registerCore() {
           width: 18, height: 18,
           rx: 5, ry: 5,
           fill: '#1D73C9', stroke: 'none',
+        },
+        keyLine: {
+          d: 'M 2 calc(0.5 * h) L 30 calc(0.5 * h)',
+          fill: 'none', stroke: '#1D73C9', strokeWidth: 2.5, strokeDasharray: 'none', display: 'none',
+        },
+        keyArrow: {
+          d: 'M 23 calc(0.5 * h - 5) L 31 calc(0.5 * h) L 23 calc(0.5 * h + 5) Z',
+          fill: '#1D73C9', stroke: 'none', display: 'none',
         },
         label: {
           x: 28, y: 'calc(0.5 * h)',
@@ -539,6 +561,8 @@ export function registerCore() {
       markup: [
         { tagName: 'rect', selector: 'body' },
         { tagName: 'rect', selector: 'swatch' },
+        { tagName: 'path', selector: 'keyLine' },
+        { tagName: 'path', selector: 'keyArrow' },
         { tagName: 'text', selector: 'label' },
       ],
       // Auto-width to the label at the MODEL level (char-width estimate, ~0.6em/char) — runs at construction
@@ -561,8 +585,16 @@ export function registerCore() {
         this.on('change:attrs', () => {
           const pl = (this.previous('attrs') || {}).label || {};
           const nl = (this.get('attrs') || {}).label || {};
-          if (pl.text !== nl.text || pl.fontSize !== nl.fontSize) this._fitWidth();
+          if (pl.text !== nl.text || pl.fontSize !== nl.fontSize || pl.x !== nl.x) this._fitWidth();
         });
+        // A line key wears the key's colour: an authored legend sets `attrs.swatch.fill` only, and its line and arrow
+        // still hold the class default.
+        if (this.get('keyKind') === 'line') {
+          const ink = this.attr('swatch/fill');
+          if (ink && this.attr('keyLine/stroke') === '#1D73C9' && ink !== '#1D73C9') {
+            this.attr({ keyLine: { stroke: ink }, keyArrow: { fill: ink } }, { silent: true });
+          }
+        }
         this._fitWidth();
       },
       _fitWidth() {
@@ -573,8 +605,11 @@ export function registerCore() {
         const fs = this.attr('label/fontSize') || 14;
         const lead = 28;   // swatch (x:2 + 18) + an 8px gap before the label
         const w = Math.max(48, lead + Math.round(textUnits(txt, 1 / 0.6) * fs * 0.6) + 10);   // a CJK char is 1 em (K10)
+        // A line key (1.30.0) is 30 px where the swatch is 18, so its label starts 10 px later (label x 38, not 28). The
+        // swatch formula above stays a single expression: erd-owd-badges.test.js runs it against the converter's copy.
+        const wide = w + (Number(this.attr('label/x')) > lead ? 10 : 0);
         const h = this.size().height || 28;
-        if (Math.abs(this.size().width - w) > 0.5) this.resize(w, h);
+        if (Math.abs(this.size().width - wide) > 0.5) this.resize(wide, h);
       },
     }
   );
@@ -1409,6 +1444,11 @@ export function registerCore() {
       if (target <= height) return;   // grow-only — only EXPAND (never auto-shrink); no +1 slack so a 1px grow lands
       this._fitting = true;
       try { m.resize(width, target); } finally { this._fitting = false; }
+      // The resize runs inside this view's own render, where the paper drops the size update it queues, so the body
+      // kept the old outline under the new size: a Note created at 60 px drew 60 under a 120 px model, and one its text
+      // grew to 448 drew 120 (1.30.0; backlog "a Note created shorter than 120 px draws short", measured 2026-12-06).
+      // Apply the shape's attrs at the new size now - the base update, so this fit does not run again.
+      joint.dia.ElementView.prototype.update.call(this);
     },
     // Explicit "Auto size" action (vs the passive grow-only _autoFitHeight): fit the height to the content
     // EXACTLY at the current width - growing OR shrinking to it (floored at the 120 default) - so a note that

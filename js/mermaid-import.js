@@ -11,17 +11,17 @@
 // does NOT use the real mermaid grammar and will not handle every edge case.
 // It aims to cover the most common mermaid snippets produced by LLMs and docs.
 
-import { createElementFromComponent } from './components.js?v=1.29.2';
-import { ER_MARKER_D } from './er-markers.js?v=1.29.2';
-import { showError, showImportNotes, showToast } from './feedback.js?v=1.29.2';
-import { MAX_CELL_COUNT, SEQ_ROLE_ACCENT } from './persistence/diagram-schema.js?v=1.29.2';
+import { createElementFromComponent } from './components.js?v=1.30.0';
+import { ER_MARKER_D } from './er-markers.js?v=1.30.0';
+import { showError, showImportNotes, showToast } from './feedback.js?v=1.30.0';
+import { MAX_CELL_COUNT, SEQ_ROLE_ACCENT } from './persistence/diagram-schema.js?v=1.30.0';
 // Gantt geometry is DERIVED from dates - the importer emits data and these place every pixel, the same
 // functions the load migration uses. Nothing here computes a bar's x or width.
 import { applyGanttGeometry, applyGanttMilestoneGeometry, backfillGanttOrders, layoutTimelineTasks, orderToY }
-  from './gantt-layout.js?v=1.29.2';
-import { axisEndDate, localISODate } from './gantt-scale.js?v=1.29.2';
-import { noteError } from './diagnostics.js?v=1.29.2';
-import { portExitBlocked, obstacleBoxes } from './canvas/router.js?v=1.29.2';
+  from './gantt-layout.js?v=1.30.0';
+import { axisEndDate, localISODate } from './gantt-scale.js?v=1.30.0';
+import { noteError } from './diagnostics.js?v=1.30.0';
+import { portExitBlocked, obstacleBoxes } from './canvas/router.js?v=1.30.0';
 
 let modules = {};
 
@@ -184,6 +184,7 @@ export function importMermaidText(text, opts = {}) {
   // carefully-aligned lifelines / messages.
   if (isSequence) {
     modules.history.clear();
+    modules.tabs.finishImportedTab();
     requestAnimationFrame(() => {
       try { modules.canvas.fitContent(); } catch {}
     });
@@ -234,6 +235,7 @@ export function importMermaidText(text, opts = {}) {
   // 2026-10-15, E7). The import is one load, so it leaves nothing to undo. clear() also drops the 80 ms position
   // merge still pending; setSuppressed alone would let that commit after the flag came back.
   modules.history.clear();
+  modules.tabs.finishImportedTab();
   requestAnimationFrame(() => {
     try { modules.canvas.fitContent(); } catch {}
   });
@@ -720,6 +722,7 @@ function buildGantt(parsed, modules, fmTitle = null, fileName = null) {
     layoutTimelineTasks(tl);
   } catch (err) { console.warn('gantt geometry failed:', err); }
   modules.history.clear();   // the milestone rows above are part of the load, not an edit to undo (E7)
+  modules.tabs.finishImportedTab();   // snapshot, stamp, session and Drive save, as importDiagramAsTab does
 
   requestAnimationFrame(() => { try { modules.canvas.fitContent(); } catch {} });
   const n = parsed.tasks.length;

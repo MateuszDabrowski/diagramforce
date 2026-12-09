@@ -19,13 +19,15 @@
 //             overlap's text in the overlap.
 // Clip and mask ids carry the view id and a geometry key, so a resize mints new ids: Safari caches an SVG resource by
 // id (gotchas-rendering 1.2 / 1.3), and a changed clip under an old id could keep its old shape.
-import { vennLayout, regionKeys, regionAnchors, regionAt, vennModeOf, SET_LETTERS, MAX_SETS, VENN_MARKS, VENN_DEFAULT_SETS, VENN_HIGHLIGHT, MIN_LABEL_SCALE, CAPTION_FONT } from '../venn-model.js?v=1.29.2';
-import { nodeContrastText } from '../util.js?v=1.29.2';
+import { vennLayout, regionKeys, regionAnchors, regionAt, vennModeOf, SET_LETTERS, MAX_SETS, VENN_MARKS, VENN_DEFAULT_SETS, VENN_HIGHLIGHT, MIN_LABEL_SCALE, CAPTION_FONT, captionRuns } from '../venn-model.js?v=1.30.0';
+import { nodeContrastText } from '../util.js?v=1.30.0';
 
 const NS = 'http://www.w3.org/2000/svg';
 const LABEL_PAD = 4;           // px a label keeps from its area's edge
 const FIT_WAIT_FRAMES = 30;    // frames a fit waits for its text to be laid out (a hidden tab never is)
-const TINT_OPACITY = 0.28;
+const TINT_OPACITY = 0.28;     // a set's fill when `tintOpacity` is unset (1.30.0 made it a prop)
+/** The tint a cell asks for: `tintOpacity` from 0.05 to 0.9, else the default. */
+export const vennTint = (v) => { const n = Number(v); return v == null || v === '' || !Number.isFinite(n) ? TINT_OPACITY : Math.min(0.9, Math.max(0.05, n)); };
 const HATCH = 7;               // px between the hatch lines of a removed region (SQL Studio's pattern)
 const FILTER_DASH = '5 3';     // a filtered table's outline
 
@@ -77,6 +79,9 @@ export function registerVenn() {
       // No default value: shape defaults merge into every loaded cell, and an empty one would only add bytes.
       highlightColor: VENN_HIGHLIGHT,
       fontSize: 14,
+      // 1.30.0 (owner paste, 2026-12-06: big bold set names over smaller overlap texts, and stronger fills, for a
+      // three-set "triangle"): `overlapFontSize` sizes the overlaps' texts (unset: `fontSize`), and `tintOpacity` each
+      // set's fill (unset: 0.28). No defaults here: shape defaults merge into every loaded cell.
       attrs: {
         body: { x: 0, y: 0, width: 'calc(w)', height: 'calc(h)', rx: 4, ry: 4, fill: 'transparent', stroke: 'none' },
       },
@@ -87,7 +92,7 @@ export function registerVenn() {
   joint.shapes.df.VennView = joint.dia.ElementView.extend({
     initialize() {
       joint.dia.ElementView.prototype.initialize.apply(this, arguments);
-      this.listenTo(this.model, 'change:vennMode change:sets change:sharedCentre change:joins change:joinOn change:where change:regions change:highlightColor change:fontSize change:caption',
+      this.listenTo(this.model, 'change:vennMode change:sets change:sharedCentre change:joins change:joinOn change:where change:regions change:highlightColor change:fontSize change:overlapFontSize change:tintOpacity change:caption',
         () => this._renderVenn());
     },
     update() {
@@ -102,6 +107,7 @@ export function registerVenn() {
       const sharedCentre = m.get('sharedCentre') !== false;
       const mode = vennModeOf({ mode: m.get('vennMode'), joins: m.get('joins') });
       const fontSize = Number(m.get('fontSize')) || 14;
+      const overlapSize = Number(m.get('overlapFontSize')) || fontSize;
       const { shape, states, legend, caption, box, geom, names } = vennLayout({ mode, n, w, h, sharedCentre, fontSize,
         joins: m.get('joins'), joinOn: m.get('joinOn'), where: m.get('where'), labels: sets.map((x) => x.label), caption: m.get('caption') });
       const regions = m.get('regions') || {};
@@ -132,7 +138,8 @@ export function registerVenn() {
       root.appendChild(defs);
 
       const tints = svgEl('g', { class: 'df-venn__tints' });
-      geom.forEach((e, i) => tints.appendChild(svgEl('ellipse', { ...ellipseAttrs(e), fill: sets[i].color, 'fill-opacity': TINT_OPACITY })));
+      const tint = vennTint(m.get('tintOpacity'));
+      geom.forEach((e, i) => tints.appendChild(svgEl('ellipse', { ...ellipseAttrs(e), fill: sets[i].color, 'fill-opacity': tint })));
       root.appendChild(tints);
 
       // What each region shows: a join's state ('returned' in the result colour, 'removed' hatched), or overlaps' fill.
@@ -198,7 +205,7 @@ export function registerVenn() {
         const ink = shown[key] ? (nodeContrastText(shown[key])?.label || 'var(--text-primary)') : 'var(--text-primary)';
         // The font goes on the element, as on every other shape: the canvas would inherit the page's, but an exported
         // SVG carries no page CSS and fell back to the renderer's serif (1.27.0).
-        const t = svgEl('text', { x: at.x, y: at.y, 'text-anchor': outside ? outside.anchor : 'middle', 'font-size': outside ? outside.size : fontSize,
+        const t = svgEl('text', { x: at.x, y: at.y, 'text-anchor': outside ? outside.anchor : 'middle', 'font-size': outside ? outside.size : isSet ? fontSize : overlapSize,
           'font-family': 'system-ui, -apple-system, sans-serif', fill: outside ? 'var(--text-primary)' : ink, 'data-region': key,
           'data-outside': outside ? 'true' : null });
         setLines(t, lines, at.x);
@@ -208,7 +215,7 @@ export function registerVenn() {
 
       // Under the transparent body, so the body stays the selection + Highlight State frame on top.
       this.el.insertBefore(root, this.el.querySelector(':scope > [joint-selector="body"]'));
-      this._fit = { labels, geom, fontSize };
+      this._fit = { labels, geom, fontSize, overlapSize };
       this._fitLabels();
     },
     /** The legend's group: one row per legend row, centred, each mark's swatch drawn as the mark is - the result
@@ -237,14 +244,21 @@ export function registerVenn() {
       });
       return g;
     },
-    /** The caption's group: one text per line, left-aligned under the legend. A wrapped line's indent is no-break
-     *  spaces, which SVG keeps (it collapses plain ones). The font is on the element, for an exported SVG. */
+    /** The caption's group: one text per line, left-aligned under the legend, its SQL keywords bold (captionRuns).
+     *  Every space prints as a no-break space (1.30.0): the caption is monospace, so a run of spaces aligns columns, and
+     *  SVG collapses plain ones (only the indent was kept, so `_Subscribers     AS sub` printed one space before AS). The
+     *  stored caption and the Joins box keep plain spaces, so copied SQL carries no U+00A0. The font is on the element,
+     *  for an exported SVG. */
     _caption(caption, top) {
       const g = svgEl('g', { class: 'df-venn__caption', 'pointer-events': 'none' });
       caption.lines.forEach((line, r) => {
         const t = svgEl('text', { x: 6, y: top + 6 + r * caption.line + caption.line / 2, 'dominant-baseline': 'central',
           'font-size': caption.size, 'font-family': CAPTION_FONT, fill: 'var(--text-primary)', opacity: 0.85 });
-        t.textContent = line.replace(/^ +/, (sp) => '\u00A0'.repeat(sp.length));
+        for (const run of captionRuns(line)) {
+          const span = svgEl('tspan', run.bold ? { 'font-weight': 700 } : {});
+          span.textContent = run.text.replace(/ /g, '\u00A0');
+          t.appendChild(span);
+        }
         g.appendChild(t);
       });
       return g;
@@ -302,13 +316,15 @@ export function registerVenn() {
       // larger rewrote names ("SQL Query" became "SQL" / "Query") and fell differently per browser, and breaking only
       // below the floor made a longer label come out LARGER than a shorter one (owner, 2026-11-08: shrink-only). Each
       // group shrinks by the smallest scale any label in it needs, so more text never means larger text.
-      texts.forEach((t) => t.setAttribute('font-size', fit.fontSize));
+      // Each group starts from its own size (1.30.0: overlaps can be smaller than the set names) and shrinks from there.
+      const base = { set: fit.fontSize, overlap: fit.overlapSize || fit.fontSize };
       const groups = { set: [], overlap: [] };
       for (const t of texts) groups[t.getAttribute('data-region').length === 1 ? 'set' : 'overlap'].push(t);
-      for (const group of Object.values(groups)) {
+      for (const [kind, group] of Object.entries(groups)) {
         if (!group.length) continue;
+        group.forEach((t) => t.setAttribute('font-size', base[kind]));
         const scale = Math.max(MIN_LABEL_SCALE, Math.min(1, ...group.map(scaleOf)));
-        if (scale < 1) group.forEach((t) => t.setAttribute('font-size', +(fit.fontSize * scale).toFixed(2)));
+        if (scale < 1) group.forEach((t) => t.setAttribute('font-size', +(base[kind] * scale).toFixed(2)));
       }
     },
   });

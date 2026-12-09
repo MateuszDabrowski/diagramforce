@@ -39,6 +39,12 @@ export const portItems = [
 // override).
 export const LIFELINE_PORT_OFFSET = 8;
 
+// A lifeline port every few pixels is already unusable; 1,000,000 (typed into the panel, or carried by a JSON file's
+// lifelinePortCount) built two million port nodes and froze the tab (audit 2026-09-23).
+export const MAX_LIFELINE_PORTS = 50;
+/** A lane's port count as the builders use it: a whole number from 1 to MAX_LIFELINE_PORTS. */
+export const lifelinePortCountOf = (count) => Math.min(MAX_LIFELINE_PORTS, Math.max(1, count | 0));
+
 export function buildSeqParticipantPorts(count, ratios, headerOffset = 48, bottomOffset = 48) {
   const items = [];
   const n = Math.max(1, count | 0);

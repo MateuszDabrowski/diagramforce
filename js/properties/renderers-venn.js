@@ -7,15 +7,15 @@
 //                highlight box). Ellipses; three sets can leave the centre open.
 // A set's own area shows its name in both. Every edit writes a NEW array or object, so the change event fires and
 // undo records it (history CONTENT_PROPS). Reads the panel DOM via prctx; never imports the facade.
-import { prctx } from './context.js?v=1.29.2';
-import * as history from '../history.js?v=1.29.2';
-import { buildModal, showToast } from '../feedback.js?v=1.29.2';
-import { readJoinQuery, setLabel } from '../sql-join.js?v=1.29.2';
-import { finishStandardProps } from './render-core.js?v=1.29.2';
-import { addActionBtn, addColor, addNumber, addSegmented, addText, addTextarea, section, wireColorSwatchDrag } from './widgets.js?v=1.29.2';
-import { makeFieldCheckToggle } from './field-editor.js?v=1.29.2';
-import { JOINS, SET_LETTERS, MAX_SETS, regionKeys, layoutRegionKeys, regionName, setDisplayName, vennModeOf, vennShapeFor, vennLayout, joinStates, regionAt, VENN_DEFAULT_SETS, VENN_HIGHLIGHT } from '../venn-model.js?v=1.29.2';
-import { vennSets } from '../shapes/venn.js?v=1.29.2';
+import { prctx } from './context.js?v=1.30.0';
+import * as history from '../history.js?v=1.30.0';
+import { buildModal, showToast } from '../feedback.js?v=1.30.0';
+import { readJoinQuery, readSetQuery, setLabel } from '../sql-join.js?v=1.30.0';
+import { finishStandardProps } from './render-core.js?v=1.30.0';
+import { addActionBtn, addColor, addNumber, addSegmented, addText, addTextarea, section, wireColorSwatchDrag } from './widgets.js?v=1.30.0';
+import { makeFieldCheckToggle } from './field-editor.js?v=1.30.0';
+import { JOINS, SET_LETTERS, MAX_SETS, regionKeys, layoutRegionKeys, regionName, setDisplayName, vennModeOf, vennShapeFor, vennLayout, joinStates, regionAt, VENN_DEFAULT_SETS, VENN_HIGHLIGHT } from '../venn-model.js?v=1.30.0';
+import { vennSets, vennTint } from '../shapes/venn.js?v=1.30.0';
 
 // The join pickers. The first table pair always has a join; a later one can wait ("Not joined"), which draws step
 // one of a three-table join (the result of the first join, whatever the third table holds).
@@ -137,11 +137,12 @@ export function renderVennProps(cell) {
       });
   }
   // Fill from SQL (1.29.0): paste a query, get its tables, joins and WHERE (js/sql-join.js), in place - a Venn already
-  // on a diagram keeps its place, size and colours (Load's SQL route opens a new tab). A join's control only (owner,
-  // 2026-12-01: "show only for Join Results and not Overlaps").
+  // on a diagram keeps its place, size and colours (Load's SQL route opens a new tab). In both modes from 1.30.0 (owner,
+  // 2026-12-07; join only from 2026-12-01): a UNION, INTERSECT or EXCEPT fills overlaps, so a Venn it switched to
+  // Overlaps lost the button, and a corrected query needed a switch back to Join first. The query picks the mode.
+  addActionBtn(vennSec, 'Fill from SQL', () => openSqlFill(cell),
+    '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><ellipse cx="8" cy="3.5" rx="5.5" ry="2"/><path d="M2.5 3.5v9c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2v-9M2.5 8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2"/></svg>');
   if (isJoin) {
-    addActionBtn(vennSec, 'Fill from SQL', () => openSqlFill(cell),
-      '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><ellipse cx="8" cy="3.5" rx="5.5" ry="2"/><path d="M2.5 3.5v9c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2v-9M2.5 8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2"/></svg>');
     // Joins (1.29.1, named and kept to a join's panel in 1.29.2; owner, 2026-12-04: "caption being renamed to Joins or
     // something like that - of course ... for Join results only"): the `caption` text printed under the sets, monospace.
     // Fill from SQL and Load's SQL routes write the query's FROM, joins and WHERE there (sql-join.js joinCaption); it is
@@ -159,6 +160,8 @@ export function renderVennProps(cell) {
   // The colour of what the Venn marks sits with the Venn, apart from the Highlight State section below (owner review).
   addColor(vennSec, isJoin ? 'Result color' : 'Highlight color', cell.get('highlightColor') || VENN_HIGHLIGHT,
     (v) => cell.set('highlightColor', v), { defaultValue: VENN_HIGHLIGHT });
+  // Tint strength (1.30.0): how strongly each set's colour fills its outline, 5 to 90%, so neighbouring hues stay apart.
+  addNumber(vennSec, 'Tint (%)', Math.round(vennTint(cell.get('tintOpacity')) * 100), (v) => cell.set('tintOpacity', Math.min(90, Math.max(5, Number(v) || 28)) / 100), { min: 5, max: 90 });
 
   // Tables / Sets: one row each, the colour dot then the name. A name can span lines (Enter) and take **bold**. Showing
   // overlaps, a box after the name highlights the set's own area, as the Overlaps boxes do theirs. The hint sits here,
@@ -253,7 +256,9 @@ export function renderVennProps(cell) {
   if (focusEl) requestAnimationFrame(() => { focusEl.scrollIntoView({ block: 'center' }); focusEl.focus(); });
 
   finishStandardProps(cell, { sizeMode: 'pair', sizeExtras: (s) => {
-    addNumber(s, 'Font size', cell.get('fontSize') ?? 14, (v) => cell.set('fontSize', v), { min: 8, max: 72 });
+    addNumber(s, isJoin ? 'Font size' : 'Set font size', cell.get('fontSize') ?? 14, (v) => cell.set('fontSize', v), { min: 8, max: 72 });
+    // Overlaps' texts can be smaller (or larger) than the set names (1.30.0): big properties over smaller names.
+    if (!isJoin) addNumber(s, 'Overlap font size', cell.get('overlapFontSize') ?? cell.get('fontSize') ?? 14, (v) => cell.set('overlapFontSize', v), { min: 8, max: 72 });
   } });
 }
 
@@ -333,7 +338,8 @@ function openSqlFill(cell) {
     title: 'Fill the Venn from SQL', className: 'df-venn-sql', width: '560px',
     bodyHtml: '<p class="df-venn-sql__intro">Paste a query. The Venn shows its FROM table and the tables it joins, up to four, '
       + 'and what its WHERE does: hatched areas are rows it removes (<code>b.Id IS NULL</code> removes the rows with b), '
-      + 'a dashed outline a table whose rows it filters.</p>'
+      + 'a dashed outline a table whose rows it filters. A <code>UNION</code>, <code>INTERSECT</code> or <code>EXCEPT</code> '
+      + 'of two to four queries shows as overlaps instead, each query a set and its result highlighted.</p>'
       + '<textarea class="df-venn-sql__input" rows="10" spellcheck="false" aria-label="SQL query" '
       + 'placeholder="SELECT s.SubscriberKey&#10;FROM _Subscribers s&#10;LEFT JOIN _Bounce b ON b.SubscriberKey = s.SubscriberKey&#10;WHERE b.SubscriberKey IS NULL"></textarea>'
       + '<p class="df-venn-sql__error" role="alert" hidden></p>',
@@ -343,6 +349,26 @@ function openSqlFill(cell) {
   const input = body.querySelector('textarea');
   const error = body.querySelector('.df-venn-sql__error');
   const fill = () => {
+    // A set operation (1.30.0) combines whole queries: overlaps, each query a set, the result's areas highlighted.
+    const so = readSetQuery(input.value);
+    if (so?.error) { error.textContent = so.error; error.hidden = false; input.focus(); return; }
+    if (so) {
+      const old = vennSets(cell);
+      const sets = so.labels.map((label, i) => ({ ...(old[i] || VENN_DEFAULT_SETS[i]), label }));
+      const regions = Object.fromEntries(Object.keys(so.regions).map((k) => [k, { fill: 'on' }]));
+      history.startBatch();
+      try {
+        cell.set({ vennMode: 'overlaps', sets, regions, joins: [], joinOn: [], where: [] });
+        cell.unset('caption');   // an earlier join's FROM and joins, which would come back with a switch to Join
+        const need = { width: sets.length >= 4 ? 480 : 360, height: sets.length >= 4 ? 340 : 260 };
+        const { width, height } = cell.size();
+        if (width < need.width || height < need.height) cell.resize(Math.max(width, need.width), Math.max(height, need.height));
+      } finally { history.endBatch(); }
+      close();
+      prctx.refresh?.();
+      if (so.notes.length) showToast(so.notes.join(' '), 'info');
+      return;
+    }
     const r = readJoinQuery(input.value);
     if (r.error) { error.textContent = r.error; error.hidden = false; input.focus(); return; }
     const old = vennSets(cell);

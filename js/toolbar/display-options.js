@@ -1,8 +1,8 @@
 // Display-menu options (CLEANUP S4) — view mode (Diagram/Table), the per-flag toggle labels + dot indicator, and the Gantt/Sequence display settings. Reads tctx.modules + canvas/components/util inside function bodies.
-import { isAutoSizingEnabled, isConnectorGroupingEnabled, isCrossingBumpsEnabled, isFocusDimmingEnabled, isGridVisible } from '../canvas.js?v=1.29.2';
-import { btn, tctx } from './context.js?v=1.29.2';
-import { axisEndDate } from '../gantt-scale.js?v=1.29.2';
-import { growTimelineToFitDates } from '../gantt-layout.js?v=1.29.2';
+import { isAutoSizingEnabled, isConnectorGroupingEnabled, isCrossingBumpsEnabled, isFocusDimmingEnabled, isGridVisible } from '../canvas.js?v=1.30.0';
+import { btn, tctx } from './context.js?v=1.30.0';
+import { axisEndDate } from '../gantt-scale.js?v=1.30.0';
+import { growTimelineToFitDates } from '../gantt-layout.js?v=1.30.0';
 
 let _stencilWasOpenBeforeTable = false;   // restore stencil state when leaving Table mode
 
@@ -270,7 +270,8 @@ export function applyToAllGanttTimelines(prop, value) {
       // The week start moves the snapped origin and so the right edge, and the End Date is the day before it: left
       // alone, the field showed the old one (review S6-6). An earlier origin can leave a bar that ended on the old edge past the new
       // one, so grow the axis to reach it. No spare column: the edge moved by days, the user pushed nothing past it.
-      const end = axisEndDate({ startDate: tl.get('startDate'), viewMode: tl.get('viewMode'), weekStartDay: value, numPeriods: tl.get('numPeriods') });
+      // A relative axis starts its weeks on its own Start Date (1.30.0), so Week Starts leaves its columns where they are.
+      const end = axisEndDate({ startDate: tl.get('startDate'), viewMode: tl.get('viewMode'), weekStartDay: value, relativeAxis: !!tl.get('relativeAxis'), numPeriods: tl.get('numPeriods') });
       if (end) tl.set('endDate', end);
       growTimelineToFitDates(tl, { spare: 0 });
     });

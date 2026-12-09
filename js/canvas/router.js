@@ -7,9 +7,9 @@
 // orthoRoute) are hoisted to module level + exported so they can be
 // characterised in tests/canvas-router.test.js.
 
-import { cctx } from './context.js?v=1.29.2';
-import { right, bottom, centerX, centerY } from '../util/geometry.js?v=1.29.2';
-import { assignJoinLanes, assignSideLanes } from './join-lanes.js?v=1.29.2';
+import { cctx } from './context.js?v=1.30.0';
+import { right, bottom, centerX, centerY } from '../util/geometry.js?v=1.30.0';
+import { assignJoinLanes, assignSideLanes } from './join-lanes.js?v=1.30.0';
 
 // ── Routing geometry constants ──
 export const STUB = 32;  // distance from port to first turn — must exceed defaultConnectionPoint offset (16px) + arrow length (14px)
@@ -53,9 +53,13 @@ const SHARED_BUS_TYPES = new Set(['architecture', 'process', 'datamodel', 'org']
 // treating them as obstacles would force inter-participant connectors to detour around full-height columns.
 // (Per-link exclusions — a source/target's embedded parent container, a sequence self-loop's own cell — are
 // applied separately at route time via excludeIds, since they depend on the link, not the element type.)
+// A df.Pill is a label that sits ON a connector (it draws above every link, z-tiers.js Z_PILL), so a line runs under it
+// rather than around it (1.30.0; owner, 2026-12-08). As an obstacle it bent a line away from the Pill placed on it, the
+// one place the Pill is for.
 const OBSTACLE_SKIP_TYPES = new Set([
   'sf.Zone', 'sf.TextLabel', 'sf.Note', 'sf.BpmnPool', 'sf.BpmnDataObject', 'sf.GanttTimeline', 'sf.GanttGroup',
   'sf.SequenceParticipant', 'sf.SequenceActor', 'sf.SequenceActivation', 'sf.SequenceFragment',
+  'df.Pill',
 ]);
 // Frames whose children route FROM INSIDE them (see the exclusion in sfManhattan). Mirrors embedding.js's
 // HALO_PARENT_TYPES (the captors) plus the sequence lifelines that host activations; restated because router.js stays
@@ -856,6 +860,40 @@ export function crossedStubZ(from, to, srcDir, tgtDir) {
   if (cross >= 0 || cross + 2 * (STUB - CP_PERP_OFFSET) < 8 || Math.abs(to[c] - from[c]) < 1) return null;
   const m = Math.round((from[k] + to[k]) / 2);
   return v ? [{ x: from.x, y: m }, { x: to.x, y: m }] : [{ x: m, y: from.y }, { x: m, y: to.y }];
+}
+
+/** Facing ports on ONE line closer than two STUBs (1.30.0; owner report 2026-12-07, a "1. FROM -> 2. WHERE" stack
+ *  about 24 px apart). The route ran stub tip to stub tip, and with the tips crossed it doubled back: the line went 32 px
+ *  out of the source, back up past the target's tip and down again, so it ran into both cards (8 px each at a 16 px
+ *  gap), and the rounded corners overshot about 4 px more at 24 and 32 px. crossedStubZ cannot help: its Z needs the
+ *  ends offset. Straight is the route here. `offS` / `offT` are the link's connection-point offsets (where its line
+ *  ends stand off the cards). Returns [] when the line ends leave a forward line between them; when they cross (a gap
+ *  under about two offsets) two points past each end, so each end's direction, and with it the source marker that
+ *  bridges to the card and the arrowhead, still points from source to target while the line stays in the gap. Null
+ *  when the ports do not face on one line, the cards overlap, or the gap holds both stubs (the ordinary route).
+ *  Pure + exported for unit tests. */
+export function facingLineRoute(from, to, srcDir, tgtDir, offS = CP_PERP_OFFSET, offT = CP_PERP_OFFSET) {
+  const v = srcDir === 'bottom' && tgtDir === 'top' ? 1 : srcDir === 'top' && tgtDir === 'bottom' ? -1 : 0;
+  const h = srcDir === 'right' && tgtDir === 'left' ? 1 : srcDir === 'left' && tgtDir === 'right' ? -1 : 0;
+  const s = v || h;
+  if (!s) return null;
+  const k = v ? 'y' : 'x', c = v ? 'x' : 'y';
+  if (Math.abs(to[c] - from[c]) >= 1) return null;
+  const edgeS = from[k] - s * STUB, edgeT = to[k] + s * STUB;
+  const gap = s * (edgeT - edgeS);
+  if (gap <= 0 || gap >= 2 * STUB) return null;
+  const lineS = edgeS + s * offS, lineT = edgeT - s * offT;
+  if (s * (lineT - lineS) >= 1) return [];
+  // Crossed ends: out up to 8 px past the source end and back to up to 8 px short of the target end, never reaching
+  // a card. The rounded connector rounds a corner by half its shorter side, to whole pixels: 1 px steps left the last
+  // segment 0 px long and the arrowhead pointed sideways. The two points lie under the source marker (which bridges
+  // the end to its card) and the arrowhead, so the line reads as one straight connector.
+  // At least 2 px each: under about offset + 3 px of gap an end itself sits inside a card, and no route is clean (the
+  // arrowhead alone is 14 px; the validator warns under 40 px). The line then reaches 6 px into each card, where the
+  // stub-to-stub route reached 21 px at an 8 px gap.
+  const a = Math.max(2, Math.min(8, s * (edgeT - lineS) - 1)), b = Math.max(2, Math.min(8, s * (lineT - edgeS) - 1));
+  const at = (u) => (v ? { x: from.x, y: u } : { x: u, y: from.y });
+  return [at(lineS + s * a), at(lineT - s * b)];
 }
 
 // Dead-straight snap. Given the two stub points + their exit directions, if they exit on directly OPPOSING
@@ -1660,6 +1698,12 @@ export function registerSfRouter() {
       const orthoEnd   = tgtLead || to;
       const avoid = _perLinkChannels ? null : _avoidRuns.get(link.id);
       const prefer = _perLinkChannels ? null : sameLookSiblingRuns(link, srcDef, tgtDef);
+      // Facing ports on one line inside two stubs: straight, never back over the cards (facingLineRoute).
+      if (!srcLead && !tgtLead) {
+        const off = (end) => { const a = link.get(end)?.connectionPoint?.args?.offset; return Number.isFinite(a) ? a : CP_PERP_OFFSET; };
+        const straight = facingLineRoute(from, to, srcInfo.dir, tgtInfo.dir, off('source'), off('target'));
+        if (straight) { remember(link, straight.length ? straight : [from, to], false, [[from, srcInfo.dir], [to, tgtInfo.dir]]); return straight; }
+      }
       // Crossed stubs take the mid-gap Z when it is clear (see crossedStubZ); anything else goes to the search.
       const z = !srcLead && !tgtLead ? crossedStubZ(from, to, srcInfo.dir, tgtInfo.dir) : null;
       const zPts = z && [from, ...z, to];

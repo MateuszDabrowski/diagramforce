@@ -456,3 +456,74 @@ function joinCaption(text, toks, read, keep, whereSpan) {
   if (whereSpan) lines.push(`WHERE ${short(spanText(text, toks, whereSpan.s, whereSpan.e))}`);
   return lines.join('\n');
 }
+
+// ── Set operations (1.30.0; owner, 2026-12-06: "go with the small fixes too" - Fill from SQL reading UNION, INTERSECT
+// and EXCEPT) ─────────────────────────────────────────────────────────────────────────────────────────────────────
+// A set operation combines whole queries, which is what a Venn of OVERLAPS draws: each query a set, named by its FROM
+// table, and the result the areas its rows lie in. INTERSECT binds tighter than UNION and EXCEPT, which apply left to
+// right (standard SQL, SQL Server, PostgreSQL); MINUS is Oracle's EXCEPT. ALL keeps duplicates, which no Venn can show.
+const SET_OPS = new Set(['UNION', 'INTERSECT', 'EXCEPT', 'MINUS']);
+
+/**
+ * Read `sql` as a set operation over 2 to 4 queries. Returns null when its top level has no UNION, INTERSECT or EXCEPT
+ * (a set operation inside a subquery or a CTE is that query's own business); else { labels, regions, ops, notes }
+ * - `regions` the result's areas by set letters (`{ A: true, AB: true }`) - or { error } in plain words.
+ */
+export function readSetQuery(sql) {
+  const toks = tokenize(String(sql ?? ''));
+  const spans = [], ops = [];
+  let depth = 0, start = 0;
+  for (let i = 0; i < toks.length; i++) {
+    const t = toks[i];
+    if (isOp(t, '(')) depth++;
+    else if (isOp(t, ')')) depth--;
+    else if (depth === 0 && t.t === 'word' && SET_OPS.has(t.up)) {
+      spans.push([start, i]);
+      let j = i + 1, all = false;
+      if (isWord(toks[j], 'ALL')) { all = true; j++; } else if (isWord(toks[j], 'DISTINCT')) j++;
+      ops.push({ op: t.up === 'MINUS' ? 'EXCEPT' : t.up, all });
+      start = j;
+      i = j - 1;
+    }
+  }
+  if (!ops.length) return null;
+  spans.push([start, toks.length]);
+  if (spans.some(([s, e]) => e <= s)) return { error: 'A set operation needs a query on each side.' };
+  if (spans.length > MAX_TABLES) return { error: `A Venn draws up to four queries; this one combines ${spans.length}.` };
+  // Each query named by its FROM table, as a join's sets are; one with no FROM (SELECT 1) is "Query n".
+  const names = spans.map(([s, e], k) => {
+    let part = toks.slice(s, e);
+    while (part.length > 1 && isOp(part[0], '(') && skipParens(part, 0) === part.length) part = part.slice(1, -1);
+    const r = readFrom(part);
+    return r.error || !r.tables?.length ? `Query ${k + 1}` : setLabel(r.tables[0].name);
+  });
+  // The same table on two sides (a UNION of two filters on Subscribers) is told apart by its place.
+  const seen = new Map();
+  for (const n of names) seen.set(n.toLowerCase(), (seen.get(n.toLowerCase()) || 0) + 1);
+  const count = new Map();
+  const labels = names.map((n) => {
+    if (seen.get(n.toLowerCase()) === 1) return n;
+    const k = (count.get(n.toLowerCase()) || 0) + 1;
+    count.set(n.toLowerCase(), k);
+    return `${n} ${k}`;
+  });
+  // Evaluate the operations over each area (which sets a row is in): INTERSECT first, then left to right.
+  const n = spans.length;
+  const inArea = (key, k) => key.includes(LETTERS[k]);
+  const result = (key) => {
+    let terms = [inArea(key, 0)], tops = [];
+    for (let k = 0; k < ops.length; k++) {
+      const v = inArea(key, k + 1);
+      if (ops[k].op === 'INTERSECT') terms[terms.length - 1] = terms[terms.length - 1] && v;
+      else { tops.push(ops[k].op); terms.push(v); }
+    }
+    return terms.slice(1).reduce((acc, v, k) => (tops[k] === 'UNION' ? acc || v : acc && !v), terms[0]);
+  };
+  const keys = [];
+  for (let mask = 1; mask < (1 << n); mask++) keys.push(LETTERS.filter((_, k) => mask & (1 << k)).join(''));
+  const regions = Object.fromEntries(keys.filter(result).map((k) => [k, true]));
+  const notes = [];
+  if (ops.some((o) => o.all)) notes.push('UNION ALL keeps duplicate rows, which a Venn cannot show: it reads as UNION.');
+  if (!Object.keys(regions).length) notes.push('This combination returns no rows in any area.');
+  return { labels, regions, ops: ops.map((o) => o.op), notes };
+}

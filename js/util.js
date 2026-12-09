@@ -142,35 +142,80 @@ export function parseSolidColor(c) {
  * Given an explicit `body.fill`, the label + subtitle colours that contrast it (dark text on a
  * light body, light text on a dark body) — or null when the body is theme-adaptive/translucent
  * (caller keeps the theme defaults). The returned hexes match the light/dark `--node-text` tokens
- * so a recoloured node matches its native peers.
- *
- * The light-or-dark CHOICE is the tab-group chip's (contrastInk, WCAG contrast), so a colour reads
- * the same way on a node and on a group chip (owner call, 2026-09-25). The previous perceptual
- * threshold (Rec. 709 luma > 0.6) put light text on every palette accent, 4.0-4.4:1 on nine of ten;
- * the WCAG choice puts dark text on those nine and keeps light text on the blue.
+ * so a recoloured node matches its native peers. The light-or-dark CHOICE is `prefersLightInk`, the one rule the
+ * tab-group chips, the panel's fill pickers and the Venn's area labels share.
  */
 export function nodeContrastText(bodyFill) {
-  if (!parseSolidColor(bodyFill)) return null;
-  return contrastInk(bodyFill) === '#ffffff'
+  const light = prefersLightInk(bodyFill);
+  if (light === null) return null;
+  return light
     ? { label: '#F5F6F7', subtitle: 'rgba(255, 255, 255, 0.6)' }  // dark body ⇒ light text
     : { label: '#1C1E21', subtitle: 'rgba(0, 0, 0, 0.55)' };      // light body ⇒ dark text
 }
 
+// The inks the app draws on a solid fill: the near-black #1C1E21, and on the light side #F5F6F7 (a node's label) or
+// white (a group chip, a panel pick). The choice measures #F5F6F7, the dimmer of the two, so either light ink gets at
+// least the contrast the choice assumed.
+const INK_DARK_RGB = [0x1c, 0x1e, 0x21];
+const INK_LIGHT_RGB = [0xf5, 0xf6, 0xf7];
+/** How much lower WCAG 2 contrast light ink may have and still be chosen. */
+export const LIGHT_INK_MARGIN = 0.5;
+const wcagLuminance = (rgb) => {
+  const lin = (c) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  return 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]);
+};
+const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
 /**
- * The ink (text / icon / count) for a SOLID fill of `color`: white or the app's near-black, whichever has the
- * higher WCAG 2.x contrast ratio against it. Relative luminance per WCAG (sRGB channels linearised, then
- * 0.2126 R + 0.7152 G + 0.0722 B); ratio = (L1 + 0.05) / (L2 + 0.05). Used by the tab-bar group chip, whose
- * background IS the group colour once one is set - the presets include #ffffff and #1c1e21, so no single ink
- * works. Null for a colour `parseSolidColor` cannot read (the caller keeps its theme default).
+ * Light or dark ink on a SOLID fill of `color`: true for light, false for dark, null for a colour `parseSolidColor`
+ * cannot read (the caller keeps its theme default). One rule for every ink the app picks (owner, 2026-12-07):
+ *   1. It measures the inks the app DRAWS. It used to compare white with pure BLACK and then draw #1C1E21: 5.20:1
+ *      against black on the highlight red became 4.14:1 drawn, and on nine of the ten palette accents the dark text
+ *      it chose (3.8:1) rated below the light text it rejected (4.1:1), WCAG 2's own measure (a report from another
+ *      session, 2026-12-07). The 2026-09-25 call, dark on those nine to match the tab groups, rested on that.
+ *   2. Light ink wins unless dark ink's WCAG 2 contrast is more than LIGHT_INK_MARGIN higher. On saturated
+ *      mid-tones WCAG 2 is a near tie that APCA, a perceptual measure, resolves for light text by a wide margin (Lc
+ *      66-72 against 29-35 on the accents). APCA alone was not adopted: it put light ink under 3:1 on 9.3% of
+ *      colours (#27AE60 at 2.87:1). This rule chooses no ink under 3.69:1, above the old rule's worst (3.65).
+ * Result: light on all ten palette accents and the highlight red, dark on the brand amber and green and on any light
+ * fill. Guards: util.test.js.
  */
-export function contrastInk(color) {
+export function prefersLightInk(color) {
   const rgb = parseSolidColor(color);
   if (!rgb) return null;
-  const lin = (c) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
-  const L = 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]);
-  const vsWhite = 1.05 / (L + 0.05);
-  const vsBlack = (L + 0.05) / 0.05;
-  return vsWhite >= vsBlack ? '#ffffff' : '#1c1e21';
+  const L = wcagLuminance(rgb);
+  return ratio(L, wcagLuminance(INK_LIGHT_RGB)) + LIGHT_INK_MARGIN >= ratio(L, wcagLuminance(INK_DARK_RGB));
+}
+
+// A card's border when its fill is picked (1.30.0; owner, 2026-12-08, the site diagrams' call of 2026-12-07): a coloured
+// card shows no rim, since the theme's grey border read as a light ring round a blue card; a card too dark to show on
+// the dark canvas gets the palette's neutral edge, the one border that clears 3:1 on both canvases; a near-white card
+// keeps the theme border, or it has no edge at all on the light canvas.
+export const CARD_EDGE = '#74797F';
+const CANVAS_LIGHT_RGB = [0xfa, 0xfa, 0xfa], CANVAS_DARK_RGB = [0x1a, 0x1a, 0x1a];
+/** The border for a card filled `fill`: the fill itself, CARD_EDGE, or the theme default `var(--node-border)`. */
+export function borderForFill(fill) {
+  const rgb = parseSolidColor(fill);
+  if (!rgb) return 'var(--node-border)';
+  const L = wcagLuminance(rgb);
+  if (ratio(L, wcagLuminance(CANVAS_DARK_RGB)) < 3) return CARD_EDGE;
+  if (ratio(L, wcagLuminance(CANVAS_LIGHT_RGB)) < 1.5) return 'var(--node-border)';
+  return '#' + rgb.map((c) => c.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+/** True while a card's border still follows its fill: unset, the theme default, the previous fill, or CARD_EDGE. A
+ *  border the user picked themselves is left alone. */
+export function borderFollowsFill(stroke, previousFill) {
+  if (!stroke || String(stroke).startsWith('var(')) return true;
+  const hex = (c) => { const rgb = parseSolidColor(c); return rgb ? rgb.join(',') : String(c).toLowerCase(); };
+  return hex(stroke) === hex(CARD_EDGE) || (previousFill != null && hex(stroke) === hex(previousFill));
+}
+
+/** The ink (text / icon / count) for a SOLID fill of `color`: white or the app's near-black, by `prefersLightInk`.
+ *  Used by the tab-bar group chip, whose background IS the group colour once one is set - the presets include
+ *  #ffffff and #1c1e21, so no single ink works. Null for a colour `parseSolidColor` cannot read. */
+export function contrastInk(color) {
+  const light = prefersLightInk(color);
+  return light === null ? null : light ? '#ffffff' : '#1c1e21';
 }
 
 /**

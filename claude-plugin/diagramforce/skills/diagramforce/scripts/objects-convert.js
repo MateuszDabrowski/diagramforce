@@ -293,6 +293,7 @@ function selectionApi({ DF_ACCENT_CYCLE, normaliseCategory }) {
     if (Array.isArray(json)) return json.flatMap(dmoList);
     if (!json || typeof json !== 'object') return [];
     if (Array.isArray(json.dataModelObject)) return json.dataModelObject;
+    if (isSemanticModel(json)) return semanticObjects(json);
     // `/ssot/metadata?entityType=DataModelObject` (1.28.0): `displayName` for the label, `primaryKeys` for the key, and
     // the field's `businessType` (TEXT, NUMBER, PERCENT, DATE_TIME...) is the type a reader knows; `type` is storage.
     const ents = metadataEntities(json);
@@ -314,6 +315,7 @@ function selectionApi({ DF_ACCENT_CYCLE, normaliseCategory }) {
    *  145 for Individual, each naming its source and target object AND field. */
   function dmoRelationships(json) {
     if (Array.isArray(json)) return json.flatMap(dmoRelationships);
+    if (isSemanticModel(json)) return semanticRelationships(json);
     // `/ssot/metadata` lists each relationship under BOTH of its DMOs (512 rows for 256 on the demo org), from the
     // many side to the one side's key, so keep one of each. NTOONE is the API's word for many-to-one.
     const ents = metadataEntities(json);
@@ -334,23 +336,91 @@ function selectionApi({ DF_ACCENT_CYCLE, normaliseCategory }) {
       && r?.sourceField?.name && r?.targetField?.name);
   }
 
+  // ── Data 360 semantic model (1.30.0; owner, 2026-12-06: "build for 1.30" after the prototype) ──────────────────
+  // `GET /ssot/semantic/models/<apiName>`: the objects an analytics model joins (each a DMO, its fields the model's
+  // dimensions and measures) and the joins it defines, which are not the DMO relationships: on the demo org's C360
+  // model 31 of 71 repeat one, 19 are joins the DMO model does not have (many-to-many into Account Contact, Lead
+  // one-to-one to the contact points) and 21 go through logical views. Read here as DMO-shaped entities, so the DMO
+  // picker, its field budgets and the ERD drawer serve it unchanged.
+  const isSemanticModel = (json) => !!json && typeof json === 'object' && Array.isArray(json.semanticDataObjects)
+    && Array.isArray(json.semanticRelationships);
+  const semanticJoins = (m) => (m.semanticRelationships || []).filter((r) => r && r.isEnabled !== false
+    && r.leftSemanticDefinitionApiName && r.rightSemanticDefinitionApiName && Array.isArray(r.criteria));
+  const SEMANTIC_CARDINALITY = Object.assign(Object.create(null), { ManyToOne: 'ManyToOne', OneToMany: 'OneToMany',
+    ManyToMany: 'ManyToMany', OneToOne: 'OneToOne' });
+  function semanticRelationships(m) {
+    const out = [];
+    for (const r of semanticJoins(m)) {
+      for (const c of r.criteria) {
+        if (!c?.leftSemanticFieldApiName || !c?.rightSemanticFieldApiName) continue;
+        // One-to-many reads the other way round: the many side is the source, as in every relationship drawn here.
+        const flip = r.cardinality === 'OneToMany';
+        const [a, af, b, bf] = flip
+          ? [r.rightSemanticDefinitionApiName, c.rightSemanticFieldApiName, r.leftSemanticDefinitionApiName, c.leftSemanticFieldApiName]
+          : [r.leftSemanticDefinitionApiName, c.leftSemanticFieldApiName, r.rightSemanticDefinitionApiName, c.rightSemanticFieldApiName];
+        out.push({ sourceObject: { name: a }, sourceField: { name: af }, targetObject: { name: b }, targetField: { name: bf },
+          cardinality: flip ? 'ManyToOne' : SEMANTIC_CARDINALITY[r.cardinality] || 'ManyToOne' });
+      }
+    }
+    return out;
+  }
+  function semanticObjects(m) {
+    // The API marks no key (`isPrimaryKey` is false throughout), so the joins say it: the one side of a many-to-one,
+    // both sides of a one-to-one.
+    const keys = new Map(), named = new Map();
+    const put = (map, o, f) => { if (!map.has(o)) map.set(o, new Set()); map.get(o).add(f); };
+    for (const r of semanticRelationships(m)) {
+      put(named, r.sourceObject.name, r.sourceField.name); put(named, r.targetObject.name, r.targetField.name);
+      if (r.cardinality === 'ManyToOne' || r.cardinality === 'OneToOne') put(keys, r.targetObject.name, r.targetField.name);
+      if (r.cardinality === 'OneToOne') put(keys, r.sourceObject.name, r.sourceField.name);
+    }
+    // A calculated field a join uses (a date key into a Date Dimension view: `Lead_Created_Date_Value_clc`) is a field
+    // of the object it joins; the model lists it apart, with its formula.
+    const calcs = new Map([...(m.semanticCalculatedDimensions || []), ...(m.semanticCalculatedMeasurements || [])]
+      .filter((c) => c?.apiName).map((c) => [c.apiName, c]));
+    const fieldsOf = (o) => {
+      const own = new Set();
+      const fields = [];
+      const add = (f) => { if (f.name && !own.has(f.name)) { own.add(f.name); fields.push(f); } };
+      for (const d of o.semanticDimensions || []) add({ name: d.apiName, label: d.label || d.apiName, type: d.dataType || '' });
+      for (const x of o.semanticMeasurements || []) add({ name: x.apiName, label: x.label || x.apiName, type: x.aggregationType ? `Measure (${x.aggregationType})` : 'Measure' });
+      for (const f of named.get(o.apiName) || []) {
+        if (!own.has(f) && calcs.has(f)) add({ name: f, label: calcs.get(f).label || f, type: `Calculated ${calcs.get(f).dataType || ''}`.trim() });
+      }
+      return fields;
+    };
+    const objects = (m.semanticDataObjects || []).filter((o) => o?.apiName).map((o) => ({
+      name: o.apiName, label: o.label || o.apiName, group: 'Objects', primaryKeys: [...(keys.get(o.apiName) || [])], _complete: true,
+      fields: fieldsOf(o),
+    }));
+    // A logical view (a custom SQL view, a hard join of objects) is a join's end in 21 of C360's 71; the model GET lists
+    // no fields for it, so its card holds the fields its joins name.
+    const have = new Set(objects.map((o) => o.name));
+    for (const v of m.semanticLogicalViews || []) {
+      if (!v?.apiName || have.has(v.apiName)) continue;
+      objects.push({ name: v.apiName, label: `${v.label || v.apiName} (view)`, group: 'Logical views',
+        primaryKeys: [...(keys.get(v.apiName) || [])], _complete: true,
+        fields: [...(named.get(v.apiName) || [])].map((f) => ({ name: f, label: f, type: '' })) });
+    }
+    return objects;
+  }
+
   function fromDataCloud(json) {
     // Each MANY-TO-ONE relationship is a foreign key on its SOURCE field. A field can carry several: `ssot__PartyId__c`
     // points at Individual AND Account. The same pair arrives more than once under different relationship names
-    // (`..._N_1` and `..._N_1_1645552383231`), so refs are keyed by target. ONE-TO-ONE rows (11 of 464 on the demo org
-    // SDO, all into UnifiedLink / IdentityLink DMOs) are left out: the drawer has only a many-to-one marker, and a
-    // 1:1 drawn as N:1 states a cardinality the org does not have.
+    // (`..._N_1` and `..._N_1_1645552383231`), so refs are keyed by target. Every relationship carries its cardinality:
+    // since 1.30.0 the drawer has one-to-one ends (a bar at both) and many-to-many ends (a crow's foot at both). Until
+    // then a DMO ONE-TO-ONE (11 of 464 on the demo org, all into UnifiedLink / IdentityLink DMOs) was counted and left
+    // out, as a 1:1 drawn as N:1 states a cardinality the org does not have; now it draws as what it is.
     const refs = new Map();
-    const oneToOne = [];   // each 1:1's two DMOs: buildSelection counts those that touch the selection
+    const semantic = isSemanticModel(json);
+    const joinEnds = new Set();   // a many-to-many's far field: a join field, kept with the keys ("Keys only")
     for (const r of dmoRelationships(json)) {
-      if (r.cardinality && r.cardinality !== 'ManyToOne') {
-        oneToOne.push([r.sourceObject.name.toLowerCase(), r.targetObject.name.toLowerCase()]);
-        continue;
-      }
+      if (semantic && r.cardinality === 'ManyToMany') joinEnds.add(`${r.targetObject.name}.${r.targetField.name}`.toLowerCase());
       const key = `${r.sourceObject.name}.${r.sourceField.name}`.toLowerCase();
       if (!refs.has(key)) refs.set(key, new Map());
       refs.get(key).set(`${r.targetObject.name}.${r.targetField.name}`.toLowerCase(),
-        { obj: r.targetObject.name, field: r.targetField.name });
+        { obj: r.targetObject.name, field: r.targetField.name, ...(r.cardinality && r.cardinality !== 'ManyToOne' ? { card: r.cardinality } : {}) });
     }
     const objects = dmoList(json).map((o) => ({
       name: o.name, label: o.label || o.name,
@@ -368,12 +438,12 @@ function selectionApi({ DF_ACCENT_CYCLE, normaliseCategory }) {
           // Text KEY QUALIFIER beside an id (`KQ_PartyId__c` qualifies `ssot__PartyId__c`). Counted as keys they took
           // the fk budget alphabetically, ahead of the `ssot__PartyId__c` that carries the relationship.
           keyType: (pks ? pks.has(String(f.name).toLowerCase()) : /^ssot__Id__c$/i.test(f.name)) ? 'pk'
-            : out || (!o._complete && /Id__c$/i.test(f.name) && !/^KQ_/i.test(f.name)) ? 'fk' : null,
+            : out || joinEnds.has(`${o.name}.${f.name}`.toLowerCase()) || (!o._complete && /Id__c$/i.test(f.name) && !/^KQ_/i.test(f.name)) ? 'fk' : null,
           ...(out ? { _refs: [...out.values()] } : {}),
+          ...(joinEnds.has(`${o.name}.${f.name}`.toLowerCase()) ? { _joinEnd: true } : {}),
         };
       }),
     }));
-    objects.oneToOne = oneToOne;
     return objects;
   }
 
@@ -383,7 +453,6 @@ function selectionApi({ DF_ACCENT_CYCLE, normaliseCategory }) {
     let objects = typeof input === 'string' ? fromFieldDefinition(parseCsv(input))
       : Array.isArray(input?.fieldRows) ? fromFieldDefinition(input.fieldRows)
         : fromDataCloud(input);
-    const oneToOneRels = objects.oneToOne || [];   // read before --only filters, which returns a plain array
 
     if (opts.only?.length) {
       const want = new Set(opts.only.map((s) => s.toLowerCase()));
@@ -392,9 +461,6 @@ function selectionApi({ DF_ACCENT_CYCLE, normaliseCategory }) {
     if (!objects.length) die('No objects matched. Check --only against the names in the input.');
 
     const inSel = new Set(objects.map((o) => o.name.toLowerCase()));
-    // A one-to-one that touches no picked DMO says nothing about this diagram: a `/ssot/metadata` response carries the
-    // whole org's (28 on the demo org), whichever four DMOs are drawn.
-    const oneToOne = oneToOneRels.filter(([a, b]) => inSel.has(a) || inSel.has(b)).length;
     const relationships = [];
     let droppedRels = 0;
     for (const o of objects) {
@@ -402,7 +468,7 @@ function selectionApi({ DF_ACCENT_CYCLE, normaliseCategory }) {
         for (const ref of f._refs || []) {
           // Only draw a relationship whose TARGET is on the canvas. Anything else is a dangling stub.
           if (inSel.has(String(ref.obj).toLowerCase())) {
-            relationships.push({ from: `${o.name}.${f.apiName}`, to: `${ref.obj}.${ref.field}` });
+            relationships.push({ from: `${o.name}.${f.apiName}`, to: `${ref.obj}.${ref.field}`, ...(ref.card ? { cardinality: ref.card } : {}) });
           } else droppedRels++;
         }
       }
@@ -509,7 +575,7 @@ function selectionApi({ DF_ACCENT_CYCLE, normaliseCategory }) {
     // fields, more than the 25-per-object cap's 100.
     if (opts.linkedKeysOnly) {
       for (const o of objects) {
-        const keep = o.fields.filter((f) => f.keyType === 'pk' || drawsHere(f));
+        const keep = o.fields.filter((f) => f.keyType === 'pk' || drawsHere(f) || f._joinEnd);
         prunedFields += o.fields.length - keep.length;
         o.fields = keep;
       }
@@ -580,7 +646,7 @@ function selectionApi({ DF_ACCENT_CYCLE, normaliseCategory }) {
 
     objects.forEach((o, i) => {
       o.headerColor = o.headerColor || PALETTE[i % PALETTE.length];
-      o.fields.forEach((f) => delete f._refs);
+      o.fields.forEach((f) => { delete f._refs; delete f._joinEnd; });
       delete o._pinned;   // internal marker - never reaches the emitted selection
     });
 
@@ -600,7 +666,7 @@ function selectionApi({ DF_ACCENT_CYCLE, normaliseCategory }) {
         objects: objects.length,
         fields: objects.reduce((n, o) => n + o.fields.length, 0),
         relationships: kept.length,
-        droppedRels, oneToOne, prunedFields, lostToPruning, pinnedFields, missingFields,
+        droppedRels, prunedFields, lostToPruning, pinnedFields, missingFields,
         annotatedSharing, annotatedRecords, unmatched,
         // Objects still keyed by a CustomObject id: the CSV lacked EntityDefinition.QualifiedApiName.
         opaqueObjects: objects.map((o) => o.name).filter((n) => /^01I[A-Za-z0-9]{12,15}$/.test(n)),
@@ -1153,7 +1219,12 @@ function drawingApi({ DF_COLORS, DF_SEVERITY_RAMP, DF_NEUTRAL_LINK, onAccentInk 
       // selection did not. Without it that toggle deletes the port, `getPortInfo` returns null, and sfManhattan
       // degrades to a straight diagonal across the canvas.
       if (!af.keyType) af.keyType = 'fk';
+      // A many-to-many end is a join field, never the card's key (1.30.0, semantic models: `Email_Engagement.Individual`
+      // to `Account_Contact.Individual`): marked fk so the end lands on its row, where a header end would leave five of
+      // C360's fourteen on the card's edge.
+      const card = r.cardinality === 'ManyToMany' || r.cardinality === 'OneToOne' ? r.cardinality : 'ManyToOne';
       const otherPk = [...b.fieldsByApi.values()].some((f) => f !== bf && f.keyType === 'pk');
+      if (!bf.keyType && card === 'ManyToMany') bf.keyType = 'fk';
       if (!bf.keyType && !otherPk) bf.keyType = 'pk';
 
       // A SELF-relationship goes TOP TO TOP - out of the card's top port and straight back into it - so it draws
@@ -1220,8 +1291,10 @@ function drawingApi({ DF_COLORS, DF_SEVERITY_RAMP, DF_NEUTRAL_LINK, onAccentInk 
         connector: { name: 'rounded', args: { radius: 8 } },
         attrs: { line: {
           stroke: accent, strokeWidth: 2,
-          sourceMarker: { d: ER_MANY, fill: 'none', stroke: accent, 'stroke-width': 2, 'stroke-dasharray': 'none' },
-          targetMarker: { d: ER_ONE, fill: 'none', stroke: accent, 'stroke-width': 2, 'stroke-dasharray': 'none' },
+          // Many-to-one: a crow's foot at the many end, a bar at the one end. A semantic model's many-to-many has a
+          // crow's foot at both, its one-to-one a bar at both (1.30.0).
+          sourceMarker: { d: card === 'OneToOne' ? ER_ONE : ER_MANY, fill: 'none', stroke: accent, 'stroke-width': 2, 'stroke-dasharray': 'none' },
+          targetMarker: { d: card === 'ManyToMany' ? ER_MANY : ER_ONE, fill: 'none', stroke: accent, 'stroke-width': 2, 'stroke-dasharray': 'none' },
         } },
       };
       cells.push(link);

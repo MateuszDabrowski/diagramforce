@@ -1,16 +1,16 @@
 // Pre-built Salesforce architecture components
 // Each component is a config object describing a diagram element
 
-import { getIconDataUri } from './icons.js?v=1.29.2';
-import { getVisibleDataObjectFields } from './shapes.js?v=1.29.2';
-import { orderToY } from './gantt-layout.js?v=1.29.2';
-import { axisEndDate, periodDate, addDaysISO, localISODate } from './gantt-scale.js?v=1.29.2';
-import { sanitizeCssColor } from './util.js?v=1.29.2';
-import { SEQ_ROLE_ACCENT, BPMN_EVENT_STYLE, BPMN_GATEWAY_GLYPH } from './persistence/diagram-schema.js?v=1.29.2';
+import { getIconDataUri } from './icons.js?v=1.30.0';
+import { getVisibleDataObjectFields } from './shapes.js?v=1.30.0';
+import { orderToY } from './gantt-layout.js?v=1.30.0';
+import { axisEndDate, periodDate, addDaysISO, localISODate } from './gantt-scale.js?v=1.30.0';
+import { sanitizeCssColor, prefersLightInk } from './util.js?v=1.30.0';
+import { SEQ_ROLE_ACCENT, BPMN_EVENT_STYLE, BPMN_GATEWAY_GLYPH } from './persistence/diagram-schema.js?v=1.30.0';
 // S9: the shared stencil kit (SVG glyph map + node/container builders + GENERIC_SHAPES) that every
 // *_CATEGORIES array below is built from, extracted to ./components/stencil-kit.js.
-import { node, SVG, GENERIC_SHAPES } from './components/stencil-kit.js?v=1.29.2';
-import { FLOW_ELEMENTS } from './shapes/flow.js?v=1.29.2';
+import { node, SVG, GENERIC_SHAPES } from './components/stencil-kit.js?v=1.30.0';
+import { FLOW_ELEMENTS } from './shapes/flow.js?v=1.30.0';
 export { SVG };   // re-export for properties.js / tabs.js / properties/renderers-core.js
 
 /** Convert inline stencilSvg markup to a data URI for use as a canvas icon.
@@ -24,17 +24,13 @@ export function getStencilSvgDataUri(svgContent, color = '#FFFFFF', size = 32) {
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(full);
 }
 
-// WCAG luminance-based contrast — returns dark or white text for a given bg
+// The text colour for a fill picked in the panel: white or the app's near-black, by util.prefersLightInk, the rule
+// nodes, group chips and Venn labels share (1.30.0; it was a luminance cut at 0.179, white against pure black).
+// Takes a 6-digit hex only; anything else (a token, rgba) gives null and the caller keeps its text colour.
 export function contrastTextColor(bgHex) {
   if (!bgHex || bgHex.startsWith('var(')) return null;
-  const hex = bgHex.replace('#', '');
-  if (hex.length !== 6) return null;
-  const r = parseInt(hex.substring(0, 2), 16) / 255;
-  const g = parseInt(hex.substring(2, 4), 16) / 255;
-  const b = parseInt(hex.substring(4, 6), 16) / 255;
-  const toLinear = (c) => c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-  const L = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
-  return L > 0.179 ? '#1C1E21' : '#FFFFFF';
+  if (!/^#?[0-9a-f]{6}$/i.test(bgHex)) return null;
+  return prefersLightInk(bgHex.startsWith('#') ? bgHex : '#' + bgHex) ? '#FFFFFF' : '#1C1E21';
 }
 
 // node() / container() / SVG (glyph map) / GENERIC_SHAPES moved to ./components/stencil-kit.js (S9);

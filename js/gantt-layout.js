@@ -3,7 +3,7 @@
 // table / LLM-authored JSON) and the bar moves to the right column. Shared by the shapes views (live edits +
 // timeline re-layout) and the load migration (migrateNodes). Back-compat: a task with no dates, or no resolvable
 // timeline, keeps its manual pixel position untouched.
-import { dateToX, spanWidth, xToDate, durationMinutes, repeatRuns, addMinutesISO, hasTime, parseISO, localISODateTime, leftOffset, periodsToReach, originDate, localISODate, axisEdgeDate, axisEndDate, grownPeriods } from './gantt-scale.js?v=1.29.2';
+import { dateToX, spanWidth, xToDate, durationMinutes, repeatRuns, addMinutesISO, hasTime, parseISO, localISODateTime, leftOffset, periodsToReach, originDate, localISODate, axisEdgeDate, axisEndDate, grownPeriods, isRelativeAxis, relativeDay } from './gantt-scale.js?v=1.30.0';
 
 /** The timeline a task belongs to: its embed parent if that's a timeline, else the SINGLE timeline in the graph (so
  *  an LLM/table needn't set embedding when there's only one). Null when ambiguous (multiple, none) and not embedded. */
@@ -116,9 +116,32 @@ function axisProps(tl, layout = ganttRowLayout(tl)) {
     x: tl.position().x, width: tl.size().width,
     taskListWidth: tl.get('taskListWidth'), numPeriods: tl.get('numPeriods'),
     viewMode: tl.get('viewMode'), startDate: tl.get('startDate'),
-    weekStartDay: tl.get('weekStartDay'), rowsLen: layout.length,
+    weekStartDay: tl.get('weekStartDay'), relativeAxis: !!tl.get('relativeAxis'), rowsLen: layout.length,
   };
 }
+
+/** The axis props of a timeline (or of the timeline an element is on), for callers outside this module. */
+export function ganttAxisOf(tlOrEl) {
+  const tl = tlOrEl?.get?.('type') === 'sf.GanttTimeline' ? tlOrEl : ganttTimelineFor(tlOrEl);
+  return tl ? axisProps(tl) : null;
+}
+
+// The caption a milestone or Day Marker shows under itself: its date ("24 Jun"), or on a relative axis its day
+// ("Day 12", 1.30.0).
+const CAPTION_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** The caption text for an element on a timeline and a date it carries. Empty for an unset or invalid date. */
+export function ganttDateCaption(el, iso) {
+  if (!iso || typeof iso !== 'string') return '';
+  const t = ganttAxisOf(el);
+  if (t && isRelativeAxis(t)) { const n = relativeDay(t, iso); return n == null ? '' : `Day ${n}`; }
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  const mon = m && CAPTION_MONTHS[Number(m[2]) - 1];
+  return mon ? `${Number(m[3])} ${mon}` : '';
+}
+const syncCaption = (el, prop) => {
+  const text = ganttDateCaption(el, el.get(prop));
+  if (el.attr('dateLabel/text') !== text) el.attr('dateLabel/text', text);
+};
 
 /** A repeating bar's runs after the first, as segments to draw, in the BAR's own coordinates: [{ x, w, n }]. Runs closer
  *  than 2 px merge into one segment (n > 1, drawn as a band): a 15-minute CRM batch in hour view would otherwise be a
@@ -377,8 +400,9 @@ export function layoutTimelineTasks(tl) {
     const type = e.get('type');
     if (type === 'sf.GanttTask' && ganttTimelineFor(e) === tl) applyGanttGeometryWithLayout(e, tl, layout);
     // Milestones + dated markers track the same axis (dates → x), so a ruler change slides them too.
-    else if (type === 'sf.GanttMilestone' && ganttTimelineFor(e) === tl) applyGanttMilestoneGeometry(e, tl, t);
-    else if (type === 'sf.GanttMarker' && ganttTimelineFor(e) === tl) applyGanttMarkerGeometry(e, tl, t);
+    // Their caption follows the axis too: a date, or Day N on a relative axis (1.30.0).
+    else if (type === 'sf.GanttMilestone' && ganttTimelineFor(e) === tl) { applyGanttMilestoneGeometry(e, tl, t); syncCaption(e, 'milestoneDate'); }
+    else if (type === 'sf.GanttMarker' && ganttTimelineFor(e) === tl) { applyGanttMarkerGeometry(e, tl, t); syncCaption(e, 'markerDate'); }
     // A linked summary bar spans its group's tasks (date-based → order-independent vs the bars above).
     else if (type === 'sf.GanttGroup' && ganttTimelineFor(e) === tl) applyGanttGroupGeometry(e, tl, t);
   }

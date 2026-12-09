@@ -1,13 +1,13 @@
 // Load manager (CLEANUP S4) — the Load Manager modal (Browser / Drive library / File / Paste-import panes) + its row/expiry/type helpers + the mermaid type map. Reads tctx.modules; imports showSaveManagerModal (save-manager) + renderDriveSignIn (context) - one-way slice edges.
-import { buildModal, confirmModal, showError, showToast } from '../feedback.js?v=1.29.2';
-import { dedupeSharedInWorkingCopies, isDeviceOnly, listedFileNotOwned } from '../persistence/drive-sync-logic.js?v=1.29.2';
-import { SPLIT_CHEVRON_SVG, bindSplitHeads, deviceOnlyChipHtml, driveChipsHtml, groupSelectHtml, refreshSplitTableCounts, setTriStateCheckbox, sharePillHtml, splitTableHeadHtml, storageRowHtml, tabRowChipsHtml } from '../storage-ui.js?v=1.29.2';
-import { countDiagramShapes, escHtml, formatBytes, formatRelativeTime, gaugeLevel, isViewForkTab, tabInGroup } from '../util.js?v=1.29.2';
-import { btn, renderDriveSignIn, tctx } from './context.js?v=1.29.2';
-import { showSaveManagerModal } from './save-manager.js?v=1.29.2';
-import { pickerBlockedInSlot, SLOT_PICKER_NOTE } from '../persistence/host-env.js?v=1.29.2';
-import { isPresenting, exit as exitPresent } from '../present.js?v=1.29.2';
-import { noteError } from '../diagnostics.js?v=1.29.2';
+import { buildModal, confirmModal, showError, showToast } from '../feedback.js?v=1.30.0';
+import { dedupeSharedInWorkingCopies, isDeviceOnly, listedFileNotOwned } from '../persistence/drive-sync-logic.js?v=1.30.0';
+import { SPLIT_CHEVRON_SVG, bindSplitHeads, deviceOnlyChipHtml, driveChipsHtml, groupSelectHtml, refreshSplitTableCounts, setTriStateCheckbox, sharePillHtml, splitTableHeadHtml, storageRowHtml, tabRowChipsHtml } from '../storage-ui.js?v=1.30.0';
+import { countDiagramShapes, escHtml, formatBytes, formatRelativeTime, gaugeLevel, isViewForkTab, tabInGroup } from '../util.js?v=1.30.0';
+import { btn, renderDriveSignIn, tctx } from './context.js?v=1.30.0';
+import { showSaveManagerModal } from './save-manager.js?v=1.30.0';
+import { pickerBlockedInSlot, SLOT_PICKER_NOTE } from '../persistence/host-env.js?v=1.30.0';
+import { isPresenting, exit as exitPresent } from '../present.js?v=1.30.0';
+import { noteError } from '../diagnostics.js?v=1.30.0';
 
 function formatImportSummary({ opened = 0, imported = 0, skipped = 0, templates = 0, templatesSkipped = 0, templatesFull = 0, templatesInvalid = 0 } = {}) {
   const noun = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -574,6 +574,7 @@ export async function openDroppedFile(f, close) {
   else if (P.looksLikeAgentJson?.(text)) await P.loadAgentMap(text, base);
   else if (P.looksLikeInsightJson?.(text)) await P.loadInsightLineage(text, base);
   else if (P.looksLikeLatencyJson?.(text)) await P.loadLatencyTimeline(text, null);
+  else if (P.looksLikeSemanticModelJson?.(text)) await P.loadSemanticModel(text, null);
   else if (P.looksLikeSqlText?.(text)) await P.loadSqlQuery(text, base);
   else if (looksLikeJson(text)) {
     // Gated as the Paste box gates it (review D8): a JSON that is no diagram says so, instead of the Compatibility
@@ -597,7 +598,7 @@ function isSalesforceText(text) {
   const P = tctx.modules.persistence;
   return !!(P.isFlowSourceText?.(text) || P.looksLikeMappingJson?.(text) || P.looksLikeDataGraphJson?.(text) || P.looksLikeRoleQueryJson?.(text)
     || P.looksLikeObjectsQueryJson?.(text) || P.looksLikeContextJson?.(text) || P.looksLikeTransformJson?.(text) || P.looksLikeAgentJson?.(text)
-    || P.looksLikeInsightJson?.(text) || P.looksLikeLatencyJson?.(text));
+    || P.looksLikeInsightJson?.(text) || P.looksLikeLatencyJson?.(text) || P.looksLikeSemanticModelJson?.(text));
 }
 
 /** The File tab with Replace current tab ticked: the picked file replaces the open tab's content, as a paste does,
@@ -740,7 +741,7 @@ function renderFileLoadPane({ pane, footer, close, replaceState }) {
     <div class="df-load-file" tabindex="0" role="button" aria-label="Choose a file or drop it here">
       <svg class="df-load-file__icon" aria-hidden="true"><use href="#upload"></use></svg>
       <p class="df-load-file__title">Drop a diagram file here, or click to choose</p>
-      <p class="df-load-file__sub">A Diagramforce <strong>.dgf</strong> or <strong>.json</strong> export - single diagram, group bundle, or templates.<br>Or Salesforce metadata: a Flow (<strong>.flow-meta.xml</strong> or its Tooling API JSON), Data 360 mappings, a Data 360 data graph, a role hierarchy query result, a FieldDefinition query result for objects, Data 360 DMO metadata, a context definition, a Data 360 batch transform, or Agentforce agents (a query result or an agent's metadata file).<br>Or a SQL query: a <strong>.sql</strong> file. Or Mermaid source: a <strong>.mmd</strong> file.</p>
+      <p class="df-load-file__sub">A Diagramforce <strong>.dgf</strong> or <strong>.json</strong> export - single diagram, group bundle, or templates.<br>Or Salesforce metadata: a Flow (<strong>.flow-meta.xml</strong> or its Tooling API JSON), Data 360 mappings, a Data 360 data graph, a role hierarchy query result, a FieldDefinition query result for objects, Data 360 DMO metadata, a context definition, a Data 360 batch transform, Agentforce agents (a query result or an agent's metadata file), or a Data 360 semantic model.<br>Or a SQL query: a <strong>.sql</strong> file. Or Mermaid source: a <strong>.mmd</strong> file.</p>
       <input type="file" class="df-load-file__input" accept=".dgf,.json,.xml,.mmd,.mermaid,.txt,.sql,application/json,text/xml" hidden>
     </div>`;
   // Replace current tab (only while the open tab has content): the picked file replaces its content in place.
@@ -952,6 +953,21 @@ function renderPasteLoadPane({ pane, footer, close, replaceState }) {
             </div>
           </div>
         </div>
+        <div class="df-paste-modal__fmt" data-fmt="semantic">
+          <button type="button" class="df-paste-modal__fmt-head" aria-expanded="false">
+            <span class="df-paste-modal__fmt-title">Data 360 semantic model</span>
+            <span class="df-paste-modal__fmt-lead">Its objects and joins, or its metrics' lineage</span>
+            <svg class="df-paste-modal__fmt-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 L6 8 L9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="df-paste-modal__fmt-detected" aria-live="polite"></div>
+          <div class="df-paste-modal__fmt-body" hidden>
+            <div class="df-paste-modal__fmt-sub">Becomes a Data Model: the model's objects with their dimensions and measures, its logical views, and its joins - many-to-one, many-to-many and one-to-one, many of them joins the DMOs alone do not have. Or, for a model with metrics, a Data Mapping of each metric traced through its calculated fields to the object fields they read, with every formula and filter. Load asks which.</div>
+            <div class="df-paste-modal__fmt-how"><strong>How to get it.</strong> One <strong>GET</strong> with the Salesforce CLI, or in <a href="https://workbench.developerforce.com" target="_blank" rel="noopener">Workbench</a> <strong>REST Explorer</strong>. The first lists the models with their API names:
+              ${(tctx.modules.persistence.SEMANTIC_COMMANDS || []).map((c) => `<code class="df-paste-modal__url df-paste-modal__url--wrap">${escHtml(c.command)}</code>`).join('')}
+              <span class="df-paste-modal__fmt-note">Paste one model's whole response. A large model runs to a few megabytes; saving it as a file and dropping it on the File tab works too.</span>
+            </div>
+          </div>
+        </div>
         <div class="df-paste-modal__fmt" data-fmt="sql">
           <button type="button" class="df-paste-modal__fmt-head" aria-expanded="false">
             <span class="df-paste-modal__fmt-title">SQL query</span>
@@ -1104,6 +1120,11 @@ function renderPasteLoadPane({ pane, footer, close, replaceState }) {
       const x = tctx.modules.persistence.describeLatencyPayload?.(t) || {};
       return x.error ? { kind: 'error', error: x.error } : { kind: 'latency', ...x };
     }
+    // A DATA 360 SEMANTIC MODEL (1.30.0): one model's GET, or the list of models, which says to paste one.
+    if (tctx.modules.persistence.looksLikeSemanticModelJson?.(t)) {
+      const x = tctx.modules.persistence.describeSemanticPayload?.(t) || {};
+      return x.error ? { kind: 'error', error: x.error } : { kind: 'semantic', ...x };
+    }
     // A SQL QUERY (1.29.0): a SELECT, WITH or INSERT with a FROM - never JSON, XML or Mermaid.
     if (tctx.modules.persistence.looksLikeSqlText?.(t)) {
       const x = tctx.modules.persistence.describeSqlPayload?.(t) || {};
@@ -1115,7 +1136,7 @@ function renderPasteLoadPane({ pane, footer, close, replaceState }) {
     }
     const v = tctx.modules.mermaidImport.validateMermaid(t);
     if (v.ok) return { kind: 'mermaid', mtype: v.type };
-    return { kind: 'error', error: 'Not recognised as Diagramforce JSON, a Salesforce Flow, Data 360 mappings, a Data 360 data graph, a role hierarchy, Salesforce objects, a context definition, a Data 360 transform, Agentforce agents, a Data 360 calculated insight, Data 360 jobs, a SQL query, or a supported Mermaid diagram.' };
+    return { kind: 'error', error: 'Not recognised as Diagramforce JSON, a Salesforce Flow, Data 360 mappings, a Data 360 data graph, a role hierarchy, Salesforce objects, a context definition, a Data 360 transform, Agentforce agents, a Data 360 calculated insight, Data 360 jobs, a Data 360 semantic model, a SQL query, or a supported Mermaid diagram.' };
   };
   const validate = () => {
     resetHighlight();
@@ -1205,6 +1226,14 @@ function renderPasteLoadPane({ pane, footer, close, replaceState }) {
       if (det) det.textContent = `${[n('streams', 'stream', 'streams'), n('rulesets', 'ruleset', 'rulesets'), n('insights', 'insight', 'insights'), n('segments', 'segment', 'segments'), n('activations', 'activation', 'activations')].filter(Boolean).join(', ')} → Gantt`;
       return;
     }
+    if (d.kind === 'semantic') {
+      const col = pane.querySelector('.df-paste-modal__fmt[data-fmt="semantic"]');
+      col?.classList.add('is-on');
+      const det = col?.querySelector('.df-paste-modal__fmt-detected');
+      const n = (k, one, many) => (d[k] ? `${d[k]} ${d[k] === 1 ? one : many}` : null);
+      if (det) det.textContent = `${d.label}: ${[n('objects', 'object', 'objects'), n('views', 'view', 'views'), n('joins', 'join', 'joins'), n('metrics', 'metric', 'metrics')].filter(Boolean).join(', ')} → ${d.metrics ? 'Data Model or metric lineage' : 'Data Model'}`;
+      return;
+    }
     if (d.kind === 'sql') {
       const col = pane.querySelector('.df-paste-modal__fmt[data-fmt="sql"]');
       col?.classList.add('is-on');
@@ -1265,6 +1294,7 @@ function renderPasteLoadPane({ pane, footer, close, replaceState }) {
     else if (mode === 'agents') ok = await tctx.modules.persistence.loadAgentMap(input.value, null);
     else if (mode === 'insight') ok = await tctx.modules.persistence.loadInsightLineage(input.value, null);
     else if (mode === 'latency') ok = await tctx.modules.persistence.loadLatencyTimeline(input.value, null);
+    else if (mode === 'semantic') ok = await tctx.modules.persistence.loadSemanticModel(input.value, null);
     else if (mode === 'sql') ok = await tctx.modules.persistence.loadSqlQuery(input.value, null);
     else if (mode === 'json') ok = await tctx.modules.persistence.loadJSONText(input.value, 'Pasted');
     else if (mode === 'mermaid') ok = tctx.modules.mermaidImport.importMermaidText(input.value, { target: mtargetSel?.value });

@@ -11,37 +11,37 @@
 // header — a blue "Data Objects" section (source columns) and an orange "Data Object
 // Relationship" section (target columns). Headers are click-to-sort; the topbar
 // carries a CSV export button and the Show/Hide-Unmapped toggle.
-import { csvCell, escHtml, sanitizeFilenamePart, toMarkdownTable } from './util.js?v=1.29.2';
-import { getActiveTabName, getActiveTabType } from './tabs.js?v=1.29.2';
+import { csvCell, escHtml, sanitizeFilenamePart, toMarkdownTable } from './util.js?v=1.30.0';
+import { getActiveTabName, getActiveTabType } from './tabs.js?v=1.30.0';
 // The flow tab's own glyph (a zero-import leaf), wrapped below as the flow table's nav-button icon.
-import { diagramTypeIconMarkup } from './tabs/diagram-types.js?v=1.29.2';
-import { startBatch, endBatch, setLocked, undo } from './history.js?v=1.29.2';
-import { SF_FIELD_TYPES } from './properties.js?v=1.29.2';
-import { keyImpliesRequired } from './field-model.js?v=1.29.2';
-import { buildModal, showToast, showError } from './feedback.js?v=1.29.2';
-import { buildObjectSchemaCsv } from './data-export.js?v=1.29.2';
-import { triggerDownload } from './persistence.js?v=1.29.2';
-import { ganttTimelineFor, growTimelineToFitDates, layoutTimelineTasks, resequenceGanttOrders } from './gantt-layout.js?v=1.29.2';
-import { durationDays, addDaysISO, durationMinutes, addMinutesISO } from './gantt-scale.js?v=1.29.2';
+import { diagramTypeIconMarkup } from './tabs/diagram-types.js?v=1.30.0';
+import { startBatch, endBatch, setLocked, undo } from './history.js?v=1.30.0';
+import { SF_FIELD_TYPES } from './properties.js?v=1.30.0';
+import { keyImpliesRequired } from './field-model.js?v=1.30.0';
+import { buildModal, showToast, showError } from './feedback.js?v=1.30.0';
+import { buildObjectSchemaCsv } from './data-export.js?v=1.30.0';
+import { triggerDownload } from './persistence.js?v=1.30.0';
+import { ganttAxisOf, ganttTimelineFor, growTimelineToFitDates, layoutTimelineTasks, resequenceGanttOrders } from './gantt-layout.js?v=1.30.0';
+import { durationDays, addDaysISO, durationMinutes, addMinutesISO, relativeDay, relativeDayISO, relativeEndDay } from './gantt-scale.js?v=1.30.0';
 // Row-model builders (S9): the mapping / model / gantt projections + their ER-cardinality helpers.
 // Graph-free helpers (fieldOf/mappingTypeOf/linkLabelText) are reused by the draft-session code below.
 import {
   buildData, buildModelData, buildGanttData, sortRows, suppressColumns,
   fieldOf, mappingTypeOf, linkLabelText, MAPPING_TYPES,
   parseFilter, rowMatchesFilter, FILTER_TITLE, FILTER_TITLE_INVALID,
-} from './table-view/builders.js?v=1.29.2';
+} from './table-view/builders.js?v=1.30.0';
 // The filter's aria-live result count rides the app's existing sr-only region (a11y.js imports only
 // properties.js + util.js, so the direction stays acyclic). announce() is called ONLY from the
 // debounced input handler - never from render() - so graph-change re-renders stay silent.
-import { announce } from './a11y.js?v=1.29.2';
+import { announce } from './a11y.js?v=1.30.0';
 // S9: the Gantt project-plan table's LIVE structural ops (Add/Delete/Reorder task + the ganttDep
 // dependency editor) extracted to ./table-view/gantt-plan.js; initGanttPlan wires the live graph +
 // syncGanttDraft/render callbacks in init(). The drafted cell edits + buildGanttData stay here.
-import { addGanttTask, deleteGanttBar, reorderGanttBar, openDepEditor, initGanttPlan } from './table-view/gantt-plan.js?v=1.29.2';
+import { addGanttTask, deleteGanttBar, reorderGanttBar, openDepEditor, initGanttPlan } from './table-view/gantt-plan.js?v=1.30.0';
 // 1.22.2: the Flow Table view's stacked-sections render (its own sort / CSV / Markdown). Same injected-
 // context shape as gantt-plan.js - it never imports this facade back.
-import { initFlowTable, renderFlowTable, resetFlowTableFilter, exportFlowCsvFromGraph, FLOW_TABLE_TITLE, SEC_CHEVRON, captureTableView, restoreTableView, focusOnDiagram } from './table-view/flow-table.js?v=1.29.2';
-import { buildModelRelationships, REL_COLUMNS } from './table-view/builders.js?v=1.29.2';
+import { initFlowTable, renderFlowTable, resetFlowTableFilter, exportFlowCsvFromGraph, FLOW_TABLE_TITLE, SEC_CHEVRON, captureTableView, restoreTableView, focusOnDiagram } from './table-view/flow-table.js?v=1.30.0';
+import { buildModelRelationships, REL_COLUMNS } from './table-view/builders.js?v=1.30.0';
 
 let graph = null;
 let container = null;      // #mapping-table-view
@@ -489,6 +489,12 @@ export function render({ fresh = false } = {}) {
       if (gec.kind === 'date') {
         const err = barSpanError(d);
         const bad = err ? ` df-tbl__input--invalid" aria-invalid="true" title="${escHtml(err)}` : '';
+        // A relative axis (1.30.0) edits day numbers: Start day, and the last day the bar covers.
+        if (r._relative) {
+          const t = ganttAxisOf(graph.getCell(r._barId));
+          const n = t ? (gec.prop === 'endDate' ? relativeEndDay(t, d.startDate, d.endDate) : relativeDay(t, d.startDate)) : null;
+          return `<input type="number" min="1" step="1" class="df-tbl__input df-tbl__input--num${bad}" data-bk="${bk}" data-bprop="${gec.prop}" data-rel="1" value="${n == null ? '' : n}" />`;
+        }
         // An hour-view bar edits a time too (datetime-local reads and writes 'YYYY-MM-DDTHH:MM', the stored form).
         const type = r._hourly ? 'datetime-local' : 'date';
         return `<input type="${type}" class="df-tbl__input${bad}" data-bk="${bk}" data-bprop="${gec.prop}"${r._hourly ? ' data-hourly="1" step="900"' : ''} value="${escHtml(String(d[gec.prop] ?? ''))}" />`;
@@ -1187,6 +1193,12 @@ function onBarInput(el) {
   if (prop === 'duration') d.endDate = hourly
     ? addMinutesISO(d.startDate, Math.max(0, Math.round((Number(el.value) || 0) * 4)) * 15)   // hours, to the quarter
     : addDaysISO(d.startDate, Math.max(0, Math.round(Number(el.value) || 0)));
+  else if (el.dataset.rel) {
+    // A day number on a relative axis (1.30.0) writes the date: an End day is the bar's last day, its endDate the edge.
+    const t = ganttAxisOf(graph.getCell(bk)), n = Math.round(Number(el.value));
+    const iso = t && n >= 1 ? relativeDayISO(t, prop === 'endDate' ? n + 1 : n) : null;
+    if (iso) d[prop] = iso;
+  }
   else if (prop === 'progress') d.progress = el.value === '' ? '' : clampInt(el.value, 0, 100);
   else if (prop === 'groupId') d.groupId = el.value || null;   // '' = Ungrouped → null (matches the model)
   else d[prop] = el.value;
@@ -1196,7 +1208,14 @@ function onBarInput(el) {
   const retint = (input, p) => { const td = input?.closest('td'); if (td) td.classList.toggle('df-tbl__cell--changed', !!o && barColChanged(d, o, p)); };
   // Keep the interdependent sibling consistent (value + tint), without a re-render.
   if (prop === 'startDate' || prop === 'endDate') { const e = sib('duration'); if (e) { e.value = barDuration(d, hourly) ?? ''; retint(e, 'duration'); } }
-  else if (prop === 'duration') { const e = sib('endDate'); if (e) { e.value = d.endDate || ''; retint(e, 'endDate'); } }
+  else if (prop === 'duration') {
+    const e = sib('endDate');
+    if (e) {
+      const t = e.dataset.rel && ganttAxisOf(graph.getCell(bk));
+      e.value = t ? (relativeEndDay(t, d.startDate, d.endDate) ?? '') : (d.endDate || '');
+      retint(e, 'endDate');
+    }
+  }
   retint(el, prop);
   if (prop === 'startDate' || prop === 'endDate' || prop === 'duration') {
     const err = barSpanError(d);

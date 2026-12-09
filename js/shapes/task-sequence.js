@@ -1,7 +1,7 @@
 // Task / Sequence-diagram shapes + the standard.Link label patch tail (CLEANUP S3). registerTaskSequence() is called by shapes.js register(); it defines the block's
 // JointJS shapes/views. Reads the shared leaves (ports/markdown-fo/fields/context) + app modules; never the facade.
 
-import { buildSeqActivationPorts, buildSeqActorPorts, buildSeqParticipantPorts, portAttrs, portGroups, portItems, portMarkup } from './ports.js?v=1.29.2';
+import { buildSeqActivationPorts, buildSeqActorPorts, buildSeqParticipantPorts, MAX_LIFELINE_PORTS, portAttrs, portGroups, portItems, portMarkup } from './ports.js?v=1.30.0';
 
 export function registerTaskSequence() {
   // --- Task ---
@@ -760,9 +760,7 @@ export function registerTaskSequence() {
     };
   }
 
-  // A lifeline port every few pixels is already unusable; 1,000,000 (typed into the panel, or carried by a JSON file's
-  // lifelinePortCount) built two million port nodes and froze the tab (audit 2026-09-23).
-  const MAX_LIFELINE_PORTS = 50;
+  // The count is bounded by MAX_LIFELINE_PORTS (js/shapes/ports.js): 1,000,000 ports froze the tab (audit 2026-09-23).
 
   // ---- Public helpers: rebuild sequence shape ports at runtime ----
   // Called by properties.js when the user changes the "Ports" count input or

@@ -9,14 +9,15 @@
 // Data Cloud DMOs take the same route (1.28.0): one GET of `/ssot/metadata?entityType=DataModelObject` returns every DMO
 // with its keys and relationships, so the dialog asks WHICH DMOs as well, and the rest is the same converter.
 import { objectsConverter, fieldRowsFromQuery, looksLikeFieldDefinitionJson, fieldDefinitionQuery, looksLikeDmoMetadataJson,
-  DMO_METADATA_PATH } from './objects-convert.js?v=1.29.2';
-import * as palette from './diagram-palette.js?v=1.29.2';
-import { normaliseCategory } from './mapping-convert.js?v=1.29.2';
-import { stripHttpPreamble } from './flow-xml.js?v=1.29.2';
-import { loadJSONText } from './json-pipeline.js?v=1.29.2';
-import { pctx } from './context.js?v=1.29.2';
-import { showToast, buildModal } from '../feedback.js?v=1.29.2';
-import { escHtml } from '../util.js?v=1.29.2';
+  DMO_METADATA_PATH } from './objects-convert.js?v=1.30.0';
+import * as palette from './diagram-palette.js?v=1.30.0';
+import { semanticMetricList, buildMetricLineage } from './metric-lineage.js?v=1.30.0';
+import { normaliseCategory } from './mapping-convert.js?v=1.30.0';
+import { stripHttpPreamble } from './flow-xml.js?v=1.30.0';
+import { loadJSONText } from './json-pipeline.js?v=1.30.0';
+import { pctx } from './context.js?v=1.30.0';
+import { showToast, buildModal } from '../feedback.js?v=1.30.0';
+import { escHtml } from '../util.js?v=1.30.0';
 
 const conv = objectsConverter({ ...palette, normaliseCategory });
 
@@ -27,6 +28,134 @@ export const OBJECTS_QUERY_EXAMPLE = fieldDefinitionQuery(['Account', 'Contact',
 export const DMO_REQUEST_EXAMPLE = DMO_METADATA_PATH;
 
 const isDmoText = (text) => looksLikeDmoMetadataJson(stripHttpPreamble(String(text || '')));
+
+// ── Data 360 semantic model (1.30.0) ─────────────────────────────────────────────────────────────────────────────
+// `GET /ssot/semantic/models/<apiName>` becomes a data model of the model's objects (dimensions and measures as
+// fields), its logical views and its joins, through the DMO picker and the ERD drawer (objects-convert.js reads it).
+const SEMANTIC_API = '/services/data/v65.0/ssot/semantic/models';
+/** The two GETs the Load card shows: the models (for their API names), then one model. */
+export const SEMANTIC_COMMANDS = [
+  { label: 'The models', command: `sf api request rest "${SEMANTIC_API}"` },
+  { label: 'One model', command: `sf api request rest "${SEMANTIC_API}/<ApiName>"` },
+];
+const isSemanticDoc = (doc) => !!doc && typeof doc === 'object' && Array.isArray(doc.semanticDataObjects) && Array.isArray(doc.semanticRelationships);
+const isModelList = (doc) => !!doc && Array.isArray(doc.items) && doc.items.length > 0 && doc.items.every((m) => m && m.apiName && 'dataspace' in m)
+  && /\/ssot\/semantic\/models/.test(String(doc.currentPageUrl || ''));
+const readSemantic = (text) => { try { return readDoc(text); } catch { return null; } };
+/** A semantic model GET, or the list of models (which Load names, so the user knows which GET draws). */
+export const looksLikeSemanticModelJson = (text) => /"semantic(DataObjects|Relationships)"|\/ssot\/semantic\/models/.test(String(text || ''))
+  && (isSemanticDoc(readSemantic(text)) || isModelList(readSemantic(text)));
+/** What a paste holds, for the Paste pane's detected line: { objects, views, joins, label } or { error }. */
+export function describeSemanticPayload(text) {
+  const doc = readSemantic(text);
+  if (isModelList(doc)) {
+    const names = doc.items.map((m) => m.apiName);
+    return { error: `That lists ${names.length} semantic model${names.length === 1 ? '' : 's'} (${names.slice(0, 3).join(', ')}${names.length > 3 ? ', ...' : ''}). `
+      + 'Paste one model\'s GET: /ssot/semantic/models/<ApiName>.' };
+  }
+  if (!isSemanticDoc(doc)) return { error: 'That is not a semantic model response.' };
+  const d = describeDmos(text);
+  if (!d) return { error: 'This semantic model has no objects to draw.' };
+  return { objects: d.objects - d.views, views: d.views, joins: d.relationships, metrics: semanticMetricList(doc).length, label: d.model };
+}
+
+/** Ask what to draw from a model with metrics: its objects and joins, or its metrics' lineage. Resolves 'model',
+ *  'metrics', or null when the user cancels. */
+function chooseSemanticView(model, counts) {
+  return new Promise((resolve) => {
+    let picked = null;
+    const option = (value, label, hint, checked) => `<label class="df-objects-budget__opt">
+        <input type="radio" name="df-semantic-view" value="${value}"${checked ? ' checked' : ''}>
+        <span class="df-objects-budget__text"><span class="df-objects-budget__label">${label}</span><span class="df-objects-budget__hint">${hint}</span></span>
+      </label>`;
+    const { body, footer, close } = buildModal({
+      title: 'Import a semantic model', className: 'df-objects-budget df-semantic-view', zIndex: 10010, width: '480px',
+      bodyHtml: `<p class="df-objects-budget__intro">${escHtml(model)}. What should the diagram show?</p>`
+        + '<div class="df-objects-budget__opts" role="radiogroup" aria-label="What to draw">'
+        + option('model', 'Objects and joins', `A Data Model: ${counts.objects} object${counts.objects === 1 ? '' : 's'} with their dimensions and measures, and ${counts.joins} join${counts.joins === 1 ? '' : 's'}. Load asks which objects.`, true)
+        + option('metrics', 'Metrics', `A Data Mapping: each metric traced through its calculated fields to the object fields they read, with every formula and filter. ${counts.metrics} metric${counts.metrics === 1 ? '' : 's'}; Load asks which.`, false)
+        + '</div>',
+      footerHtml: '<button class="df-modal__btn df-objects-budget__cancel">Cancel</button>'
+        + '<button class="df-modal__btn df-modal__btn--primary df-objects-budget__ok">Next</button>',
+      onClose: () => resolve(picked),
+    });
+    footer.querySelector('.df-objects-budget__ok').addEventListener('click', () => { picked = body.querySelector('input[name="df-semantic-view"]:checked')?.value || 'model'; close(); });
+    footer.querySelector('.df-objects-budget__cancel').addEventListener('click', () => close());
+    body.querySelector('input[value="model"]')?.focus();
+  });
+}
+
+/** Ask which metrics. Resolves their API names, or null when the user cancels. A dozen or fewer start ticked. */
+function chooseMetrics(model, list) {
+  return new Promise((resolve) => {
+    let picked = null;
+    const preset = list.length <= 12;
+    const sorted = [...list].sort((a, b) => a.label.localeCompare(b.label));
+    const row = (x) => `<label class="df-dmo-pick__row" data-name="${escHtml(x.apiName)}" data-find="${escHtml(`${x.label} ${x.apiName}`.toLowerCase())}">
+        <input type="checkbox" value="${escHtml(x.apiName)}"${preset ? ' checked' : ''}>
+        <span class="df-dmo-pick__label">${escHtml(x.label)}</span>
+        <span class="df-dmo-pick__api">${escHtml(x.apiName)}</span>
+        <span class="df-dmo-pick__n" title="Calculated fields deep">${x.steps}</span>
+      </label>`;
+    const { body, footer, close } = buildModal({
+      title: 'Trace semantic model metrics', className: 'df-objects-budget df-dmo-pick df-metric-pick', zIndex: 10010, width: '520px',
+      bodyHtml: `<p class="df-objects-budget__intro">${escHtml(model)}: ${list.length} metric${list.length === 1 ? '' : 's'}. Pick the ones to trace; metrics that share calculated fields draw them once.</p>`
+        + '<div class="df-dmo-pick__tools"><input type="search" class="df-dmo-pick__filter" placeholder="Filter by name" aria-label="Filter metrics"></div>'
+        + `<div class="df-dmo-pick__list" role="group" aria-label="Metrics to trace">${sorted.map(row).join('')}</div>`
+        + '<p class="df-dmo-pick__picked" aria-live="polite"></p>',
+      footerHtml: '<button class="df-modal__btn df-objects-budget__cancel">Cancel</button>'
+        + '<button class="df-modal__btn df-modal__btn--primary df-objects-budget__ok">Import</button>',
+      onClose: () => resolve(picked),
+    });
+    const ok = footer.querySelector('.df-objects-budget__ok');
+    const boxes = [...body.querySelectorAll('.df-dmo-pick__row input')];
+    const names = () => boxes.filter((b) => b.checked).map((b) => b.value);
+    const sync = () => {
+      const n = names().length;
+      ok.disabled = !n;
+      body.querySelector('.df-dmo-pick__picked').textContent = n ? `${n} picked` : 'Tick at least one metric, or filter and tick.';
+    };
+    boxes.forEach((b) => b.addEventListener('change', sync));
+    body.querySelector('.df-dmo-pick__filter').addEventListener('input', (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      body.querySelectorAll('.df-dmo-pick__row').forEach((r) => { r.hidden = !!q && !r.dataset.find.includes(q); });
+    });
+    ok.addEventListener('click', () => { picked = names(); close(); });
+    footer.querySelector('.df-objects-budget__cancel').addEventListener('click', () => close());
+    sync();
+    body.querySelector('.df-dmo-pick__filter').focus();
+  });
+}
+
+/** Draw the picked metrics' lineage as a new Data Mapping tab. Returns true when a tab opened. */
+async function loadMetricLineage(doc, name, { metrics } = {}) {
+  const list = semanticMetricList(doc);
+  const model = doc.label || doc.apiName || 'Semantic model';
+  const pick = Array.isArray(metrics) && metrics.length ? metrics : await chooseMetrics(model, list);
+  if (!pick || !pick.length) return false;
+  const r = buildMetricLineage(doc, { metrics: pick, appVersion: pctx.appVersion, title: name || `${model} metrics` });
+  if (r.error) { showToast(r.error, 'error'); return false; }
+  const ok = await loadJSONText(JSON.stringify(r.diagram), r.diagram.title);
+  if (!ok) return false;
+  const s = r.stats;
+  const n = (k, one, many) => `${s[k]} ${s[k] === 1 ? one : many}`;
+  const lines = [`${n('metrics', 'metric', 'metrics')}, ${n('calcs', 'calculated field', 'calculated fields')}${s.steps > 1 ? ` in ${s.steps} steps` : ''}, `
+    + `${n('fields', 'object field', 'object fields')} from ${n('objects', 'object', 'objects')}.`];
+  if (s.unread) lines.push(`${n('unread', 'calculated field reads', 'calculated fields read')} nothing the model names: a constant with no filter.`);
+  showToast(lines.join('\n'), 'success', { duration: lines.length > 1 ? 9000 : 5000, multiline: lines.length > 1 });
+  return true;
+}
+/** Import a semantic model as a new Data Model tab: asks which objects and fields unless `only` and `budget` are
+ *  given. Returns true when a tab opened. */
+export async function loadSemanticModel(text, name, opts = {}) {
+  const r = describeSemanticPayload(text);
+  if (r.error) { showToast(r.error, 'error'); return false; }
+  // A model with metrics (1.30.0) can draw them instead: their lineage through the calculated fields.
+  const view = opts.view || (r.metrics ? await chooseSemanticView(r.label, r) : 'model');
+  if (!view) return false;
+  if (view === 'metrics') return loadMetricLineage(readSemantic(text), name, opts);
+  return loadDmos(text, name, opts);
+}
 
 /** A FieldDefinition query result (the sf CLI's `--json` output, a REST /query response or a bare array of records),
  *  or a Data Cloud `/ssot/metadata` response for DMOs. */
@@ -99,7 +228,7 @@ export function chooseObjectFields(desc) {
 // ── Data Cloud DMOs ────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Category order in the picker: the two the cards colour, then the rest as the org names them. */
-const CATEGORY_ORDER = ['Profile', 'Engagement'];
+const CATEGORY_ORDER = ['Profile', 'Engagement', 'Objects'];
 const categoryLabel = (c) => {
   const s = String(c || '').trim().replace(/_/g, ' ');
   if (!s || /^unassigned$/i.test(s)) return 'Other';
@@ -111,18 +240,24 @@ const categoryLabel = (c) => {
 function describeDmos(text) {
   try {
     const doc = readDoc(text);
-    const dmos = conv.dmoList(doc).map((o) => ({ name: o.name, label: o.label || o.name, category: categoryLabel(o.category),
+    const semantic = isSemanticDoc(doc);
+    const dmos = conv.dmoList(doc).map((o) => ({ name: o.name, label: o.label || o.name, category: o.group || categoryLabel(o.category),
       fields: (o.fields || []).length }));
     if (!dmos.length) return null;
     const links = new Map(dmos.map((d) => [d.name, new Set()]));
     let relationships = 0;
     for (const r of conv.dmoRelationships(doc)) {
-      if (r.cardinality !== 'ManyToOne') continue;
+      // Every relationship draws since 1.30.0 (one-to-one and many-to-many have their own ends), so each counts and Add
+      // related follows it.
       relationships++;
       const a = r.sourceObject.name, b = r.targetObject.name;
       if (a !== b && links.has(a) && links.has(b)) { links.get(a).add(b); links.get(b).add(a); }
     }
-    return { source: 'dmo', doc, dmos, links, objects: dmos.length, fields: dmos.reduce((n, d) => n + d.fields, 0), relationships };
+    // A semantic model's joins are counted as the model defines them: a join on two columns draws two lines (180 of
+    // the 238 in the demo org's Marketing Intelligence model), and "418 joins" would overstate it.
+    if (semantic) relationships = doc.semanticRelationships.filter((r) => r && r.isEnabled !== false).length;
+    return { source: semantic ? 'semantic' : 'dmo', doc, dmos, links, objects: dmos.length, fields: dmos.reduce((n, d) => n + d.fields, 0), relationships,
+      ...(semantic ? { model: doc.label || doc.apiName || 'Semantic model', views: dmos.filter((d) => d.category === 'Logical views').length } : {}) };
   } catch { return null; }
 }
 
@@ -150,16 +285,23 @@ export function chooseDmos(desc) {
             <span class="df-objects-budget__hint">${escHtml(b.hint)}</span>
           </span>
         </label>`;
+    // A semantic model (1.30.0) is the same picker over the model's objects and logical views, and its joins.
+    const sem = desc.source === 'semantic';
+    const noun = sem ? 'object' : 'DMO';
+    const objectCount = sem ? desc.objects - desc.views : desc.objects;
+    const intro = sem
+      ? `${escHtml(desc.model)}: ${objectCount} object${objectCount === 1 ? '' : 's'}${desc.views ? `, ${desc.views} logical view${desc.views === 1 ? '' : 's'}` : ''}, `
+        + `${desc.relationships} join${desc.relationships === 1 ? '' : 's'}. Pick what to draw.`
+      : `${desc.objects} DMO${desc.objects === 1 ? '' : 's'}, ${desc.fields} fields, ${desc.relationships} relationship${desc.relationships === 1 ? '' : 's'}. Pick the DMOs to draw.`;
     const { body, footer, close } = buildModal({
-      title: 'Import Data 360 DMOs',
+      title: sem ? 'Import a semantic model' : 'Import Data 360 DMOs',
       className: 'df-objects-budget df-dmo-pick',
       zIndex: 10010,
       width: '540px',
-      bodyHtml: `<p class="df-objects-budget__intro">${desc.objects} DMO${desc.objects === 1 ? '' : 's'}, ${desc.fields} fields, `
-        + `${desc.relationships} relationship${desc.relationships === 1 ? '' : 's'}. Pick the DMOs to draw.</p>`
-        + '<div class="df-dmo-pick__tools"><input type="search" class="df-dmo-pick__filter" placeholder="Filter by name" aria-label="Filter DMOs">'
-        + '<button type="button" class="df-modal__btn df-dmo-pick__related" title="Tick every DMO a relationship joins to a ticked one">Add related</button></div>'
-        + `<div class="df-dmo-pick__list" role="group" aria-label="DMOs to draw">${cats.map(group).join('')}</div>`
+      bodyHtml: `<p class="df-objects-budget__intro">${intro}</p>`
+        + `<div class="df-dmo-pick__tools"><input type="search" class="df-dmo-pick__filter" placeholder="Filter by name" aria-label="Filter ${noun}s">`
+        + `<button type="button" class="df-modal__btn df-dmo-pick__related" title="Tick every ${noun} a ${sem ? 'join' : 'relationship'} joins to a ticked one">Add related</button></div>`
+        + `<div class="df-dmo-pick__list" role="group" aria-label="${sem ? 'Objects' : 'DMOs'} to draw">${cats.map(group).join('')}</div>`
         + '<p class="df-dmo-pick__picked" aria-live="polite"></p>'
         + `<div class="df-objects-budget__opts" role="radiogroup" aria-label="Fields to import">${FIELD_BUDGETS.map(option).join('')}</div>`,
       footerHtml: '<button class="df-modal__btn df-objects-budget__cancel">Cancel</button>'
@@ -175,12 +317,12 @@ export function chooseDmos(desc) {
       ok.disabled = !now.length;
       related.disabled = !now.some((n) => [...(desc.links.get(n) || [])].some((m) => !now.includes(m)));
       body.querySelector('.df-dmo-pick__picked').textContent = now.length
-        ? `${now.length} picked` : 'Tick at least one DMO, or filter and tick, then Add related for its neighbours.';
+        ? `${now.length} picked` : `Tick at least one ${noun}, or filter and tick, then Add related for its neighbours.`;
       for (const b of FIELD_BUDGETS) {
         const el = body.querySelector(`[data-count="${b.id}"]`);
         if (!now.length) { el.textContent = ''; continue; }
         const st = conv.buildSelection(desc.doc, { only: now, ...b.opts }).stats;
-        el.textContent = `${st.fields} fields, ${st.relationships} relationship${st.relationships === 1 ? '' : 's'}`;
+        el.textContent = `${st.fields} fields, ${st.relationships} ${sem ? 'join line' : 'relationship'}${st.relationships === 1 ? '' : 's'}`;
       }
     };
     boxes.forEach((b) => b.addEventListener('change', sync));
@@ -258,6 +400,7 @@ export async function loadObjectsSource(text, name, { budget, only } = {}) {
 async function loadDmos(text, name, { budget, only } = {}) {
   const desc = describeDmos(text);
   if (!desc) { showToast('Could not read that Data 360 metadata response.', 'error'); return false; }
+  const sem = desc.source === 'semantic';
   const given = Array.isArray(only) && only.length && budgetById(budget) ? { names: only, budget } : null;
   const pick = given || await chooseDmos(desc);
   if (!pick || !pick.names.length) return false;
@@ -265,19 +408,22 @@ async function loadDmos(text, name, { budget, only } = {}) {
   let diagram, sel;
   try {
     sel = conv.buildSelection(desc.doc, { only: pick.names, ...choice.opts });
-    sel.selection.title = name || titleFor(sel.selection.objects);
+    sel.selection.title = name || (sem ? desc.model : titleFor(sel.selection.objects));
     ({ diagram } = conv.buildDiagram(sel.selection, pctx.appVersion));
-  } catch (e) { showToast(e.message || 'Could not draw those DMOs.', 'error'); return false; }
+  } catch (e) { showToast(e.message || `Could not draw those ${sem ? 'objects' : 'DMOs'}.`, 'error'); return false; }
   const ok = await loadJSONText(JSON.stringify(diagram), diagram.title);
   if (!ok) return false;
   // As for objects: a relationship to a DMO not picked is a note, one the field choice dropped turns the toast amber.
   const s = sel.stats;
   const gaps = [s.lostToPruning && `${s.lostToPruning} relationship${s.lostToPruning === 1 ? '' : 's'} left out with the fields not imported.`]
     .filter(Boolean);
+  const noun = sem ? ['object', 'objects', 'join line'] : ['DMO', 'DMOs', 'relationship'];
   const notes = [...gaps,
-    s.droppedRels && `${s.droppedRels} relationship${s.droppedRels === 1 ? ' joins a DMO' : 's join DMOs'} you did not pick. `
+    s.droppedRels && (sem
+      ? `${s.droppedRels} join line${s.droppedRels === 1 ? ' leads' : 's lead'} to objects you did not pick. `
+      : `${s.droppedRels} relationship${s.droppedRels === 1 ? ' joins a DMO' : 's join DMOs'} you did not pick. `)
       + 'Add related in the picker draws those too.'].filter(Boolean);
-  showToast(`${s.objects} DMO${s.objects === 1 ? '' : 's'}, ${s.fields} fields, ${s.relationships} relationship${s.relationships === 1 ? '' : 's'}.`
+  showToast(`${s.objects} ${s.objects === 1 ? noun[0] : noun[1]}, ${s.fields} fields, ${s.relationships} ${noun[2]}${s.relationships === 1 ? '' : 's'}.`
     + (notes.length ? `\n${notes.join('\n')}` : ''),
   gaps.length ? 'warning' : 'success', { duration: gaps.length ? 12000 : 8000, multiline: notes.length > 0 });
   return true;

@@ -1,8 +1,10 @@
 // Gantt-chart shapes (GanttTask/Milestone/Marker/Timeline/Group) (CLEANUP S3). registerGantt() is called by shapes.js register(); it defines the block's
 // JointJS shapes/views. Reads the shared leaves (ports/markdown-fo/fields/context) + app modules; never the facade.
 
-import { GANTT_SUMMARY_GROUP_H, GANTT_SUMMARY_MARKER_H, applyGanttGeometry, applyGanttGroupGeometry, applyGanttMarkerGeometry, applyGanttMilestoneGeometry, dateToLocalX, ganttGroupSummary, ganttHeaderH, ganttRepeatSegments, ganttRowLayout, ganttSummaryLaneH, ganttTaskListWidth, ganttTimelineFor, layoutTimelineTasks, recolorGroupTasks } from '../gantt-layout.js?v=1.29.2';
+import { GANTT_SUMMARY_GROUP_H, GANTT_SUMMARY_MARKER_H, applyGanttGeometry, applyGanttGroupGeometry, applyGanttMarkerGeometry, applyGanttMilestoneGeometry, dateToLocalX, ganttDateCaption, ganttGroupSummary, ganttHeaderH, ganttRepeatSegments, ganttRowLayout, ganttSummaryLaneH, ganttTaskListWidth, ganttTimelineFor, layoutTimelineTasks, recolorGroupTasks } from '../gantt-layout.js?v=1.30.0';
+import { isRelativeAxis, weekStartOf } from '../gantt-scale.js?v=1.30.0';
 
+const GANTT_TWO_LINE_W = 72;   // a bar this wide or wider may wrap its label to two lines (1.30.0)
 const GANTT_SLIVER_W = 40;   // a bar narrower than this shows three letters of its label at most (owner, 2026-12-03)
 
 // ── Elements dated before the axis ────────────────────────────────────────────────────────────────────────────────
@@ -110,6 +112,7 @@ export function registerGantt() {
           fontFamily: 'system-ui, -apple-system, sans-serif',
           fill: 'var(--node-text)',
           text: 'Task',
+          // One line here; the view gives a wide bar two (GanttTaskView.update, 1.30.0).
           textWrap: { width: 'calc(w - 16)', maxLineCount: 1, ellipsis: true },
         },
         percentLabel: {
@@ -190,6 +193,14 @@ export function registerGantt() {
       });
     },
     update() {
+      // A bar's label takes two lines when the bar is wide enough to break between words (1.30.0; a plan of week-long
+      // bars cut every label to "Wee..."). A narrower bar keeps the one-line wrap exactly as before: with two lines
+      // JointJS split "Days" across them ("Da" / "y..."). Derived from the width on every draw, like the progress bar's
+      // width, so saved charts get it too; the height lets a bar under about 29 px tall keep one line.
+      const two = this.model.size().width >= GANTT_TWO_LINE_W;
+      const wrap = two ? { width: 'calc(w - 16)', height: 'calc(h)', maxLineCount: 2, ellipsis: true } : { width: 'calc(w - 16)', maxLineCount: 1, ellipsis: true };
+      const cur = this.model.attr('label/textWrap') || {};
+      if (cur.maxLineCount !== wrap.maxLineCount || cur.height !== wrap.height) this.model.prop('attrs/label/textWrap', wrap, { rewrite: true, silent: true });
       joint.dia.ElementView.prototype.update.apply(this, arguments);
       this._updateProgress();
       this._updateDisplay();
@@ -302,13 +313,18 @@ export function registerGantt() {
       // The label starts after the mark, so it gets the room left after it (the label's own 8 px each side). JointJS
       // caches the text it drew and skips a redraw it thinks changes nothing, so the view keeps that text itself and
       // puts it back when the bar is on the axis again.
+      // A cut label is one line after the mark: a two-line label (1.30.0) drops its second line and recentres its first
+      // (JointJS draws one line at dy 0.3em, the first of two at -0.2em), and gets its whole markup back on the axis.
       const span = labelEl && (labelEl.querySelector('tspan') || labelEl);
       if (span && cut && cut < w) {
-        if (span.textContent !== this._labelShort) this._labelWhole = span.textContent;   // a fresh JointJS drawing
+        if (labelEl.textContent !== this._labelShort) this._labelWhole = labelEl.innerHTML;   // a fresh JointJS drawing
+        const spans = labelEl.querySelectorAll('tspan');
+        for (let i = 1; i < spans.length; i++) spans[i].remove();
+        if (spans.length > 1) spans[0].setAttribute('dy', '0.3em');
         fitLabelText(labelEl, String(model.attr('label/text') ?? ''), w - cut - EARLY_CUE_W - 8);
-        this._labelShort = span.textContent;
+        this._labelShort = labelEl.textContent;
       } else if (this._labelShort != null) {
-        if (span && span.textContent === this._labelShort) span.textContent = this._labelWhole ?? '';
+        if (labelEl && labelEl.textContent === this._labelShort) labelEl.innerHTML = this._labelWhole ?? '';
         this._labelShort = null;
       }
       let cue = ownChild(this, 'df-gantt-early');
@@ -405,10 +421,10 @@ export function registerGantt() {
   joint.shapes.sf.GanttMilestoneView = joint.dia.ElementView.extend({
     initialize() {
       joint.dia.ElementView.prototype.initialize.apply(this, arguments);
-      this.model.attr('dateLabel/text', fmtGanttDate(this.model.get('milestoneDate')), { silent: true });
+      this.model.attr('dateLabel/text', ganttDateCaption(this.model, this.model.get('milestoneDate')), { silent: true });
       this.listenTo(this.model, 'change:milestoneDate', () => {
         applyGanttMilestoneGeometry(this.model);
-        this.model.attr('dateLabel/text', fmtGanttDate(this.model.get('milestoneDate')));
+        this.model.attr('dateLabel/text', ganttDateCaption(this.model, this.model.get('milestoneDate')));
       });
       this.listenTo(this.model, 'change:position change:size', () => hideBeforeAxis(this));
     },
@@ -417,16 +433,6 @@ export function registerGantt() {
       hideBeforeAxis(this);
     },
   });
-
-  // Short, locale-stable date caption for a Gantt marker ("24 Jun"). Empty for an unset/invalid date.
-  const _GANTT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  function fmtGanttDate(iso) {
-    if (!iso || typeof iso !== 'string') return '';
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-    if (!m) return '';
-    const mon = _GANTT_MONTHS[Number(m[2]) - 1];
-    return mon ? `${Number(m[3])} ${mon}` : '';
-  }
 
   // --- GanttMarker ---
   // Upward-pointing triangle that marks a day on a Gantt chart (not necessarily today).
@@ -500,9 +506,9 @@ export function registerGantt() {
   joint.shapes.sf.GanttMarkerView = joint.dia.ElementView.extend({
     initialize() {
       joint.dia.ElementView.prototype.initialize.apply(this, arguments);
-      const sync = () => { applyGanttMarkerGeometry(this.model); this.model.attr('dateLabel/text', fmtGanttDate(this.model.get('markerDate'))); };
+      const sync = () => { applyGanttMarkerGeometry(this.model); this.model.attr('dateLabel/text', ganttDateCaption(this.model, this.model.get('markerDate'))); };
       this.listenTo(this.model, 'change:markerDate', sync);
-      this.model.attr('dateLabel/text', fmtGanttDate(this.model.get('markerDate')), { silent: true });
+      this.model.attr('dateLabel/text', ganttDateCaption(this.model, this.model.get('markerDate')), { silent: true });
       this.listenTo(this.model, 'change:position change:size', () => hideBeforeAxis(this));
     },
     update() {
@@ -532,6 +538,7 @@ export function registerGantt() {
       timelineTitle: 'Tasks',      // replaces the hardcoded "Tasks" header
       timelineDescription: '',     // description text below title
       weekStartDay: 1,             // first day of week (week-view column split): 1=Mon, 0=Sun, 6=Sat
+      relativeAxis: false,         // 1.30.0: label the columns Day / Week / Month 1..n from the start (gantt-scale.js)
       showWeekNumber: false,       // week view: label columns "W23" instead of the week start date
       weekendStartDay: 6,          // first weekend day (day-view shading): 6=Sat (Sat–Sun) or 5=Fri (Fri–Sat)
       showProjectSummary: false,   // Phase 6: a read-only overview lane at the top — every group summary bar +
@@ -588,7 +595,7 @@ export function registerGantt() {
       // order the task-row dots kept the old colour (review S6-5).
       this.listenTo(this.model, 'change:groups', () => recolorGroupTasks(this.model));
       // Re-draw the ruler AND re-position dated task bars whenever the axis changes (the bars track the timeline).
-      this.listenTo(this.model, 'change:startDate change:endDate change:todayDate change:viewMode change:numPeriods change:size change:tasks change:groups change:taskListWidth change:rowHeight change:timelineTitle change:timelineDescription change:weekStartDay change:showWeekNumber change:weekendStartDay change:showProjectSummary', () => { this._renderColumns(); layoutTimelineTasks(this.model); });
+      this.listenTo(this.model, 'change:startDate change:endDate change:todayDate change:viewMode change:numPeriods change:size change:tasks change:groups change:taskListWidth change:rowHeight change:timelineTitle change:timelineDescription change:weekStartDay change:showWeekNumber change:weekendStartDay change:showProjectSummary change:relativeAxis change:showProgress', () => { this._renderColumns(); layoutTimelineTasks(this.model); });
       // Phase 4.2: the left panel is DERIVED from the bars, so re-render it when a GanttTask bar is added /
       // removed / re-parented / re-ordered / relabelled / re-dated. rAF-debounced; _renderColumns only touches this
       // view's columns group + silent attrs (no graph mutation), so there is no redraw loop. NOT on position / size:
@@ -633,7 +640,9 @@ export function registerGantt() {
       const viewMode = model.get('viewMode') || 'week';
       const numPeriods = model.get('numPeriods') || 12;
       const startStr = model.get('startDate') || '';
-      const weekStartDay = ((Number(model.get('weekStartDay') ?? 1) % 7) + 7) % 7; // 0..6
+      // A relative axis (1.30.0) starts its week columns on the start's own weekday, so Day 1 is the first column.
+      const relative = isRelativeAxis({ relativeAxis: model.get('relativeAxis'), viewMode });
+      const weekStartDay = weekStartOf({ startDate: startStr, weekStartDay: model.get('weekStartDay'), relativeAxis: relative }); // 0..6
       const showWeekNumber = model.get('showWeekNumber') === true;
       const weekendStartDay = ((Number(model.get('weekendStartDay') ?? 6) % 7) + 7) % 7; // 6=Sat / 5=Fri
       // Phase 4.6: the left panel derives PURELY from the unified bar+group layout (group headers interleaved with
@@ -779,12 +788,12 @@ export function registerGantt() {
           d.setDate(d.getDate() + 1);
         }
 
-        // Group days by month for top row
+        // Group days by month for top row; on a relative axis (1.30.0) by week from Day 1 ("Week 1", "Week 2").
         const monthSpans = [];
         let curMonth = -1, curYear = -1, spanStart = oX;
-        days.forEach((day) => {
-          const m = day.date.getMonth();
-          const y = day.date.getFullYear();
+        days.forEach((day, i) => {
+          const m = relative ? Math.floor(i / 7) : day.date.getMonth();
+          const y = relative ? 0 : day.date.getFullYear();
           if (m !== curMonth || y !== curYear) {
             if (curMonth >= 0) monthSpans.push({ month: curMonth, year: curYear, startX: spanStart, endX: day.x });
             curMonth = m; curYear = y; spanStart = day.x;
@@ -797,12 +806,13 @@ export function registerGantt() {
           const spanW = ms.endX - ms.startX;
           if (i % 2 === 1) colGroup.appendChild(mkRect(ms.startX, 0, spanW, topH, 'var(--stencil-item-hover)'));
           if (ms.startX > oX) colGroup.appendChild(mkLine(ms.startX, 0, ms.startX, height, '0.5'));
-          colGroup.appendChild(mkText(ms.startX + spanW / 2, topH / 2, `${MONTHS_SHORT[ms.month]} ${ms.year}`, '11', '700', 'var(--text-primary)'));
+          const top = relative ? (spanW >= 44 ? `Week ${ms.month + 1}` : `W${ms.month + 1}`) : `${MONTHS_SHORT[ms.month]} ${ms.year}`;
+          colGroup.appendChild(mkText(ms.startX + spanW / 2, topH / 2, top, '11', '700', 'var(--text-primary)'));
         });
 
         // Weekend column highlight across ALL rows (header + tasks). The 2-day weekend
-        // block runs from weekendStartDay (6=Sat → Sat–Sun; 5=Fri → Fri–Sat).
-        days.forEach((day) => {
+        // block runs from weekendStartDay (6=Sat → Sat–Sun; 5=Fri → Fri–Sat). A relative plan has no weekdays.
+        if (!relative) days.forEach((day) => {
           const dow = day.date.getDay();
           const isWeekend = dow === weekendStartDay || dow === (weekendStartDay + 1) % 7;
           if (isWeekend) colGroup.appendChild(mkRect(day.x, topH, colW, height - topH, 'var(--stencil-item-hover)'));
@@ -811,7 +821,8 @@ export function registerGantt() {
         // Draw day labels (bottom row)
         days.forEach((day, i) => {
           if (i > 0) colGroup.appendChild(mkLine(day.x, topH, day.x, height, '0.3'));
-          const label = colW > 40 ? `${DAYS_SHORT[day.date.getDay()]} ${day.date.getDate()}`
+          const label = relative ? (colW > 40 ? `Day ${i + 1}` : String(i + 1))
+            : colW > 40 ? `${DAYS_SHORT[day.date.getDay()]} ${day.date.getDate()}`
             : colW > 28 ? `${DAYS_SHORT[day.date.getDay()].charAt(0)} ${day.date.getDate()}`
             : String(day.date.getDate());
           colGroup.appendChild(mkText(day.x + colW / 2, topH + botH / 2, label, '9', '500', 'var(--text-secondary)'));
@@ -848,8 +859,13 @@ export function registerGantt() {
         });
         if (curMonth >= 0) monthSpans.push({ month: curMonth, year: curYear, startX: spanStart, endX: width });
 
-        // Draw month spans (top row)
-        monthSpans.forEach((ms, i) => {
+        // Draw month spans (top row). A relative axis (1.30.0) shows each week's days there instead ("Days 1-7").
+        if (relative) weeks.forEach((w, i) => {
+          if (i > 0) colGroup.appendChild(mkLine(w.x, 0, w.x, topH, '0.3'));
+          const days = colW >= 56 ? `Days ${i * 7 + 1}-${i * 7 + 7}` : colW >= 34 ? `${i * 7 + 1}-${i * 7 + 7}` : '';
+          if (days) colGroup.appendChild(mkText(w.x + colW / 2, topH / 2, days, '10', '600', 'var(--text-primary)'));
+        });
+        else monthSpans.forEach((ms, i) => {
           const spanW = ms.endX - ms.startX;
           if (i % 2 === 1) colGroup.appendChild(mkRect(ms.startX, 0, spanW, topH, 'var(--stencil-item-hover)'));
           if (ms.startX > oX) colGroup.appendChild(mkLine(ms.startX, 0, ms.startX, height, '0.5'));
@@ -860,7 +876,8 @@ export function registerGantt() {
         weeks.forEach((w, i) => {
           if (i % 2 === 1) colGroup.appendChild(mkRect(w.x, topH, colW, botH, 'var(--stencil-item-hover)'));
           if (i > 0) colGroup.appendChild(mkLine(w.x, topH, w.x, height, '0.3'));
-          const wkLabel = showWeekNumber
+          const wkLabel = relative ? (colW >= 48 ? `Week ${i + 1}` : `W${i + 1}`)
+            : showWeekNumber
             ? `W${weekNumberFor(w.start)}`
             : `${w.start.getDate()} ${MONTHS_SHORT[w.start.getMonth()]}`;
           colGroup.appendChild(mkText(w.x + colW / 2, topH + botH / 2,
@@ -891,14 +908,15 @@ export function registerGantt() {
           const spanW = ys.endX - ys.startX;
           if (i % 2 === 1) colGroup.appendChild(mkRect(ys.startX, 0, spanW, topH, 'var(--stencil-item-hover)'));
           if (ys.startX > oX) colGroup.appendChild(mkLine(ys.startX, 0, ys.startX, height, '0.5'));
-          colGroup.appendChild(mkText(ys.startX + spanW / 2, topH / 2, String(ys.year), '11', '700', 'var(--text-primary)'));
+          // A relative axis (1.30.0) has no years: the band stays empty.
+          if (!relative) colGroup.appendChild(mkText(ys.startX + spanW / 2, topH / 2, String(ys.year), '11', '700', 'var(--text-primary)'));
         });
 
         // Draw month labels (bottom row)
         months.forEach((m, i) => {
           if (i % 2 === 1) colGroup.appendChild(mkRect(m.x, topH, colW, botH, 'var(--stencil-item-hover)'));
           if (i > 0) colGroup.appendChild(mkLine(m.x, topH, m.x, height, '0.3'));
-          colGroup.appendChild(mkText(m.x + colW / 2, topH + botH / 2, MONTHS_SHORT[m.month], '10', '500', 'var(--text-secondary)'));
+          colGroup.appendChild(mkText(m.x + colW / 2, topH + botH / 2, relative ? (colW >= 52 ? `Month ${i + 1}` : `M${i + 1}`) : MONTHS_SHORT[m.month], '10', '500', 'var(--text-secondary)'));
         });
       }
 
@@ -1050,9 +1068,12 @@ export function registerGantt() {
                 const col = task.color || 'var(--gantt-phase-fill, #2A2D32)';
                 const track = mkRect(bx0, by, bx1 - bx0, barH, col);
                 track.setAttribute('rx', '3'); track.setAttribute('opacity', '0.22'); colGroup.appendChild(track);
-                const fillW = Math.round((bx1 - bx0) * sum.progress / 100);
+                // The fill and the percentage follow View > Task Progress, as each bar's do (1.30.0: a plan with progress
+                // hidden still showed "0%" on every group row).
+                const showProgress = model.get('showProgress') !== false;
+                const fillW = showProgress ? Math.round((bx1 - bx0) * sum.progress / 100) : 0;
                 if (fillW > 0) { const fill = mkRect(bx0, by, fillW, barH, col); fill.setAttribute('rx', '3'); colGroup.appendChild(fill); }
-                if (bx1 + 34 < width) colGroup.appendChild(mkText(bx1 + 18, rowY + rowHeight / 2, `${sum.progress}%`, '10', '600', 'var(--text-secondary)'));
+                if (showProgress && bx1 + 34 < width) colGroup.appendChild(mkText(bx1 + 18, rowY + rowHeight / 2, `${sum.progress}%`, '10', '600', 'var(--text-secondary)'));
               }
             }
           } else {

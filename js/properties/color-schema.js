@@ -1,9 +1,9 @@
 // Per-type colour-field schema + icon recolour (CLEANUP S2, slice 1) — extracted from properties.js so the
 // style-clip helpers (copyCellStyle/pasteCellStyle, which read COLOR_SCHEMA) can later move to properties/widgets.js
 // without a cycle back to the facade. Never imports properties.js.
-import { getIconDataUri } from '../icons.js?v=1.29.2';
-import { sanitizeCssColor } from '../util.js?v=1.29.2';
-import { contrastTextColor } from '../components.js?v=1.29.2';
+import { getIconDataUri } from '../icons.js?v=1.30.0';
+import { sanitizeCssColor, borderForFill, borderFollowsFill } from '../util.js?v=1.30.0';
+import { contrastTextColor } from '../components.js?v=1.30.0';
 
 /** Re-colour a cell's icon to match a new colour (used for fill/label colour changes). */
 export function recolorCellIcon(cell, newColor) {
@@ -36,7 +36,9 @@ export const COLOR_SCHEMA = Object.assign(Object.create(null), {
     { label: 'Fill',
       get: c => c.attr('body/fill'),
       set: (c, v) => {
+        const prevFill = c.attr('body/fill'), prevStroke = c.attr('body/stroke');
         c.attr('body/fill', v);
+        if (borderFollowsFill(prevStroke, prevFill)) c.attr('body/stroke', borderForFill(v));   // as the single-node panel
         const tc = contrastTextColor(v);
         if (tc) {
           c.attr('label/fill', tc);

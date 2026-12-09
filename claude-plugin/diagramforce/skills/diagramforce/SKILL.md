@@ -182,7 +182,7 @@ architecture tab with the type-specific tools gated off.
 | `process` | "What are the steps/decisions in this business process?" | BPMN-style process flows |
 | `flow` | "What does this Salesforce Flow do, element by element?" | Documenting an existing SF Flow |
 | `org` | "Who reports to whom?" | Org / team charts |
-| `gantt` | "What is the schedule / timeline?" | Project plans, roadmaps, cutover runbooks by the hour; "when is this Data 360 record usable" (the spec's **Data latency timeline**) |
+| `gantt` | "What is the schedule / timeline?" | Project plans, roadmaps, cutover runbooks by the hour; "when is this Data 360 record usable" (the spec's **Data latency timeline**); a plan counted from its start with no calendar, such as a warm-up ("Day 1-3", "Week 2"): set the timeline's `relativeAxis: true` |
 | `sequence` | "What messages pass between participants over time?" | UML sequence / API call flows |
 
 For the genuinely tricky calls (e.g. process vs flow, datamodel vs datamapping), read the
@@ -218,7 +218,7 @@ Envelope:
 ```json
 {
   "version": 1,
-  "appVersion": "1.29.2",
+  "appVersion": "1.30.0",
   "title": "Human-readable diagram name",
   "diagramType": "architecture",
   "graph": { "cells": [ /* elements first, then links */ ] }
@@ -334,7 +334,7 @@ node scripts/render-diagram.mjs your-diagram.json --out docs/your-diagram.png
 It validates the file, opens Diagramforce in a local headless browser and writes exactly what the app's Save >
 Export makes (PNG and WEBP at 2x, or SVG with `--out x.svg`). Several inputs render in one run (`--out <folder>`).
 Options: `--theme light|dark` (default light), `--transparent`, `--app <url>` for a local or pinned Diagramforce,
-`--browser <path>`. The JSON never leaves the machine; only the app's static files are fetched.
+`--app-dir <folder>` for a checkout or build of it (served on a local port for the run), `--browser <path>`. The JSON never leaves the machine; only the app's static files are fetched.
 
 - It needs a Chromium-family browser (Chrome, Edge, Chromium, Brave, Vivaldi), or `npx playwright install
   chromium-headless-shell`; Safari and Firefox cannot be driven this way. Exit code 2
@@ -484,7 +484,32 @@ at DMOs not picked. `entityName=<one DMO>` narrows the GET to one DMO; a comma-s
 
 The older route still works: ONE GET per DMO definition plus its `/relationships?limit=500` page (a definition
 carries no relationships, and that endpoint's `nextPageUrl` points back at the page it came from), passed together.
-One-to-one relationships are counted and not drawn: the ERD has only a many-to-one marker.
+A one-to-one relationship draws with a bar at both ends.
+
+**A Data 360 SEMANTIC MODEL** (the analytics model Tableau Next queries) is the same route on one model's GET. Its
+objects are DMOs whose fields are the model's dimensions (their data type) and measures (`Measure (Sum)`), its logical
+views draw as cards of the fields their joins name, and its joins draw with their own ends: many-to-one, many-to-many
+(a crow's foot at both) and one-to-one (a bar at both). Many of those joins are not DMO relationships at all (31 of
+the 71 in an SDO's C360 model repeat one), so when the user asks how a model joins its data, this is the source, not
+the DMO metadata. Keys come from the joins (the API marks none). `--only` takes the model's object API names:
+```bash
+sf api request rest "/services/data/v65.0/ssot/semantic/models" -o <org>                 # the models' API names
+sf api request rest "/services/data/v65.0/ssot/semantic/models/<apiName>" -o <org> > model.json
+node scripts/org-to-selection.mjs model.json --only Opportunity,Account,Account_Contact --max-fields 25 > selection.json
+```
+A mid-size model is 30 or more cards and 70 lines, too dense for one screen: pick the objects the user's question is
+about, as for DMOs. One semantic model at a time, never mixed with DMO files. The app's Load dialog takes the same
+response (the Data 360 semantic model card) and asks which objects to draw.
+
+**The same model's METRICS** draw as lineage (a `datamapping`): each metric traced through the calculated fields it
+is built on to the object fields they read, every line carrying the formula or the filter (a constant field such as
+`1` counts what its filter keeps). Use it when the user asks how a KPI is calculated or what a metric depends on:
+```bash
+node scripts/metrics-to-diagramforce.mjs --org <org> --model <apiName> --list         # the model's metrics
+node scripts/metrics-to-diagramforce.mjs model.json lineage.json --match "email"      # or --metric <name>, repeatable
+```
+Pick metrics for any model past a couple of dozen (a 171-metric model draws 750 lines). The Table view of the result
+lists every line's formula, which is the metric definitions as a sheet.
 
 ### Data Cloud field mappings → a `datamapping` diagram
 

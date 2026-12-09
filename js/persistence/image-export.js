@@ -5,10 +5,18 @@
 // download/date helpers come from the persistence runtime context, wired in
 // persistence.init().
 
-import { GIFEncoder, quantize, applyPalette } from '../../assets/vendor/gifenc.esm.js?v=1.29.2';
-import { showToast, showError } from '../feedback.js?v=1.29.2';
-import { sanitizeFilenamePart } from '../util.js?v=1.29.2';
-import { pctx } from './context.js?v=1.29.2';
+import { GIFEncoder, quantize, applyPalette } from '../../assets/vendor/gifenc.esm.js?v=1.30.0';
+import { showToast, showError } from '../feedback.js?v=1.30.0';
+import { sanitizeFilenamePart } from '../util.js?v=1.30.0';
+import { pctx } from './context.js?v=1.30.0';
+import { flushLineStyleOverlays } from '../canvas/line-style.js?v=1.30.0';
+
+/** The canvas SVG to export, with every dashed and dotted line's overlay drawn first (they are drawn on the next frame,
+ *  which a background tab never reaches: line-style.js flushLineStyleOverlays). */
+function cloneCanvasSvg(paper) {
+  flushLineStyleOverlays();
+  return paper.svg.cloneNode(true);
+}
 
 // Raster exports draw the diagram onto a <canvas> at a DESIRED 2x (retina) scale. But browsers silently cap
 // canvas dimensions: WebKit/Safari rasterizes blank or clipped past ~8192 px/side or its total-area ceiling,
@@ -28,9 +36,13 @@ const EXPORT_MAX_AREA = IS_IOS ? 16777216 : 33554432;
 // which all carry `df-transient`, and the Animate Connectors copy of each line (`.df-flow-overlay`: its colour and dash
 // are page CSS, so in a file it was a solid copy over a dashed line, review S8-2). One list for all three clone paths,
 // so a new path cannot miss an overlay (gotchas-rendering 2.35).
-const EXPORT_CHROME = 'pattern, .joint-port, .df-resize-handle, .joint-tools, .df-link-halo, .df-transient, .df-flow-overlay';
+const EXPORT_CHROME = '.joint-port, .df-resize-handle, .joint-tools, .df-link-halo, .df-transient, .df-flow-overlay';
 function stripEditorChrome(svgClone) {
   svgClone.querySelectorAll(EXPORT_CHROME).forEach(el => el.remove());
+  // The paper's grid is a <pattern>; a shape's own pattern is content - the Venn hatches the rows a WHERE removes
+  // with one (1.29.0), and stripping EVERY pattern exported those areas and their legend swatch flat, in every engine
+  // (found checking the Safari export, 2026-12-06). Only a pattern outside every cell is chrome.
+  svgClone.querySelectorAll('pattern').forEach((el) => { if (!el.closest('.joint-cell')) el.remove(); });
 }
 
 // An animated GIF quantizes and encodes 12 frames on the main thread (about 0.5 s per 10 Mpx frame, measured): its
@@ -190,7 +202,7 @@ function renderCellsToPngBlob(renderCells, idSet, transparent = false) {
       const exportW = bbox.width + padding * 2;
       const exportH = bbox.height + padding * 2;
 
-      const svgClone = paper.svg.cloneNode(true);
+      const svgClone = cloneCanvasSvg(paper);
       svgClone.setAttribute('width', exportW);
       svgClone.setAttribute('height', exportH);
       svgClone.setAttribute('viewBox', `${bbox.x - padding} ${bbox.y - padding} ${exportW} ${exportH}`);
@@ -257,7 +269,7 @@ function buildStandaloneSvg(transparent, { svgFile = false } = {}) {
   const exportW = contentBBox.width + padding * 2;
   const exportH = contentBBox.height + padding * 2;
 
-  const svgClone = paper.svg.cloneNode(true);
+  const svgClone = cloneCanvasSvg(paper);
   if (svgFile) svgClone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   svgClone.setAttribute('width', exportW);
   svgClone.setAttribute('height', exportH);
@@ -494,7 +506,7 @@ export async function exportGIF(transparent = false) {
       return parts.length % 2 ? sum * 2 : sum;
     };
     function buildFrameTemplate() {
-      const svgClone = paper.svg.cloneNode(true);
+      const svgClone = cloneCanvasSvg(paper);
       svgClone.setAttribute('width', exportW);
       svgClone.setAttribute('height', exportH);
       svgClone.setAttribute('viewBox',
@@ -825,7 +837,19 @@ function replaceForeignObjects(svgRoot) {
     if (alignItems === 'flex-end') topY = y + h - textBlockH;
     else if (alignItems === 'center') topY = y + (h - textBlockH) / 2;
     textEl.setAttribute('x', String(x));
-    textEl.setAttribute('y', String(topY + fontSize * 1.2));
+    // The first baseline where the live HTML puts it: a CSS line box sets the font's ascent + descent in the middle of
+    // the line height, so the baseline is half the leading plus the ascent below the line's top (1.30.0; a handoff from
+    // the diagram sessions, 2026-12-08). A flat fontSize * 1.2 put it about 0.2 em low at line-height 1.3: a
+    // TextLabel's text exported 3 px below its canvas spot at 13 px and 6 px at 24 px. The font's own box comes from
+    // the canvas; a browser without fontBoundingBox* keeps the old 1.2 em.
+    let baseline = fontSize * 1.2;
+    if (measureCtx) {
+      measureCtx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
+      const m = measureCtx.measureText('Hg');
+      const asc = m.fontBoundingBoxAscent, desc = m.fontBoundingBoxDescent;
+      if (asc > 0 && desc >= 0) baseline = (lineHeightPx - (asc + desc)) / 2 + asc;
+    }
+    textEl.setAttribute('y', String(topY + baseline));
     // Preserve the FO's own transform — e.g. the Annotation label's counter-
     // rotation that keeps the text horizontal while the bracket is rotated. The
     // <text> replaces the FO in the same parent group, so the identical local-

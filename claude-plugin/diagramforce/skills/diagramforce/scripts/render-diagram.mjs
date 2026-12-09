@@ -3,22 +3,25 @@
 // build a diagram from Salesforce / Data Cloud metadata and put the image straight into documentation.
 //
 //   node render-diagram.mjs diagram.json [more.json ...] [--out <file|dir>] [--format png|svg|webp]
-//        [--theme light|dark] [--transparent] [--app <url>] [--browser <path>] [--timeout <seconds>]
+//        [--theme light|dark] [--transparent] [--app <url> | --app-dir <folder>] [--browser <path>] [--timeout <seconds>]
 //
 // How it works: it starts a Chromium-family browser headless (Chrome, Edge, Chromium, Brave, Vivaldi, or a browser
 // Playwright downloaded), opens Diagramforce with its public render message (how-to-use/web-integration.md, "Get an image
 // back"), and writes the image the app's own Save-menu export produces - so the file looks exactly like an export
 // from the app. The diagram JSON only ever goes into that local browser: the app is static files with no server
-// (default https://diagramforce.com; pass --app for a local or pinned copy). Zero npm dependencies: the browser is
-// driven over the DevTools Protocol with Node's built-in WebSocket (Node 22+).
+// (default https://diagramforce.com; pass --app for a local or pinned copy, or --app-dir for a folder of it: a checkout
+// or a build, served on a free local port for the length of the run, since the app's module scripts do not load from
+// file://). Zero npm dependencies: the browser is driven over the DevTools Protocol with Node's built-in WebSocket
+// (Node 22+).
 //
 // Every file is validated first (the checks validate-diagram.mjs runs); a file with errors is skipped, not rendered.
 // Output: one file per input, next to the input unless --out names a file (one input) or a folder.
 // Exit code: 0 when every file rendered, 1 when any failed, 2 for a usage error or no browser.
 import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { basename, delimiter, dirname, extname, join, resolve } from 'node:path';
+import { basename, delimiter, dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateFile } from './diagram-schema.js';
 import { checkForUpdate } from './check-update.mjs';
@@ -35,7 +38,8 @@ const COMMAND_TIMEOUT_MS = 30000;
 
 // ── Arguments ───────────────────────────────────────────────────────────────────────────────────────────────
 export function parseArgs(argv) {
-  const opts = { inputs: [], out: null, format: null, theme: 'light', transparent: false, app: DEFAULT_APP, browser: null, timeoutMs: 60000 };
+  const opts = { inputs: [], out: null, format: null, theme: 'light', transparent: false, app: DEFAULT_APP, appDir: null, browser: null, timeoutMs: 60000 };
+  let appGiven = false;
   const need = (i, flag) => { if (i + 1 >= argv.length) throw new Error(`${flag} needs a value`); return argv[i + 1]; };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -43,7 +47,8 @@ export function parseArgs(argv) {
     else if (a === '--format') opts.format = need(i++, a).toLowerCase();
     else if (a === '--theme') opts.theme = need(i++, a).toLowerCase();
     else if (a === '--transparent') opts.transparent = true;
-    else if (a === '--app') opts.app = need(i++, a);
+    else if (a === '--app') { opts.app = need(i++, a); appGiven = true; }
+    else if (a === '--app-dir') opts.appDir = need(i++, a);
     else if (a === '--browser') opts.browser = need(i++, a);
     else if (a === '--timeout') opts.timeoutMs = Number(need(i++, a)) * 1000;
     else if (a === '--help' || a === '-h') opts.help = true;
@@ -55,6 +60,7 @@ export function parseArgs(argv) {
   if (!FORMATS.includes(opts.format)) throw new Error(`--format must be one of ${FORMATS.join(', ')}`);
   if (!['light', 'dark'].includes(opts.theme)) throw new Error('--theme must be light or dark');
   if (!(opts.timeoutMs > 0)) throw new Error('--timeout must be a number of seconds');
+  if (opts.appDir && appGiven) throw new Error('give --app or --app-dir, not both');
   try { opts.app = new URL(opts.app).href; } catch { throw new Error(`--app is not a URL: ${opts.app}`); }
   if (!opts.help && !opts.inputs.length) throw new Error('give at least one diagram JSON file');
   return opts;
@@ -281,6 +287,45 @@ export function dataUrlToBuffer(dataUrl) {
   return m[2] ? Buffer.from(m[3], 'base64') : Buffer.from(decodeURIComponent(m[3]), 'utf8');
 }
 
+// ── A local copy of the app (--app-dir) ─────────────────────────────────────────────────────────────────────
+// The app loads js/app.js as a module, which a file:// page refuses, so a checkout or a build needs a server. This is
+// the smallest one that works: GET only, from 127.0.0.1, on a free port, for the length of the run. The query string
+// is dropped (every app URL carries ?v=<build>), "/" serves index.html, nothing outside the folder is served.
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8',
+};
+/** The file a request path names inside `root`, or null when it would leave the folder. Pure; exported for tests. */
+export function fileForPath(root, urlPath) {
+  let path;
+  try { path = decodeURIComponent(String(urlPath).split('?')[0].split('#')[0]); } catch { return null; }
+  if (path.includes('\0')) return null;
+  const base = resolve(root);
+  const file = resolve(base, '.' + (path.endsWith('/') ? path + 'index.html' : path));
+  return file === base || file.startsWith(base + sep) ? file : null;
+}
+/** Serve `dir` on 127.0.0.1 at a free port. Resolves { url, close }. */
+export function serveDir(dir) {
+  const root = resolve(dir);
+  const server = createServer((req, res) => {
+    const file = req.method === 'GET' || req.method === 'HEAD' ? fileForPath(root, req.url) : null;
+    let body = null;
+    try { if (file && statSync(file).isFile()) body = readFileSync(file); } catch { body = null; }
+    if (!body) { res.writeHead(file ? 404 : 403); res.end(); return; }
+    res.writeHead(200, { 'Content-Type': MIME[extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+    res.end(req.method === 'HEAD' ? undefined : body);
+  });
+  return new Promise((ok, fail) => {
+    server.once('error', fail);
+    server.listen(0, '127.0.0.1', () => ok({
+      url: `http://127.0.0.1:${server.address().port}/`,
+      close: () => new Promise((done) => { server.closeAllConnections?.(); server.close(() => done()); }),
+    }));
+  });
+}
+
 const HELP = `Render Diagramforce JSON to an image with a local headless browser.
 
   node render-diagram.mjs diagram.json [more.json ...] [options]
@@ -290,6 +335,7 @@ const HELP = `Render Diagramforce JSON to an image with a local headless browser
   --theme light|dark      default light
   --transparent           no background
   --app <url>             Diagramforce to use (default ${DEFAULT_APP}); a local copy works offline
+  --app-dir <folder>      a Diagramforce folder (a checkout or a build), served locally for this run
   --browser <path>        a Chrome / Edge / Chromium / Brave / Vivaldi binary (default: found automatically)
   --timeout <seconds>     per diagram, default 60`;
 
@@ -314,6 +360,12 @@ async function main() {
   let opts;
   try { opts = parseArgs(process.argv.slice(2)); } catch (e) { console.error(`✗ ${e.message}\n\n${HELP}`); process.exit(2); }
   if (opts.help) { console.log(HELP); return; }
+  let served = null;
+  if (opts.appDir) {
+    if (!existsSync(join(opts.appDir, 'index.html'))) { console.error(`✗ --app-dir: no index.html in ${opts.appDir}`); process.exit(2); }
+    try { served = await serveDir(opts.appDir); } catch (e) { console.error(`✗ --app-dir: ${e.message}`); process.exit(2); }
+    opts.app = served.url;
+  }
   const browser = findBrowser(opts.browser);
   if (!browser) {
     console.error(opts.browser ? `✗ no browser at ${opts.browser}`
@@ -364,6 +416,7 @@ async function main() {
       }
     } finally { await cdp.close(); }
   }
+  if (served) await served.close();
   const found = await update;
   if (found?.newer) console.log(found.message);
   process.exit(failed ? 1 : 0);

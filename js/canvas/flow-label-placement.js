@@ -499,11 +499,17 @@ export function resolveFlowLabelCollisions(cctx, { preferTargetCentre = false, s
     const candidates = ownD != null ? [{ key: { distance: ownD }, ...at(ownD) }]
       : isDefault && ideal ? [ideal, here] : [here, ...(ideal ? [ideal] : [])];
 
-    // Then every other point along its own path, nearest to the seed first.
+    // Then every other point along its own path, nearest to the seed first. A label placed OFF its line (a drag's or
+    // an author's offset) first tries those points at its own offset (1.30.0; owner, 2026-12-08, a handoff from the
+    // diagram sessions): every candidate here had offset 0, so a label that overlapped a card by 11 px at its spot
+    // landed ON the line, and its canvas-coloured pill hid a whole short stretch.
     const grid = [];
     const from = ownD ?? seedD;
     for (let d = 2; d <= len; d += DISTANCE_STEP) grid.push(d);
     grid.sort((p, q) => Math.abs(p - from) - Math.abs(q - from) || p - q);
+    const ownOff = pos.offset;
+    const offLine = (typeof ownOff === 'number' && ownOff !== 0) || (!!ownOff && typeof ownOff === 'object' && !!(ownOff.x || ownOff.y));
+    if (offLine) for (const d of grid) candidates.push({ key: { distance: d, offset: ownOff }, ...rectFor({ distance: d, offset: ownOff }) });
     for (const d of grid) candidates.push({ key: { distance: d }, ...at(d) });
 
     // Perpendicular nudges, appended LAST and tightly bounded, for a label whose own path is entirely blocked.

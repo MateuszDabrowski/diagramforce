@@ -17,6 +17,8 @@ export const MAX_CELL_COUNT = 2000;
 // prototype-free: they are indexed by values out of user JSON.
 const table = (o) => Object.assign(Object.create(null), o);
 export const DASH_BY_LINE_STYLE = table({ solid: 'none', dashed: '12 6', dotted: '0 6', breaks: '16 8' });
+/** A Legend line key's dashes (1.30.0): the connectors' own, as the key explains connectors. */
+export const LEGEND_DASH = table({ solid: 'none', dashed: '8 4', dotted: '2 4' });
 export const BRACKET_PATHS = table({
   right: 'M calc(w) 0 Q calc(w - 12) 0 calc(w - 12) calc(0.25 * h) L calc(w - 12) calc(0.45 * h) Q calc(w - 12) calc(0.5 * h) calc(w - 16) calc(0.5 * h) Q calc(w - 12) calc(0.5 * h) calc(w - 12) calc(0.55 * h) L calc(w - 12) calc(0.75 * h) Q calc(w - 12) calc(h) calc(w) calc(h)',
   left: 'M 0 0 Q 12 0 12 calc(0.25 * h) L 12 calc(0.45 * h) Q 12 calc(0.5 * h) 16 calc(0.5 * h) Q 12 calc(0.5 * h) 12 calc(0.55 * h) L 12 calc(0.75 * h) Q 12 calc(h) 0 calc(h)',
@@ -46,6 +48,16 @@ export const PROP_ATTR_RULES = table({
   'sf.Line': [
     { prop: 'lineStyle', dflt: 'solid', values: Object.keys(DASH_BY_LINE_STYLE),
       want: (v) => ({ 'line/strokeDasharray': DASH_BY_LINE_STYLE[v] }), untouched: { 'line/strokeDasharray': ['none'] } },
+  ],
+  // 1.30.0: a Legend key for a line style - a connector's own dashes, not sf.Line's.
+  'df.Legend': [
+    { prop: 'keyKind', dflt: 'swatch', values: ['swatch', 'line'],
+      want: (v) => (v === 'line' ? { 'swatch/display': 'none', 'keyLine/display': 'block', 'label/x': 38 } : null),
+      untouched: { 'swatch/display': [], 'keyLine/display': ['none'], 'label/x': [28] } },
+    { prop: 'lineStyle', dflt: 'solid', values: Object.keys(LEGEND_DASH),
+      want: (v) => ({ 'keyLine/strokeDasharray': LEGEND_DASH[v] }), untouched: { 'keyLine/strokeDasharray': ['none'] } },
+    { prop: 'keyArrow', dflt: false, values: [true, false],
+      want: (v) => (v ? { 'keyArrow/display': 'block' } : null), untouched: { 'keyArrow/display': ['none'] } },
   ],
   'sf.Annotation': [
     { prop: 'bracketSide', dflt: 'right', values: Object.keys(BRACKET_PATHS),
@@ -345,6 +357,11 @@ export function validateDiagram(diagram) {
       warnings.push(`df.Venn "${id}": \`caption\` is drawn only in a join - set \`vennMode: "join"\`.`);
     }
     if (ct === 'sf.DataObject' && c.query != null && typeof c.query !== 'string') warnings.push(`Cell "${id}": \`query\` must be a string, the SQL that produced the card.`);
+    if (ct === 'sf.GanttTimeline' && c.relativeAxis != null && typeof c.relativeAxis !== 'boolean') warnings.push(`sf.GanttTimeline "${id}": \`relativeAxis\` is true or false (true labels the columns Day / Week / Month 1..n from \`startDate\`) - read as ${c.relativeAxis ? 'true' : 'false'}.`);
+    if (ct === 'sf.GanttTimeline' && c.relativeAxis === true && c.viewMode === 'hour') warnings.push(`sf.GanttTimeline "${id}": \`relativeAxis\` has no effect in hour view, which keeps its clock times.`);
+    // 1.30.0: a Venn's overlap text size and its tint strength.
+    if (ct === 'df.Venn' && c.overlapFontSize != null && !(Number.isFinite(c.overlapFontSize) && c.overlapFontSize >= 8 && c.overlapFontSize <= 72)) warnings.push(`df.Venn "${id}": \`overlapFontSize\` is a number from 8 to 72 (the overlaps' text size) - it falls back to \`fontSize\`.`);
+    if (ct === 'df.Venn' && c.tintOpacity != null && !(Number.isFinite(c.tintOpacity) && c.tintOpacity >= 0.05 && c.tintOpacity <= 0.9)) warnings.push(`df.Venn "${id}": \`tintOpacity\` is a number from 0.05 to 0.9 (each set's fill strength; default 0.28) - out of range it is clamped.`);
     warnings.push(...markdownWarnings(c, ct));
   }
 

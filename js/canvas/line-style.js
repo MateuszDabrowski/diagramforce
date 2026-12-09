@@ -17,7 +17,7 @@
 // Reads the live graph/paper via the canvas context (cctx); the observer +
 // sync-id are private module state (nothing else reads them). canvas.js calls
 // startLineStyleOverlays() once in init() AFTER cctx.graph/paper are wired.
-import { cctx } from './context.js?v=1.29.2';
+import { cctx } from './context.js?v=1.30.0';
 
 let _lineStyleObserver = null;
 let _lineStyleSyncId = 0;
@@ -48,6 +48,14 @@ function mutationsAffectRealLinks(mutations) {
     }
   }
   return false;
+}
+
+/** Draw the overlays NOW, cancelling the frame a change scheduled. An export clones the canvas, and a frame never comes
+ *  in a background tab: the headless render (render-diagram.mjs) opens the app as one, so its exports drew every dashed
+ *  and dotted line solid (owner report, 2026-12-06). An export taken in the frame of an edit had the same gap. */
+export function flushLineStyleOverlays() {
+  if (_lineStyleSyncId) { cancelAnimationFrame(_lineStyleSyncId); _lineStyleSyncId = 0; }
+  syncLineStyleOverlays();
 }
 
 function scheduleLineStyleSync() {

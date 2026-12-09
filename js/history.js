@@ -112,6 +112,16 @@ const CONTENT_PROPS = [
   'pillText',
   // df.Venn (1.27.0): what it shows, its sets, the open centre, SQL joins, region fills + overlap text, highlight colour.
   'vennMode', 'sets', 'sharedCentre', 'joins', 'joinOn', 'where', 'regions', 'highlightColor',
+  // ...its Joins caption (1.29.1), overlap font size and tint (1.30.0); the Legend's line key (1.30.0, `lineStyle` has
+  // its own handler below); a SQL result card's Query (1.29.2). All missing: a Joins edit or a Fill from SQL caption
+  // could not be undone, and an Undo of the Legend's Key switch redrew the swatch while the panel still said Line.
+  'caption', 'overlapFontSize', 'tintOpacity', 'keyKind', 'keyArrow', 'query',
+  // An icon-mode node's label and description, kept aside while the icon shows, and a Note's "icon removed" flag: set by
+  // the panel and never recorded (a typing run in icon mode had no undo; an Undo of a cleared Note icon kept the flag).
+  // dev/tests/history-props.test.js now fails on a prop the panel sets that is not listed here.
+  '_savedLabel', '_savedSubtitle', 'iconCleared',
+  // A Gantt timeline's relative axis (1.30.0): Day / Week / Month 1..n instead of dates, set in the timeline panel.
+  'relativeAxis',
   // Container/Zone/BPMN grouper: a user-pinned SIZE — set by a resize-handle drag, cleared by Auto size.
   // Opts the frame out of the embedding content-hug so a deliberately tall lane survives a child drag.
   'manualSize',

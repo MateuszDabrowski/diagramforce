@@ -4,7 +4,7 @@
 >
 > The app lives at **[diagramforce.com](https://diagramforce.com/)** — this is the only canonical URL. When you point a user to the app (e.g. "paste this JSON via Load ▸ Paste"), always use that address. The former host `diagramforce.mateuszdabrowski.pl` still 301-redirects here, so old links keep working, but never hand it to a user as the address. There is **no** `diagramforce.app`.
 >
-> **Spec snapshot: v1.29.2** — matches the app's current `appVersion`; set `"appVersion": "1.29.2"` in generated files.
+> **Spec snapshot: v1.30.0** — matches the app's current `appVersion`; set `"appVersion": "1.30.0"` in generated files.
 >
 > **Validate before importing.** Run the bundled `validate-diagram.mjs` (a zero-dependency CLI - `node scripts/validate-diagram.mjs your-diagram.json` in the Claude plugin's skill, `npm run validate -- your-diagram.json` in the repo) to catch the
 > issues the loader heals or **drops** rather than erroring on: a cell whose `type` isn't a real shape (dropped on
@@ -26,7 +26,7 @@
 ```json
 {
   "version": 1,
-  "appVersion": "1.29.2",
+  "appVersion": "1.30.0",
   "timestamp": 1712700000000,
   "title": "My Diagram",
   "diagramType": "architecture",
@@ -49,7 +49,7 @@
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `version` | number | Yes | Always `1` |
-| `appVersion` | string | Yes | Semver string, currently `"1.29.2"`. A file with NO `appVersion` opens behind a compatibility warning (it counts as a major-version gap); an older 1.x version loads silently Set the exact current version, never a guessed newer one: a file newer than the running app that also holds a shape type the app does not know opens with a warning asking for a reload, and that tab's Google Drive saves pause until the whole diagram is back (1.26.8). |
+| `appVersion` | string | Yes | Semver string, currently `"1.30.0"`. A file with NO `appVersion` opens behind a compatibility warning (it counts as a major-version gap); an older 1.x version loads silently Set the exact current version, never a guessed newer one: a file newer than the running app that also holds a shape type the app does not know opens with a warning asking for a reload, and that tab's Google Drive saves pause until the whole diagram is back (1.26.8). |
 | `timestamp` | number | No | Unix timestamp in milliseconds |
 | `title` | string | Yes | Diagram name (shown as tab title) |
 | `diagramType` | string | Yes | One of: `"architecture"`, `"process"`, `"flow"`, `"datamodel"`, `"datamapping"`, `"org"`, `"gantt"`, `"sequence"`. **Must match the shapes you use** (see [Diagram Types](#diagram-types)). Aliases (case-insensitive) are accepted - `"data"`, `"mapping"`, `"organisation"`/`"organization"`, `"salesforceflow"`/`"flowbuilder"`/`"sfflow"` - but write the canonical forms |
@@ -65,8 +65,8 @@
 > (produced by the app's Export Manager), but you normally won't generate them:
 >
 > ```json
-> { "schema": "diagramforce-export", "version": 1, "appVersion": "1.29.2", "exportedAt": 1712700000000,
->   "diagrams": [ { "name": "...", "diagramType": "architecture", "graph": { "cells": [] }, "viewport": null, "appVersion": "1.29.2" } ],
+> { "schema": "diagramforce-export", "version": 1, "appVersion": "1.30.0", "exportedAt": 1712700000000,
+>   "diagrams": [ { "name": "...", "diagramType": "architecture", "graph": { "cells": [] }, "viewport": null, "appVersion": "1.30.0" } ],
 >   "templates": [ { "name": "...", "diagramType": "architecture", "cells": [] } ] }
 > ```
 >
@@ -99,10 +99,10 @@
 > or `null`.
 >
 > ```json
-> { "schema": "diagramforce-export", "version": 1, "appVersion": "1.29.2", "exportedAt": 1712700000000,
+> { "schema": "diagramforce-export", "version": 1, "appVersion": "1.30.0", "exportedAt": 1712700000000,
 >   "kind": "group",
 >   "groups": [ { "name": "Project A", "icon": null, "color": "#27ae60" } ],
->   "diagrams": [ { "name": "...", "diagramType": "architecture", "group": "Project A", "graph": { "cells": [] }, "viewport": null, "appVersion": "1.29.2" } ] }
+>   "diagrams": [ { "name": "...", "diagramType": "architecture", "group": "Project A", "graph": { "cells": [] }, "viewport": null, "appVersion": "1.30.0" } ] }
 > ```
 >
 > A `kind:"group"` bundle imports **differently** from a generic one: it
@@ -151,11 +151,11 @@
 
 > **`df.Pill`** (an auto-widening number / short-label badge — a circle for `1`, a stadium pill for `Phase 1`, driven by the `pillText` prop) is a net-new GENERIC shape in every type's "Generic Shapes" group (since v1.17.2). It uses the **`df.` namespace** — the project marks net-new shapes `df.*` while legacy shapes keep `sf.*` (the type string is serialized, so renaming would break old saves); both resolve via `cellNamespace`/`cellViewNamespace = joint.shapes`.
 
-> **`df.Legend`** (since v1.17.3) — one legend KEY: a fillable rounded "squircle" swatch (the user-fillable colour, attr `swatch/fill`) with a label beside it (attr `label/text`, themed `var(--text-primary)`). Drop several to explain each colour a diagram uses. AUTO-WIDTHS to the label at the model level, UNLESS `manualWidth: true` (set by the Width control or a resize, cleared by "Auto size") — then the authored `size.width` is kept. The **Shape state** border paints on the `swatch` (the visible squircle); the full-bounds `body` attr is transparent and only carries selection.
+> **`df.Legend`** (since v1.17.3) — one legend KEY: a fillable rounded "squircle" swatch (the user-fillable colour, attr `swatch/fill`) with a label beside it (attr `label/text`, themed `var(--text-primary)`). Drop several to explain each colour a diagram uses. AUTO-WIDTHS to the label at the model level, UNLESS `manualWidth: true` (set by the Width control or a resize, cleared by "Auto size") — then the authored `size.width` is kept. The **Shape state** border paints on the `swatch` (the visible squircle); the full-bounds `body` attr is transparent and only carries selection. **A line key** (v1.30.0) explains a connector style instead of a colour: `"keyKind": "line"` draws a short line in the key's colour (`attrs.swatch.fill`) in place of the swatch, `"lineStyle"` sets its dashes (`"solid"`, `"dashed"` = a connector's `8 4`, `"dotted"` = `2 4`) and `"keyArrow": true` adds an arrowhead: `{ "type": "df.Legend", "keyKind": "line", "lineStyle": "dashed", "keyArrow": true, "attrs": { "swatch": { "fill": "#1D73C9" }, "label": { "text": "Asynchronous call" } } }`. The loader applies these three props; do not author the `keyLine` / `keyArrow` attrs yourself.
 
 > **`df.Table`** (since v1.17.3) — a grid of **markdown, multi-line** cells. Top-level props: `rows` (an array of row arrays of cell strings, e.g. `[["**Layer**","What"],["Data 360","Unifies\nidentity"]]` — each cell supports the same markdown subset as a description: `**bold**` / `*italic*` / `~~strike~~` / `` `code` `` + `\n` line breaks); optional `tableLabel` (a caption rendered above the grid, left-aligned); `highlightFirstRow` (bool, default `true`) + `highlightFirstCol` (bool, default `false`) tint + bold the leading row / column; `plainCells` (bool, default `false`) renders cells LITERALLY instead of as inline markdown - turn it on when the cells hold **code**, because a Salesforce formula's `*` operators are markdown italic markers and `{!a} * {!b} * 2` otherwise renders as `{!a} <em> {!b} </em> 2` with the operators silently deleted (v1.22.0); `fontSize` (default `13`); `tableFill`; `tableBorder` (tints BOTH the outer border AND the inner grid lines — the "Grid & Border" control); and `tableTextColor` (cell text + the label; `''` → `var(--text-primary)`). The label renders one notch larger than the cells (`fontSize + 2`). The number of columns is the widest row's length; ragged input is padded to a rectangle on load, and a manual resize re-applies a per-column minimum width. The view MEASURES each cell's wrapped markdown to give rows **variable height** (so a multi-line cell grows its row), and resizes the model. The outer `body` rect is a transparent selection + Shape-state frame (the visible table is view-drawn from `tableFill`/`tableBorder`). Cells are edited in the "Edit in Table" overlay (Save / Cancel, +Row / +Column strips, row-× / column-×). *(Replaces the pre-v1.17.3 `headerRow` boolean — old tables migrate it to `highlightFirstRow` on load.)*
 
-> **`df.Venn`** (v1.27.0; four sets and a WHERE v1.29.0) - a Venn diagram of **2 to 4 sets** that shows ONE of two things, set by `vennMode`: **`"join"`** draws the rows a SQL join returns, as circles, and **`"overlaps"`** draws what the sets have in common, as ellipses (with three sets, the petal layout: three long ellipses along the sides of a triangle). **Four sets draw four ellipses in either mode** (the only shape that gives all 15 combinations an area) and name each set OUTSIDE its ellipse, as each set's own area is a thin crescent. Omit `vennMode` and a Venn with `joins` shows the join, any other the overlaps. A generic shape: use it on any diagram type, typically beside the data model or mapping a query reads. Shared props: `sets` (2 to 4 `{label, color}` entries in order - sets A, B, C and D, or the tables of a join; `color` is a hex from the palette, the set's outline is drawn in it and its area tinted with it; a set's own area always shows its `label`, which can hold `\n` line breaks and `**bold**` lines - bold is per line, so wrap EACH line: `"**SALESFORCE**\n**IMPORT**"`, as `"**SALESFORCE\nIMPORT**"` shows its asterisks and the validator warns); `highlightColor` (default `#DA4E55`: the join's result, or a highlighted area); `fontSize` (default `14`). **Join** (`vennMode: "join"`): `joins` holds SQL join types, ONE PER PAIR read left to right (`inner`, `left`, `right`, `full`, `leftExcluding`, `rightExcluding`, `fullExcluding`), so 1 for two tables, 2 for three and 3 for four: `((A join1 B) join2 C) join3 D`. A join returns COMBINATIONS of rows: INNER gives the rows so far with the new table, LEFT keeps them and adds that, RIGHT gives that and the new table alone, FULL all three - so after `A INNER JOIN B`, a `FULL JOIN C` adds C alone, never A and C without B. Every region the join returns is drawn in the highlight colour; the overlap a hand-picked EXCLUDING join drops stays plain. With a later join left out (`["inner"]` for three tables), the Venn shows the first join's result whatever the other tables hold (step 1 of a longer explanation). `regions` is not drawn in a join. Optional, as "Fill from SQL" writes them (v1.29.0): **`joinOn`**, one string per join, the letters of the EARLIER tables its `ON` compares (`["A", "B"]` for `s LEFT JOIN se ON se.k = s.k LEFT JOIN o ON o.k = se.k`: a row without B cannot gain C, so A + C without B is never drawn; `""` or unset = any row can match); and **`where`**, the WHERE's conditions joined by `AND`, one object each, its tables by letter: `{ "text": "o.k IS NULL", "without": "C" }` (true only in rows with no C - a key IS NULL, the anti-join), `{ "text": "s.Status = 'active'", "needs": "A" }` (any comparison on a table's column: true only in rows that have it), `{ "text": "…", "anyOf": [{ "needs": "D" }, { "without": "B" }] }` (conditions joined by OR; each alternative takes `needs` and `without`), `{ "text": "ISNULL(c.x, '') = ''", "filters": "D" }` (reads a table in a way rows with and without it can meet), or `{ "text": "…" }` alone (a condition the Venn cannot read: listed, not drawn). A region the WHERE removes is drawn HATCHED in the highlight colour; a table whose rows a condition only filters (it removes no area, like `needs` on a table every row has) gets a DASHED outline; and a legend under the sets names the marks used ("returned rows", "removed by the WHERE", "filtered by the WHERE") - only when the WHERE marks something, so a cheat sheet keeps its plain look. Prefer a `where` with `text` over an EXCLUDING join when you document a real query: it shows the rows the WHERE removes. **Overlaps** (`vennMode: "overlaps"`): `regions` is keyed by the letters of the sets an area lies in - `A`, `B`, `C`, `D` for a set's own area, `AB`, `AC`, `BC`, `ABC`, … `ABCD` for the overlaps. Any area takes `fill`: `"on"` to highlight it in the highlight colour, or a hex. An overlap also takes `label`, its text (`\n` and `**bold**` as above); a set's own area is labelled by the set's name instead. `sharedCentre` (three sets, default `true`) set to `false` leaves no area in all three sets while each pair still overlaps. Default size `360 x 260`; give four sets at least `480 x 340`, plus about 30 px for a legend. The sets fit the box and keep their shape. **`caption`** (v1.29.1, optional, a join's only - a Venn showing overlaps draws none and the validator warns): text printed under the sets and the legend, in monospace, left-aligned - its `\n` line breaks are kept and a line too long for the width wraps, indented; the panel's **Joins** box edits it. "Fill from SQL" and Load's SQL and calculated-insight routes write the query's FROM, each join with its ON, and the WHERE there, one to a line, each table named as its set is (`"FROM _Subscribers s\nLEFT JOIN _Bounce b ON b.SubscriberKey = s.SubscriberKey\nWHERE b.SubscriberKey IS NULL"`). It takes its room from the box, so add about 16 px of height per drawn line plus 12, or the sets shrink. When you document a real query, put its FROM, joins and WHERE in `caption`: the Venn then says what it draws. **For a join cheat sheet**, name the tables with their aliases and pair each Venn with a `df.Table` (`plainCells: true`) or `sf.TextLabel` holding the SQL, or give each Venn its join as its `caption`:
+> **`df.Venn`** (v1.27.0; four sets and a WHERE v1.29.0) - a Venn diagram of **2 to 4 sets** that shows ONE of two things, set by `vennMode`: **`"join"`** draws the rows a SQL join returns, as circles, and **`"overlaps"`** draws what the sets have in common, as ellipses (with three sets, the petal layout: three long ellipses along the sides of a triangle). **Four sets draw four ellipses in either mode** (the only shape that gives all 15 combinations an area) and name each set OUTSIDE its ellipse, as each set's own area is a thin crescent. Omit `vennMode` and a Venn with `joins` shows the join, any other the overlaps. A generic shape: use it on any diagram type, typically beside the data model or mapping a query reads. Shared props: `sets` (2 to 4 `{label, color}` entries in order - sets A, B, C and D, or the tables of a join; `color` is a hex from the palette, the set's outline is drawn in it and its area tinted with it; a set's own area always shows its `label`, which can hold `\n` line breaks and `**bold**` lines - bold is per line, so wrap EACH line: `"**SALESFORCE**\n**IMPORT**"`, as `"**SALESFORCE\nIMPORT**"` shows its asterisks and the validator warns); `highlightColor` (default `#DA4E55`: the join's result, or a highlighted area); `fontSize` (default `14`: the set names, and the overlaps' text unless `overlapFontSize` says otherwise); `overlapFontSize` (v1.30.0, optional, 8 to 72: the overlaps' text size, so set names can be big and the overlaps' labels smaller - a three-set Venn of properties with the things that have them in the overlaps reads best that way. Set names still shrink to fit their own area, which with three sets is a crescent: at 460 x 420, names of 12 letters asked at 20 render at about 14, so for a strong contrast give the Venn about 600 px or set `overlapFontSize` near 10); `tintOpacity` (v1.30.0, optional, 0.05 to 0.9, default `0.28`: how strongly each set's colour fills its outline - raise it to about 0.5 so neighbouring hues stay apart). **Join** (`vennMode: "join"`): `joins` holds SQL join types, ONE PER PAIR read left to right (`inner`, `left`, `right`, `full`, `leftExcluding`, `rightExcluding`, `fullExcluding`), so 1 for two tables, 2 for three and 3 for four: `((A join1 B) join2 C) join3 D`. A join returns COMBINATIONS of rows: INNER gives the rows so far with the new table, LEFT keeps them and adds that, RIGHT gives that and the new table alone, FULL all three - so after `A INNER JOIN B`, a `FULL JOIN C` adds C alone, never A and C without B. Every region the join returns is drawn in the highlight colour; the overlap a hand-picked EXCLUDING join drops stays plain. With a later join left out (`["inner"]` for three tables), the Venn shows the first join's result whatever the other tables hold (step 1 of a longer explanation). `regions` is not drawn in a join. Optional, as "Fill from SQL" writes them (v1.29.0): **`joinOn`**, one string per join, the letters of the EARLIER tables its `ON` compares (`["A", "B"]` for `s LEFT JOIN se ON se.k = s.k LEFT JOIN o ON o.k = se.k`: a row without B cannot gain C, so A + C without B is never drawn; `""` or unset = any row can match); and **`where`**, the WHERE's conditions joined by `AND`, one object each, its tables by letter: `{ "text": "o.k IS NULL", "without": "C" }` (true only in rows with no C - a key IS NULL, the anti-join), `{ "text": "s.Status = 'active'", "needs": "A" }` (any comparison on a table's column: true only in rows that have it), `{ "text": "…", "anyOf": [{ "needs": "D" }, { "without": "B" }] }` (conditions joined by OR; each alternative takes `needs` and `without`), `{ "text": "ISNULL(c.x, '') = ''", "filters": "D" }` (reads a table in a way rows with and without it can meet), or `{ "text": "…" }` alone (a condition the Venn cannot read: listed, not drawn). A region the WHERE removes is drawn HATCHED in the highlight colour; a table whose rows a condition only filters (it removes no area, like `needs` on a table every row has) gets a DASHED outline; and a legend under the sets names the marks used ("returned rows", "removed by the WHERE", "filtered by the WHERE") - only when the WHERE marks something, so a cheat sheet keeps its plain look. Prefer a `where` with `text` over an EXCLUDING join when you document a real query: it shows the rows the WHERE removes. **Overlaps** (`vennMode: "overlaps"`): `regions` is keyed by the letters of the sets an area lies in - `A`, `B`, `C`, `D` for a set's own area, `AB`, `AC`, `BC`, `ABC`, … `ABCD` for the overlaps. Any area takes `fill`: `"on"` to highlight it in the highlight colour, or a hex. An overlap also takes `label`, its text (`\n` and `**bold**` as above); a set's own area is labelled by the set's name instead. `sharedCentre` (three sets, default `true`) set to `false` leaves no area in all three sets while each pair still overlaps. Default size `360 x 260`; give four sets at least `480 x 340`, plus about 30 px for a legend. The sets fit the box and keep their shape. **`caption`** (v1.29.1, optional, a join's only - a Venn showing overlaps draws none and the validator warns): text printed under the sets and the legend, in monospace, left-aligned - its `\n` line breaks are kept and a line too long for the width wraps, indented; the panel's **Joins** box edits it. Every space prints, so a run of spaces aligns columns (`"FROM _Subscribers  AS sub\n  INNER JOIN _Open AS o"` keeps both AS under each other when the columns match), and a tab moves to the next 4-column stop (v1.30.0). Its SQL keywords (FROM, the join types, ON, WHERE, AND, OR, IS NULL, AS and the like) print **bold** on their own, outside quoted strings and `--` comments; there is no markdown, so `SELECT *` keeps its asterisk. "Fill from SQL" and Load's SQL and calculated-insight routes write the query's FROM, each join with its ON, and the WHERE there, one to a line, each table named as its set is (`"FROM _Subscribers s\nLEFT JOIN _Bounce b ON b.SubscriberKey = s.SubscriberKey\nWHERE b.SubscriberKey IS NULL"`). It takes its room from the box, so add about 16 px of height per drawn line plus 12, or the sets shrink. When you document a real query, put its FROM, joins and WHERE in `caption`: the Venn then says what it draws. **For a join cheat sheet**, name the tables with their aliases and pair each Venn with a `df.Table` (`plainCells: true`) or `sf.TextLabel` holding the SQL, or give each Venn its join as its `caption`:
 > ```json
 > { "id": "join-left-excl", "type": "df.Venn", "position": { "x": 40, "y": 40 }, "size": { "width": 320, "height": 220 },
 >   "vennMode": "join", "sets": [{ "label": "sub", "color": "#1D73C9" }, { "label": "de", "color": "#BE5C2A" }],
@@ -214,7 +214,7 @@ framework](https://architect.salesforce.com/diagrams) is one well-known codifica
 adds a concrete rule.
 
 - **Give every diagram a Header.** Set a clear `title`, and for an on-canvas heading add an `sf.TextLabel` (markdown) at the top stating the diagram's purpose in one line. A title + one-line purpose orients any reader (and is what the SF framework asks for).
-- **Add a Key when colour, line-style, or icon carries meaning.** Drop one `df.Legend` swatch per colour/classification so the encoding is never guessed. (This is the "Key" the SF framework expects whenever a classification is not labelled directly on the shape.)
+- **Add a Key when colour, line-style, or icon carries meaning.** Drop one `df.Legend` swatch per colour/classification, and one line key (`keyKind: "line"`) per connector style that means something (dashed = asynchronous, for example), so the encoding is never guessed. (This is the "Key" the SF framework expects whenever a classification is not labelled directly on the shape.)
 - **Let connectors stay orthogonal.** Diagramforce's router already draws orthogonal connectors (L / Z / U-shaped as the obstacles need), kept straight where possible. A connector ENDPOINT means **direction** on a flow/integration (use an arrow) and **cardinality + optionality** on a data relationship (use crow's-foot markers) - never an arrow on an ERD relationship, nor a crow's-foot on a process flow.
 - **Number the steps on a process or sequence** so the order is unambiguous - prefix task/message labels with `1.`, `2.`, … or drop a `df.Pill` badge on each step.
 - **Put connector detail in a label or Pill, not a fatter line.** Use a link label or `df.Pill`; for an integration cadence use the connector **Frequency** field (Architecture diagrams only; renders a clock + interval, see [Link Labels](#link-labels)).
@@ -278,7 +278,8 @@ Each rule is `✗ wrong → ✓ right`.
 - ✗ dependencies as a `dependsOn` array, or a bare `standard.Link` between bars → ✓ a `standard.Link` with `linkKind:"ganttDep"` + `source.port:"port-right"` → `target.port:"port-left"` (FS), optional `depType`/`lag`. Predecessors are DERIVED from these links.
 
 **`sequence`**
-- ✗ serializing a `ports.items` array (hand-written `seq-port-left-0`…) → ✓ set ONLY the integer `lifelinePortCount` (>= messages received; 10 is safe) and omit `ports` - the loader regenerates `seq-port-{left,right}-<i>`.
+- ✗ serializing a `ports.items` array (hand-written `seq-port-left-0`…) → ✓ set ONLY the integer `lifelinePortCount` (>= messages received; 10 is safe) and omit `ports` - the loader regenerates `seq-port-{left,right}-<i>`, from `lifelinePortRatios` too when the rows are uneven (v1.30.0; before it, a Participant with ratios needed its port list shipped).
+- ✗ even rows when the labels above the messages differ in height (a one-line label gets the room of a three-line one, and the lifelines run on past the last message) → ✓ `lifelinePortRatios` on every lane, the same array on each, so each row gets only the room its label needs and the last message sits near the lifeline's end.
 - ✗ a `sf.SequenceActor` with messages but `showLifeline` omitted/false (no lifeline, no ports → links dangle) → ✓ set `showLifeline:true` on any messaging Actor (Participants always have a lifeline).
 - ✗ leaving a reply solid → ✓ set top-level `lineStyle:"6 4"` (an authored `attrs.line.strokeDasharray` is moved into `lineStyle` on load, so either works; `lineStyle` is the form the app saves); a reply also swaps direction (`source seq-port-left-<i>` → `target seq-port-right-<i>`).
 
@@ -452,7 +453,7 @@ When you hardcode a colour (a hex like `"#FFFFFF"` or `rgb()/rgba()`), it is **f
 **Rules of thumb:**
 
 1. **Prefer the theme defaults.** Omit `fill` on `body`, `label`, `subtitle` (or keep the `var(--…)` values) and the node is fully theme-adaptive — readable in light *and* dark with zero effort. This is the best choice unless a colour carries meaning.
-2. **If you hardcode a SimpleNode's `body.fill`, leave its text on the theme default** — the loader picks the text colour against the explicit solid fill by WCAG contrast (the rule the tab-group chips use): near-black `#1C1E21` on light and mid fills, which includes **nine of the ten palette accents**, and light `#F5F6F7` on dark fills and on the palette **blue**. *(An explicit `label.fill` / `subtitle.fill` is always respected; if you set one, follow the same rule - white text on a palette accent other than blue is 4.0-4.4:1, under the 4.5:1 text floor.)*
+2. **If you hardcode a SimpleNode's `body.fill`, leave its text on the theme default** — the loader picks the text colour against the explicit solid fill (the rule the tab-group chips, the panel and a Venn's highlighted areas use, v1.30.0): light `#F5F6F7` unless near-black `#1C1E21` has more than 0.5:1 higher WCAG contrast. That gives **light text on all ten palette accents** and on mid and dark fills, and near-black on light fills (white, cream, the brand amber `#F6B355`, the brand green `#27AE60`). *(An explicit `label.fill` / `subtitle.fill` is always respected; if you set one, follow the same rule. On a palette accent white text is 4.0-4.4:1 and near-black 3.8-4.1:1 under WCAG 2, so neither reaches 4.5:1, and light reads clearly better by APCA, a perceptual measure.)* **Set its border to match:** `body.stroke` the same hex as the fill (no rim, the app's own Fill picker does this since v1.30.0), or `#74797F` when the fill is under 3:1 on the dark canvas; keep the theme default only on a near-white fill. Left at `var(--node-border)`, a coloured card shows a light grey ring.
 3. **Use hardcoded colour where it carries meaning, on the parts that read on any background** — `stroke` (borders), `accent` (Container/Zone bars), brand-coloured `body.fill`. A coloured *stroke* on a theme-default body reads on both themes, and so does a coloured *body* whose text follows rule 2.
 4. **Translucent fills** (`rgba(…, 0.03)` Zone/Layer tints) intentionally show the canvas through them, so they stay theme-adaptive and are *not* auto-contrasted — leave their labels on the theme default.
 5. **Every hardcoded colour must clear 3:1 against BOTH canvas backgrounds.** See below - this is the rule that makes point 3's "reads on any background" checkable instead of a hope.
@@ -490,6 +491,27 @@ Colours that are **not** on the canvas (modal chrome, export-only text fills) ar
 
 **Two hexes in this spec are PROTOCOL tokens, not colour choices, and you must use them exactly as written:** the Flow fault red `#EA001E` and the Flow Go To blue `#0B5CAB`. A flow connector stores no type field, so the loader reads its **stroke** to decide what kind of connector it is. Substitute a palette colour and you do not recolour a Go To - you stop it being one (no dotted line, no destination label). The Go To blue is under the floor on the dark canvas (2.60:1) and is a known exception; use it anyway.
 
+
+### Theme colour variables (one JSON for both themes)
+
+Any `fill` or `stroke` (and a marker's) can name one of these instead of a hex: the canvas paints it in the active theme, and an export (PNG, SVG, `render-diagram`) writes the value of the theme it renders in. So one file serves both themes; do not ship a second, dark-mode JSON for colour.
+
+| Variable | Light | Dark | Use |
+|---|---|---|---|
+| `var(--bg-canvas)` | `#FAFAFA` | `#1A1A1A` | the canvas itself: a background that hides a line under text |
+| `var(--node-bg)` | `#FFFFFF` | `#242526` | a card's body |
+| `var(--node-border)` | `#DADDE1` | `#3A3B3C` | a card's border |
+| `var(--node-text)` | `#1C1E21` | `#F5F6F7` | text on a card |
+| `var(--node-subtitle)` | `rgba(0, 0, 0, 0.45)` | `rgba(255, 255, 255, 0.5)` | a card's description |
+| `var(--text-primary)` | `#1C1E21` | `#F5F6F7` | text on the canvas (labels, titles) |
+| `var(--text-secondary)` | `#606770` | `#B0B3B8` | quieter text on the canvas |
+| `var(--text-muted)` | `#65707B` | `#9CA3AF` | the quietest text that still reads |
+| `var(--container-bg)` | `#F5F6F7` | `rgba(255, 255, 255, 0.04)` | a container's body |
+| `var(--container-border)` | `#DADDE1` | `#3A3B3C` | a container's border |
+
+Only these names are part of the spec; other `--` variables in the app are not, and can change. A hex fill that is dark on both themes (`#333333` is 1.4:1 on the dark canvas) has no variable that adds an edge on dark only: give it the palette's neutral edge, `stroke: "#74797F"` (3.96:1 on the dark canvas, 4.21:1 on the light one), or pick a palette colour for the fill. Not `var(--node-border)`: on dark it is `#3A3B3C`, 1.55:1 against the canvas. An `sf.Image` does not follow the theme: a logo that needs a light and a dark version needs two files.
+
+**Text on a line.** Words that belong to one connector (a timing, a condition) go in its own label (`labels`): the label sits on the line over a canvas-coloured background, follows it when cards move, and stays exactly where you put it when it has a small non-zero `offset` (layout rule 10). For free text across a line that is not one link's label, use a `df.Pill` (v1.30.0): it draws above every connector in its own layer, and lines run straight under it, so `"body": { "fill": "var(--bg-canvas)", "stroke": "none" }` and `"label": { "fill": "var(--text-primary)" }` make it read as words that interrupt the line, in both themes. Before 1.30.0 the router bent a line around a Pill. For text longer than a Pill's one line, an `sf.TextLabel` with `"hitArea": { "fill": "var(--bg-canvas)" }` and a `z` above the connectors (`3100` or more) does the same, but the first drag in the app puts a TextLabel back in its own layer, under every line.
 
 > ⚠️ The auto-contrast safety net covers `sf.SimpleNode` label/subtitle. For richer shapes (Container header, DataObject), prefer theme defaults or pair a coloured bar with `"#FFFFFF"` text.
 
@@ -549,6 +571,7 @@ Basic rounded-rect component node with optional icon and subtitle. The most comm
 
 **Tips:**
 - For text-only nodes (no icon): set `icon/href` to `""` — the label auto-centers.
+- The loader lays out every node's label (v1.30.0): it starts after the icon (`x: 52`) on a node with an icon, at the left edge (`x: 12`) on a node with a description and no icon, and is centred only on a plain text node. The `x` and `textAnchor` you write are replaced, so there is no need to set them.
 - For nodes with a description/subtitle: set `subtitle/text` to your text and `subtitle/visibility` to `"visible"`. Increase height to ~80-90 to accommodate.
 
 **Setting an icon (brand logos + Salesforce indicators).** External generators **can** add real icons — you do **not** need to embed the full SVG. Set `icon/href` to a compact data-URI that *names* an icon by ID; on load the app resolves it to the real artwork (via `refreshAllIconHrefs`, which runs during `migrateNodes`). Pattern:
@@ -567,7 +590,7 @@ Leave `icon/href` as `""` for a text-only node. A node whose `body/fill` is a br
 
 #### Icon ID reference
 
-`ICON_ID` is either a **custom brand logo** (`custom-*`) or an **SLDS** ([Lightning Design System](https://www.lightningdesignsystem.com/icons/)) icon name (underscored). The table below is the **complete** set for the architecture stencil's logo-bearing categories — every token is verified against the shipped registry. Each token shows its stencil concept; where one icon serves several concepts the aliases are in parentheses.
+`ICON_ID` is either a **custom brand logo** (`custom-*`) or an **SLDS** ([Lightning Design System](https://www.lightningdesignsystem.com/icons/)) icon name (underscored). The table below is the **complete** set for the architecture stencil's logo-bearing categories, plus the People and orgs row — every token is verified against the shipped registry (`spec-icons.spec.js` resolves each one in the app). Each token shows its stencil concept; where one icon serves several concepts the aliases are in parentheses.
 
 | Stencil category | `ICON_ID` tokens (→ concept) |
 |---|---|
@@ -577,6 +600,8 @@ Leave `icon/href` as `""` for a text-only node. A node whose `body/fill` is a br
 | **Integrations & APIs** | `data_streams` (REST / SOAP / Bulk / Streaming API) · `data_mapping` (GraphQL) · `topic2` (Pub/Sub) · `record_update` (Change Data Capture) · `event` (Platform Events) · `broadcast` (Event Relay) · `connected_apps` (Private Connect) · `database` (SFTP) |
 | **Activation Channels** | `email` · `sms` (SMS / LINE) · `whatsapp` · `page` (Website) · `live_chat` (Chat) · `social` (Social Media Ads) · `push` (Mobile Push) · `notification` (Web Push) · `voice_call` (Voice / IVR) · `store` (Point of Sale) · `agent_astro` (Agent) |
 | **Other common SLDS** | `data_lake_objects` (Data Lake) · `segments` (Personalization) · `einstein` · `campaign` · `advertising` · `macros` (Automation) · `desktop_and_phone` (Web App) · `phone_portrait` (Mobile) · `light_bulb` (Note) · `apex` · `integration` · `record` |
+| **People and orgs** (SLDS, not in the stencil's categories) | `user` (a person: user, admin, customer) · `people` (a team or a group) · `avatar` · `employee` · `contact` · `salesforce1` (a Salesforce org as a system) · `company` (a company or partner) |
+| **Settings, forms and products** (SLDS, not in the stencil's categories; v1.30.0) | `settings` (configuration, setup) · `form` (a form, a web-to-lead page) · `product` (one product) · `products` (a catalogue) |
 | **Agentforce** (the agent map) | `agent_astro` (Agent) · `topic` (Topic) · `topic2` (Asset-library topic) · `actions_and_buttons` (Standard action) · `flow` (Flow) · `apex` (Apex class) · `prompt_builder` (Prompt template) · `knowledge` (Retriever) · `data_streams` (External service, API, MCP tool) · `slack` (Slack action) |
 | **Data Model / Data Mapping headers** (`sf.DataObject` `headerIcon/href`) | `individual` (Individual / Unified Individual) · `contact` (CRM Contact/Lead) · `email` · `sms` (Phone / SMS) · `push` (Mobile App / Contact Point App) · `phone_portrait` (Device) · `apps` (Software Application) · `record_consent` (Consent / Subscription Consent / Preference Centre) · `broadcast` (Communication Subscription) · `topic2` (Channel Type) · `record` (Status / Purpose / Legal Basis lookups) · `address` (Contact Point Address) · `account` (Account / Account junctions) · `data_lake_objects` (DLO) · `data_mapping` (Data Stream / Unified Link) |
 | **Flow elements** (`df.Flow*` - AUTO-applied, do not set) | Each `df.Flow*` class bakes its own white SLDS glyph on load. Never set an icon on a flow card. |
@@ -706,6 +731,8 @@ In a `datamapping` diagram each Zone is a mapping **layer**: a generic one (no `
 ### sf.TextLabel
 
 Standalone text annotation with no background or border.
+
+The text fills the box: `label.textAnchor` (`start`, `middle`, `end`) aligns it across, and `label.textVerticalAnchor` (`top`, `middle`, `bottom`; v1.30.0) aligns it down. `x` and `y` are not read. Labels side by side with different line counts line up at the top with `"textVerticalAnchor": "top"` and the same box height.
 
 **Default size:** `200 x 32`
 
@@ -1479,6 +1506,7 @@ The date-ruler backbone: a header row of period columns (days / weeks / months) 
 - `todayDate` — `"YYYY-MM-DD"` (optional). Draws a full-height dashed **today line** at that date's column (omit / blank = no line). Data-first: the line's x is derived from the date.
 - `weekStartDay` — `0`–`6` (0 = Sunday … 6 = Saturday), the first day of the week — controls where the **week** view splits its columns. Default `1` (Monday). The View menu's "Week Starts:" control cycles the three practical conventions: Monday (ISO 8601), Sunday (Americas), Saturday (MENA).
 - `weekendStartDay` — `6` (Saturday → Sat–Sun weekend) or `5` (Friday → Fri–Sat weekend). The first day of the 2-day weekend block shaded as non-working columns in the **day** view. Default `6` (Saturday). Cycled from the View menu's "Weekend Starts:" control.
+- `relativeAxis` — `true`/`false` (v1.30.0). **A plan counted from its start, with no calendar** (a warm-up, an onboarding, "Day 1-3: up to 500 a day"): `true` labels the columns **Day 1..n** (day view, with Week 1, 2 above), **Week 1..n** (week view, each with its days, "Days 1-7", above) or **Month 1..n** (month view) instead of dates, and every date shown as text (milestone and Day Marker captions, the drag chip, the side panel, the Table view) becomes a day number. `startDate` is **Day 1**: pick any date and date every bar from it (Day N = `startDate` + N - 1 days; a bar covering Days 1-3 is `startDate` to `startDate` + 3, as its `endDate` is the day after its last day). In week view the columns start on `startDate`'s own weekday, whatever `weekStartDay` says, so Day 1 is the first column; in month view Day 1 is the 1st of `startDate`'s month, so start on a 1st. No effect in hour view. Default `false`; the timeline panel's **Axis** switch sets it. For such a plan also turn progress off (`showProgress: false` on the timeline and its bars), so no "0%" is drawn.
 - `showWeekNumber` — `true`/`false`. When `true`, **week**-view columns are labelled `"W23"` (week number, counted relative to `weekStartDay`) instead of the week-start date (`"3 Apr"`). Default `false`. Toggled from the View menu's "Week Numbers".
 - `showProjectSummary` — `true`/`false`. When `true`, a read-only **Project Summary** lane is drawn at the top of the timeline (between the date header and the first row): a single overview row condensing every group summary bar (in its group colour), milestone (diamond), and day marker (triangle) for the timeline. Adds one lane-height to the header, so the task rows shift down. Default `false`. Toggled from the View menu's "Project Summary Row" (gantt only).
 - `groups` — optional array of `{ id, label, color, order }` phase headers. A `sf.GanttTask` joins one via its `groupId`; the group header takes a panel row above its bars. Omit for a flat (ungrouped) plan.
@@ -1624,6 +1652,8 @@ For same-index ports on different lanes to sit at the same canvas Y (so messages
 
 The port Y formula is `lifelineStart + ((i + 1) / (portCount + 1)) * lifelineSpan` in canvas coordinates, so aligning those three values gives pixel-perfect parallel connectors at every index.
 
+**Uneven rows on an actor and participants, with every lifeline ending on one line.** A participant keeps `48` px under its last port for the bottom label, even when `showBottomLabel` is `false`; an actor keeps none. With the alignment above, one `lifelinePortRatios` array puts every port on the same rows, but the actor's lifeline then ends `48` px above the participants'. To end them together, make the actor `48` px taller (height `Sp + 140`, with `Sp` the participants' span, `height - 96`) and give it its own ratios: `r_actor = r * Sp / (Sp + 48)` for each participant ratio `r`. Its ports then land on the same rows (`92 + r_actor * (Sp + 48) = 92 + r * Sp`).
+
 The **Display → Auto Layout** action does this automatically: it picks the largest existing port count, the median lifeline start Y, and the largest lifeline span, then repositions/resizes every lane and rebuilds its ports with even spacing. If any lane has a different port count or custom `lifelinePortRatios` (and the diagram already has connectors), a confirmation modal lists those lanes so you can see which ones will have their ports regenerated before committing.
 
 **Ports are rebuilt on import.** The load pipeline calls `rebuildSeqParticipantPorts` / `rebuildSeqActorPorts` using each cell's stored `lifelinePortCount` (and `showLifeline` for actors), so LLM-generated JSON only needs to set `lifelinePortCount` — you don't need to serialize the `ports.items` array.
@@ -1637,6 +1667,7 @@ A UML participant — a bordered header with an accent bar plus a dashed vertica
 **Properties:**
 - `participantRole` — `"generic"`, `"salesforce"`, `"api"`, or `"external"`. Set it; the loader tints the accent bar (top and bottom) from the table below.
 - `lifelinePortCount` — how many connectable points appear on each side of the lifeline (default `5`).
+- `lifelinePortRatios` (optional) — custom row positions: `lifelinePortCount` numbers from 0 to 1, in order, each a fraction of the lifeline's port span (`48` px under the top of the element to `48` px above its foot), so the port at ratio `r` sits at `r * h + (1 - r) * 48 - r * 48`. An array of another length is ignored (even rows). Give every lane the same array, with the same lifeline start and span, so a message stays level. The loader builds the ports from it; omit `ports`.
 - `showBottomLabel` — boolean, default `true`. When `true`, `headerBottom`, `headerBottomAccent`, `labelBottom`, and `underlineBottom` are visible.
 
 Only the **accent bar** is tinted by the role colour; the header border, underline and lifeline use the theme-aware default stroke so participants look consistent across roles.
@@ -1674,6 +1705,7 @@ Stick-figure actor with an optional dashed lifeline.
 **Properties:**
 - `showLifeline` — boolean, default `false`. When `true`, the dashed lifeline and its ports appear; an actor shorter than 120 is grown to `100 x 340` on load, but size it to the lifeline you need. When `false`, the actor renders as a compact stick-figure + label block.
 - `lifelinePortCount` — how many connectable points appear on the lifeline when it is shown (default `5`).
+- `lifelinePortRatios` (optional) — custom row positions, as a Participant's, over the actor's lifeline (from `92` px under the top of the element to its foot).
 
 The stick figure uses the theme-aware `var(--node-text)` stroke by default — no role accent. A manual "Stroke" colour can still be applied via the properties panel if users want to tint an individual actor.
 
@@ -1789,6 +1821,8 @@ The message KIND is the target marker and the line style - there is no message-t
 ```
 
 For a dashed response, set top-level `lineStyle` on the link to `"6 4"` (the app renders the dashes as a bg-coloured overlay so the arrow marker stays solid on Safari). Replies also typically swap direction: `source.port: "seq-port-left-<i>"` → `target.port: "seq-port-right-<i>"`.
+
+**A label's `offset` is measured from the line's direction, so its sign flips with the arrow.** `offset` moves the label to one side of the path as drawn from source to target: on a message pointing right, `-10` puts the label 10 px above the line; on a message pointing left (a reply), `-10` puts it below. To keep every label above its line, use `-10` on rightward messages and `10` on leftward ones (the example under [Sequence Diagram](#sequence-diagram) does). A label dragged in the app saves its offset the same way, so this is what an app save contains too.
 
 **Legacy topLeft anchors still load.** Existing diagrams that use `anchor: { name: "topLeft", args: { dx, dy } }` will continue to render correctly, and the Auto Layout action compensates anchor `dy` values when it repositions lanes so those messages stay horizontal. New LLM-generated diagrams should prefer ports.
 
@@ -1989,7 +2023,7 @@ Individual DMO has no email or phone field - contact points are their own object
 
 ```json
 {
-  "version": 1, "appVersion": "1.29.2", "title": "Contact to Individual and Contact Point Email", "diagramType": "datamapping",
+  "version": 1, "appVersion": "1.30.0", "title": "Contact to Individual and Contact Point Email", "diagramType": "datamapping",
   "graph": { "cells": [
     {"id": "zone-src", "type": "sf.Zone", "position": {"x": 40, "y": 40}, "size": {"width": 356, "height": 212}, "z": 0, "layerStage": "source", "embeds": ["obj-src"], "attrs": {"body": {"fill": "rgba(29,115,201,0.05)", "stroke": "#1D73C9"}, "label": {"text": "Source", "fill": "#1D73C9"}}},
     {"id": "obj-src", "type": "sf.DataObject", "position": {"x": 88, "y": 88}, "size": {"width": 260, "height": 116}, "z": 2000, "parent": "zone-src", "objectName": "Salesforce Contact", "headerColor": "#1D73C9", "fields": [{"label": "Id", "apiName": "Id", "type": "ID", "keyType": "pk", "fid": "s_id", "required": true}, {"label": "Email", "apiName": "Email", "type": "Email", "keyType": null, "fid": "s_email"}, {"label": "First Name", "apiName": "FirstName", "type": "Text", "keyType": null, "fid": "s_fname"}]},
@@ -2023,7 +2057,7 @@ nothing.
 
 ```json
 {
-  "version": 1, "appVersion": "1.29.2", "title": "Customer lineage - Raw to Staging to Mart", "diagramType": "datamapping",
+  "version": 1, "appVersion": "1.30.0", "title": "Customer lineage - Raw to Staging to Mart", "diagramType": "datamapping",
   "graph": { "cells": [
     {"id": "zone-raw", "type": "sf.Zone", "position": {"x": 40, "y": 40}, "size": {"width": 356, "height": 234}, "z": 0, "embeds": ["raw-cust"], "attrs": {"body": {"fill": "rgba(29,115,201,0.05)", "stroke": "#1D73C9"}, "label": {"text": "Raw", "fill": "#1D73C9"}}},
     {"id": "raw-cust", "type": "sf.DataObject", "position": {"x": 88, "y": 88}, "size": {"width": 260, "height": 138}, "z": 2000, "parent": "zone-raw", "objectName": "raw.customers", "headerColor": "#1D73C9", "fields": [{"label": "customer_id", "apiName": "customer_id", "type": "int", "keyType": "pk", "fid": "r_id", "required": true}, {"label": "email", "apiName": "email", "type": "varchar(255)", "keyType": null, "fid": "r_email"}, {"label": "first_name", "apiName": "first_name", "type": "varchar(100)", "keyType": null, "fid": "r_first"}, {"label": "last_name", "apiName": "last_name", "type": "varchar(100)", "keyType": null, "fid": "r_last"}]},
@@ -2091,7 +2125,7 @@ their cadence on the line. *(Validated with `validate-diagram.mjs`; rendered in-
 ```json
 {
   "version": 1,
-  "appVersion": "1.29.2",
+  "appVersion": "1.30.0",
   "title": "Order-to-Cash System Landscape",
   "diagramType": "architecture",
   "graph": {
@@ -2124,7 +2158,7 @@ row), so the Table view reports it as a field-level `Many:1`.
 
 ```json
 {
-  "version": 1, "appVersion": "1.29.2", "title": "Account-Contact ERD", "diagramType": "datamodel",
+  "version": 1, "appVersion": "1.30.0", "title": "Account-Contact ERD", "diagramType": "datamodel",
   "graph": { "cells": [
     {"id": "obj-account", "type": "sf.DataObject", "position": {"x": 100, "y": 100}, "size": {"width": 480, "height": 160}, "z": 2000, "objectName": "Account", "headerColor": "#1D73C9", "fields": [{"label": "Id", "apiName": "Id", "type": "ID", "keyType": "pk", "fid": "a_id", "required": true}, {"label": "Name", "apiName": "Name", "type": "Text", "keyType": null, "fid": "a_name", "required": true, "length": 255}, {"label": "Industry", "apiName": "Industry", "type": "Picklist", "keyType": null, "fid": "a_industry", "required": false, "sampleValues": "Technology, Manufacturing"}, {"label": "Annual Revenue", "apiName": "AnnualRevenue", "type": "Currency", "keyType": null, "fid": "a_revenue", "required": false}, {"label": "Owner", "apiName": "OwnerId", "type": "Lookup", "keyType": "fk", "fid": "a_owner", "required": true}]},
     {"id": "obj-contact", "type": "sf.DataObject", "position": {"x": 720, "y": 100}, "size": {"width": 480, "height": 160}, "z": 2000, "objectName": "Contact", "headerColor": "#B652A7", "fields": [{"label": "Id", "apiName": "Id", "type": "ID", "keyType": "pk", "fid": "c_id", "required": true}, {"label": "Name", "apiName": "Name", "type": "Text", "keyType": null, "fid": "c_name", "required": true, "length": 255}, {"label": "Email", "apiName": "Email", "type": "Email", "keyType": null, "fid": "c_email", "required": false, "sampleValues": "jane@acme.com, sam@globalmedia.com"}, {"label": "Account", "apiName": "AccountId", "type": "Lookup", "keyType": "fk", "fid": "c_account", "required": false}, {"label": "Title", "apiName": "Title", "type": "Text", "keyType": null, "fid": "c_title", "required": false, "length": 128}]},
@@ -2145,7 +2179,7 @@ swaps port direction. *(Validated with `validate-diagram.mjs`; rendered in-app.)
 ```json
 {
   "version": 1,
-  "appVersion": "1.29.2",
+  "appVersion": "1.30.0",
   "title": "Account Lookup",
   "diagramType": "sequence",
   "graph": {
@@ -2157,7 +2191,7 @@ swaps port direction. *(Validated with `validate-diagram.mjs`; rendered in-app.)
       { "id": "act-api", "type": "sf.SequenceActivation", "position": { "x": 344, "y": 138 }, "size": { "width": 12, "height": 80 }, "z": 2200, "attrs": { "body": { "fill": "#D0D4D9", "stroke": "#8A9099", "strokeWidth": 1 } } },
       { "id": "msg-0", "type": "standard.Link", "z": 3000, "source": { "id": "cust", "port": "seq-port-right-1" }, "target": { "id": "part-sf", "port": "seq-port-left-1" }, "router": { "name": "normal" }, "connector": { "name": "normal" }, "attrs": { "line": { "stroke": "#5E6B7A", "strokeWidth": 2, "sourceMarker": { "type": "path", "d": "M 0 0 L -6 0", "fill": "none", "stroke": "#5E6B7A", "stroke-width": 2 }, "targetMarker": { "type": "path", "d": "M 0 -6 L -14 0 L 0 6 z" } } }, "labels": [ { "position": { "distance": 0.5, "offset": -10 }, "attrs": { "text": { "text": "1. lookup account", "fontSize": 11, "fill": "var(--text-primary)" } } } ] },
       { "id": "msg-1", "type": "standard.Link", "z": 3000, "source": { "id": "part-sf", "port": "seq-port-right-2" }, "target": { "id": "part-api", "port": "seq-port-left-2" }, "router": { "name": "normal" }, "connector": { "name": "normal" }, "attrs": { "line": { "stroke": "#5E6B7A", "strokeWidth": 2, "sourceMarker": { "type": "path", "d": "M 0 0 L -6 0", "fill": "none", "stroke": "#5E6B7A", "stroke-width": 2 }, "targetMarker": { "type": "path", "d": "M 0 -6 L -14 0 L 0 6 z" } } }, "labels": [ { "position": { "distance": 0.5, "offset": -10 }, "attrs": { "text": { "text": "2. getAccount(id)", "fontSize": 11, "fill": "var(--text-primary)" } } } ] },
-      { "id": "msg-2", "type": "standard.Link", "z": 3000, "source": { "id": "part-api", "port": "seq-port-left-3" }, "target": { "id": "part-sf", "port": "seq-port-right-3" }, "router": { "name": "normal" }, "connector": { "name": "normal" }, "lineStyle": "6 4", "attrs": { "line": { "stroke": "#5E6B7A", "strokeWidth": 2, "sourceMarker": { "type": "path", "d": "M 0 0 L -6 0", "fill": "none", "stroke": "#5E6B7A", "stroke-width": 2, "stroke-dasharray": "none" }, "targetMarker": { "type": "path", "d": "M 0 -6 L -14 0 L 0 6 z", "stroke-dasharray": "none" } } }, "labels": [ { "position": { "distance": 0.5, "offset": -10 }, "attrs": { "text": { "text": "3. Account{...}", "fontSize": 11, "fill": "var(--text-primary)" } } } ] }
+      { "id": "msg-2", "type": "standard.Link", "z": 3000, "source": { "id": "part-api", "port": "seq-port-left-3" }, "target": { "id": "part-sf", "port": "seq-port-right-3" }, "router": { "name": "normal" }, "connector": { "name": "normal" }, "lineStyle": "6 4", "attrs": { "line": { "stroke": "#5E6B7A", "strokeWidth": 2, "sourceMarker": { "type": "path", "d": "M 0 0 L -6 0", "fill": "none", "stroke": "#5E6B7A", "stroke-width": 2, "stroke-dasharray": "none" }, "targetMarker": { "type": "path", "d": "M 0 -6 L -14 0 L 0 6 z", "stroke-dasharray": "none" } } }, "labels": [ { "position": { "distance": 0.5, "offset": 10 }, "attrs": { "text": { "text": "3. Account{...}", "fontSize": 11, "fill": "var(--text-primary)" } } } ] }
     ]
   }
 }
@@ -2175,7 +2209,7 @@ full-height today line; a `sf.GanttMarker` (`markerDate`) is a separate dated ma
 ```json
 {
   "version": 1,
-  "appVersion": "1.29.2",
+  "appVersion": "1.30.0",
   "title": "Implementation Plan",
   "diagramType": "gantt",
   "graph": {
@@ -2254,7 +2288,7 @@ fill/stroke; flows OMIT `targetMarker` (the loader adds the arrow). *(Validated 
 ```json
 {
   "version": 1,
-  "appVersion": "1.29.2",
+  "appVersion": "1.30.0",
   "title": "Access Request Process",
   "diagramType": "process",
   "graph": {
@@ -2297,7 +2331,7 @@ A **segment-triggered marketing flow**: a Data Cloud segment membership starts i
 ```json
 {
   "version": 1,
-  "appVersion": "1.29.2",
+  "appVersion": "1.30.0",
   "title": "Welcome Campaign (segment-triggered)",
   "diagramType": "flow",
   "graph": {
@@ -2346,7 +2380,7 @@ on **Load → Paste**. *(Validated with `validate-diagram.mjs`; rendered in-app.
 ```json
 {
   "version": 1,
-  "appVersion": "1.29.2",
+  "appVersion": "1.30.0",
   "title": "Project Phoenix - Delivery Teams",
   "diagramType": "org",
   "graph": {
@@ -2395,6 +2429,10 @@ on **Load → Paste**. *(Validated with `validate-diagram.mjs`; rendered in-app.
   `port-right` left-to-right) and enters each child on the facing side, even a child far to one side. They then draw
   one trunk and one bus. A hub whose near children take its bottom port and its far ones its side ports reads as
   links of different kinds. The app's Auto Layout draws fans this way since 1.26.8 (shapes in no frame).
+  **Links that look alike share a port's end too.** On `architecture` and `process`, links of the same look (line
+  style and marker) that end at one port merge into one trunk and one arrowhead, by design: a fan-in reads as one
+  bus. For two arrowheads, end the links on different ports or give them different looks. Do not end a link on a
+  portless `anchor` to keep it apart: its line stops about 12 px short of the shape.
 
 ### Layout rules: what a reader notices
 
@@ -2439,7 +2477,10 @@ The last four need you to look at a render.
    sits on a stretch shared with a differently labelled link to its own stretch. `architecture`, `process` and `org`
    get the same fix on open, and since 1.26.10 a label there also moves (up to 120 px along its own line) off another
    link's line or crossing, or away from touching another pill, when its line has such a spot. A label with a non-zero
-   `offset` (a number, as a drag writes, or `{x, y}`) is left there unless a card or a label is in the way. A `flow` diagram gets
+   `offset` (a number, as a drag writes, or `{x, y}`) is left there unless a card or a label is in the way; then it
+   moves along its line and keeps that offset (v1.30.0), and lands on the line only when no spot at its offset is clear. A `distance`
+   alone does not pin a label: to keep one exactly where you put it on a line another link also draws, give it a small
+   `offset` too (`1` keeps it on the line to the eye), or use free text (see [Text on a line](#theme-colour-variables-one-json-for-both-themes)). A `flow` diagram gets
    the collision fix on load; `datamodel` opens with labels exactly where you put them.
 11. **One row per level, however wide.** Put every child of a shape in one row (one column, left-to-right). Wrapping
    a long row into a second or third row reads as another level of hierarchy that is not there, and the links to the

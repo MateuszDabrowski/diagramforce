@@ -2,24 +2,24 @@
 // from canvas.js (Phase 4, Slice 4). migrateLinks/migrateNodes normalise legacy
 // marker + shape formats; updateSimpleNodeLayout re-centres SimpleNode content.
 // Reads the live graph/paper + refreshAllIconHrefs via the canvas context (cctx).
-import { cctx } from './context.js?v=1.29.2';
-import { flowLinkPorts } from '../persistence/flow-convert.js?v=1.29.2';
-import { getVisibleDataObjectFields } from '../shapes.js?v=1.29.2';
-import { applyMappingLinkStyle, drawsStateAsBand, applyStateBand, GANTT_DEP_STROKE } from './link-styles.js?v=1.29.2';
-import { nodeContrastText } from '../util.js?v=1.29.2';
-import { propAttrPlan } from '../persistence/diagram-schema.js?v=1.29.2';
-import { buildSeqActivationPorts } from '../shapes/ports.js?v=1.29.2';
-import { getIconDataUri } from '../icons.js?v=1.29.2';
-import { commentHeader, COMMENT_STYLE } from '../comments.js?v=1.29.2';
-import { SVG as COMPONENT_SVG, getStencilSvgDataUri } from '../components.js?v=1.29.2';
-import { resolveFlowLabelCollisions } from './flow-label-placement.js?v=1.29.2';
-import { isSharedBusDiagram } from './router.js?v=1.29.2';
-import { rerouteAllLinks } from './link-runtime.js?v=1.29.2';
-import { Z_PILL, Z_TIER_SPAN } from './z-tiers.js?v=1.29.2';
+import { cctx } from './context.js?v=1.30.0';
+import { flowLinkPorts } from '../persistence/flow-convert.js?v=1.30.0';
+import { getVisibleDataObjectFields } from '../shapes.js?v=1.30.0';
+import { applyMappingLinkStyle, drawsStateAsBand, applyStateBand, GANTT_DEP_STROKE } from './link-styles.js?v=1.30.0';
+import { nodeContrastText } from '../util.js?v=1.30.0';
+import { propAttrPlan } from '../persistence/diagram-schema.js?v=1.30.0';
+import { buildSeqActivationPorts, buildSeqActorPorts, buildSeqParticipantPorts, lifelinePortCountOf } from '../shapes/ports.js?v=1.30.0';
+import { getIconDataUri } from '../icons.js?v=1.30.0';
+import { commentHeader, COMMENT_STYLE } from '../comments.js?v=1.30.0';
+import { SVG as COMPONENT_SVG, getStencilSvgDataUri, contrastTextColor } from '../components.js?v=1.30.0';
+import { resolveFlowLabelCollisions } from './flow-label-placement.js?v=1.30.0';
+import { isSharedBusDiagram } from './router.js?v=1.30.0';
+import { rerouteAllLinks } from './link-runtime.js?v=1.30.0';
+import { Z_PILL, Z_TIER_SPAN } from './z-tiers.js?v=1.30.0';
 
 // Types whose connector labels are resolved collision-only on load (see the end of migrateNodes).
 const LOAD_LABEL_TYPES = new Set(['architecture', 'process', 'org']);
-import { ganttTimelineFor, applyGanttGeometry, applyGanttMilestoneGeometry, deriveGanttMilestoneDate, applyGanttMarkerGeometry, deriveGanttMarkerDate, applyGanttGroupGeometry, backfillGanttDates, backfillGanttOrders, layoutTimelineTasks, migrateGanttTimeline, healTimelineEndDate } from '../gantt-layout.js?v=1.29.2';
+import { ganttTimelineFor, applyGanttGeometry, applyGanttMilestoneGeometry, deriveGanttMilestoneDate, applyGanttMarkerGeometry, deriveGanttMarkerDate, applyGanttGroupGeometry, backfillGanttDates, backfillGanttOrders, layoutTimelineTasks, migrateGanttTimeline, healTimelineEndDate } from '../gantt-layout.js?v=1.30.0';
 
 // sf.Note default icon. A Note always shows a light-bulb UNLESS the user explicitly removed it (the persisted
 // `iconCleared` flag). #5D4037 is the note text colour.
@@ -401,20 +401,27 @@ export function updateSimpleNodeLayout(cell) {
   const hasIcon = !!cell.attr('icon/href');
   const hasDescription = !!(cell.attr('subtitle/text'));
 
+  // The title is left-aligned whenever the node has an icon or a description, and centred only on a plain text node
+  // (1.30.0; owner, 2026-12-07). With an icon it starts 8 px after it (x 52), so icon and title read as one header
+  // row; it used to centre in the space right of the icon, floating mid-card on a wide node while the description
+  // under it started at the left edge. A node with a description and no icon already started its title at x 12.
   if (hasDescription) {
-    // Icon+label centered in header row, description below spanning full width
+    // Icon + title in the header row, the description below across the full width
     if (hasIcon) {
       cell.attr({
         icon: { x: 12, y: 8, width: 32, height: 32 },
         label: {
-          x: 'calc(0.5*w + 20)', y: 24,
-          textAnchor: 'middle', textVerticalAnchor: 'middle',
+          x: 52, y: 24,
+          textAnchor: 'start', textVerticalAnchor: 'middle',
           textWrap: { width: 'calc(w - 64)', maxLineCount: 1, ellipsis: true },
         },
         subtitle: {
+          // The wrap budget ends 2 px above the card's foot (1.30.0; a handoff from the diagram sessions, 2026-12-08: gap
+          // 12). JointJS's textWrap reserves about 1.2 em a line while the lines draw 1 em apart, so the old 6 px margin
+          // made an 80 px card drop a second 14 px line it had room for. Two such lines draw within 32 px of y 42.
           x: 12, y: 42, visibility: 'visible',
           textAnchor: 'start', textVerticalAnchor: 'top',
-          textWrap: { width: 'calc(w - 24)', height: 'calc(h - 48)', ellipsis: true },
+          textWrap: { width: 'calc(w - 24)', height: 'calc(h - 44)', ellipsis: true },
         },
       });
     } else {
@@ -428,17 +435,17 @@ export function updateSimpleNodeLayout(cell) {
         subtitle: {
           x: 12, y: 32, visibility: 'visible',
           textAnchor: 'start', textVerticalAnchor: 'top',
-          textWrap: { width: 'calc(w - 24)', height: 'calc(h - 38)', ellipsis: true },
+          textWrap: { width: 'calc(w - 24)', height: 'calc(h - 34)', ellipsis: true },
         },
       });
     }
   } else if (hasIcon) {
-    // Icon left, text centered in remaining space, vertically aligned with icon center
+    // Icon left, the title starting after it, both centred vertically
     cell.attr({
       icon: { x: 12, y: 'calc(0.5*h - 16)', width: 32, height: 32 },
       label: {
-        x: 'calc(0.5*w + 20)', y: 'calc(0.5*h)',
-        textAnchor: 'middle', textVerticalAnchor: 'middle',
+        x: 52, y: 'calc(0.5*h)',
+        textAnchor: 'start', textVerticalAnchor: 'middle',
         textWrap: { width: 'calc(w - 64)', maxLineCount: 4, ellipsis: true },
       },
       subtitle: { visibility: 'hidden' },
@@ -463,6 +470,16 @@ export function updateSimpleNodeLayout(cell) {
 // validator reads too: it applies an authored prop to attrs still at their class default and leaves authored attrs
 // alone, so anything saved from the app - where the two always agree - is untouched. Idempotent; non-silent like
 // the heals above so the view repaints (the load guard records no history).
+/** True when a sequence lane's saved port list is exactly what its builder makes from the lane's count and ratios: the
+ *  same ids in the same order, groups and positions. The builders are deterministic `calc()` expressions, so an app
+ *  save always matches and the loader leaves it alone. */
+function lanePortsMatch(have, want) {
+  return Array.isArray(have) && have.length === want.length && want.every((p, i) => {
+    const h = have[i];
+    return !!h && h.id === p.id && h.group === p.group && h.args?.x === p.args.x && h.args?.y === p.args.y;
+  });
+}
+
 function applyAuthoredProps(el) {
   const type = el.get('type');
   const { patches } = propAttrPlan(type, (k) => el.get(k), (p) => el.attr(p));
@@ -498,6 +515,17 @@ function isThemeDefaultFill(c) {
 // Bake contrasting label/subtitle colours onto a SimpleNode whose body is an explicit solid
 // colour, for any text still on the theme default. No-op for theme-adaptive bodies (text keeps
 // adapting) and for explicitly-coloured text. Runs on load (migrateNodes); idempotent.
+/** A Container whose header (`accent/fill`) is an explicit light colour keeps the default WHITE title, which vanishes on
+ *  it (an authored or converted diagram, 1.30.0): the title turns dark, and the header icon follows it on the icon
+ *  repaint. Only the default white is touched; a title colour the author chose stays. */
+function applyContainerHeaderContrast(cell) {
+  if (cell.get('type') !== 'sf.Container') return;
+  const accent = String(cell.attr('accent/fill') || '');
+  const ink = String(cell.attr('headerLabel/fill') || '#FFFFFF');
+  if (!/^#[0-9a-f]{6}$/i.test(accent) || !/^#f{3}(f{3})?$/i.test(ink)) return;
+  if (contrastTextColor(accent) === '#1C1E21') cell.attr('headerLabel/fill', '#1C1E21');
+}
+
 function applyNodeTextContrast(cell) {
   if (cell.get('type') !== 'sf.SimpleNode') return;
   const contrast = nodeContrastText(cell.attr('body/fill'));
@@ -729,6 +757,7 @@ export function migrateNodes() {
       // AFTER migrateContainer (which writes headerLabel x:44 for legacy top-bar migration): flush an
       // icon-less container's title to x:12 so older saves stop reserving empty icon whitespace. Idempotent.
       updateContainerHeaderLayout(el);
+      applyContainerHeaderContrast(el);
     }
     // Migrate SequenceFragment: condition used to sit beside the title tab at
     // (x=72, y=14); it now sits below the tab at (x=8, y=34) on its own line.
@@ -762,13 +791,16 @@ export function migrateNodes() {
       el.attr('headerBottomAccent/visibility', v);
       el.attr('labelBottom/visibility', v);
       el.attr('underlineBottom/visibility', v);
-      // Rebuild ports so the symmetric [headerOffset, h - bottomOffset] port
-      // distribution (added alongside the bottom-label feature) applies to
-      // older participants that were saved with the old top-only spacing.
-      // Skip when the user customised port ratios so we don't trample edits.
-      if (!el.get('lifelinePortRatios')) {
-        const n = el.get('lifelinePortCount') || 5;
-        joint.shapes.sf.rebuildSeqParticipantPorts?.(el, n);
+      // Ports follow the lane's count and its custom row positions (`lifelinePortRatios`), rebuilt when the saved list
+      // is anything else (lanePortsMatch): an older participant saved with the top-only spacing gets the symmetric
+      // [headerOffset, h - bottomOffset] one. A lane WITH ratios used to skip this "so we don't trample edits", but
+      // the rebuild keeps the ratios, so all the skip did was keep the class's default ports for JSON that set ratios
+      // and shipped no port list: links to a higher index dangled and the arrows collapsed (a report from another
+      // session, 2026-12-07). An app save matches and is left as it is.
+      {
+        const n = lifelinePortCountOf(el.get('lifelinePortCount') || 5);
+        const ratios = el.get('lifelinePortRatios');
+        if (!lanePortsMatch(el.prop('ports/items'), buildSeqParticipantPorts(n, ratios))) joint.shapes.sf.rebuildSeqParticipantPorts?.(el, n, ratios);
       }
     }
     // SequenceActor: the shape defaults hide the lifeline + its hitbox and
@@ -785,25 +817,23 @@ export function migrateNodes() {
       // The panel's toggle also RESIZES a collapsed actor (the stick figure alone is 92 tall, so its lifeline would
       // have no length); an actor authored with `showLifeline: true` at the default size needs the same.
       if (el.size().height < 120) el.resize(el.size().width, 340);
-      // Only seed ports when none were saved — preserves link endpoints when
-      // the JSON already ships the port list.
-      const items = el.prop('ports/items');
-      if (!Array.isArray(items) || items.length === 0) {
-        const n = el.get('lifelinePortCount') || 5;
+      // Ports follow the count and ratios, as a participant's do: rebuilt when the saved list is anything else (none
+      // saved, or a list for another count). Port ids are index-based, so a rebuild keeps every link's endpoint.
+      {
+        const n = lifelinePortCountOf(el.get('lifelinePortCount') || 5);
         const ratios = el.get('lifelinePortRatios');
-        joint.shapes.sf.rebuildSeqActorPorts?.(el, n, ratios);
+        if (!lanePortsMatch(el.prop('ports/items'), buildSeqActorPorts(n, ratios))) joint.shapes.sf.rebuildSeqActorPorts?.(el, n, ratios);
       }
     }
     // SequenceActivation: `lifelinePortCount` is what the panel edits, but only Participant and Actor ports were
     // rebuilt on load - an activation authored with 4 kept the class's own count, and a link to `seq-port-left-3`
-    // dangled. Rebuild when the saved port list does not match the count (an app save always does, so it is
-    // untouched), keeping any custom ratios.
+    // dangled. Rebuild when the saved port list is not what the count and ratios build (an app save always is, so it
+    // is untouched). Comparing positions, not only the count (1.30.0): ratios at the class's own count kept the even
+    // default ports.
     if (el.get('type') === 'sf.SequenceActivation' && el.get('lifelinePortCount')) {
-      const n = el.get('lifelinePortCount');
+      const n = lifelinePortCountOf(el.get('lifelinePortCount'));
       const ratios = el.get('lifelinePortRatios');
-      const want = buildSeqActivationPorts(Math.max(1, n | 0), ratios).length;
-      const have = (el.prop('ports/items') || []).length;
-      if (have !== want) joint.shapes.sf.rebuildSeqActivationPorts?.(el, n, ratios);
+      if (!lanePortsMatch(el.prop('ports/items'), buildSeqActivationPorts(n, ratios))) joint.shapes.sf.rebuildSeqActivationPorts?.(el, n, ratios);
     }
     // Gantt rework: a task bar's x + width DERIVE from its start/end dates against its timeline. (Load guard
     // suppresses history + markDirty for all of this.)
