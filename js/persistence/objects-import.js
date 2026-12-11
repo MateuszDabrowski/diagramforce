@@ -9,15 +9,15 @@
 // Data Cloud DMOs take the same route (1.28.0): one GET of `/ssot/metadata?entityType=DataModelObject` returns every DMO
 // with its keys and relationships, so the dialog asks WHICH DMOs as well, and the rest is the same converter.
 import { objectsConverter, fieldRowsFromQuery, looksLikeFieldDefinitionJson, fieldDefinitionQuery, looksLikeDmoMetadataJson,
-  DMO_METADATA_PATH } from './objects-convert.js?v=1.30.0';
-import * as palette from './diagram-palette.js?v=1.30.0';
-import { semanticMetricList, buildMetricLineage } from './metric-lineage.js?v=1.30.0';
-import { normaliseCategory } from './mapping-convert.js?v=1.30.0';
-import { stripHttpPreamble } from './flow-xml.js?v=1.30.0';
-import { loadJSONText } from './json-pipeline.js?v=1.30.0';
-import { pctx } from './context.js?v=1.30.0';
-import { showToast, buildModal } from '../feedback.js?v=1.30.0';
-import { escHtml } from '../util.js?v=1.30.0';
+  DMO_METADATA_PATH } from './objects-convert.js?v=1.30.1';
+import * as palette from './diagram-palette.js?v=1.30.1';
+import { semanticMetricList, buildMetricLineage } from './metric-lineage.js?v=1.30.1';
+import { normaliseCategory } from './mapping-convert.js?v=1.30.1';
+import { stripHttpPreamble } from './flow-xml.js?v=1.30.1';
+import { loadJSONText } from './json-pipeline.js?v=1.30.1';
+import { pctx } from './context.js?v=1.30.1';
+import { showToast, buildModal } from '../feedback.js?v=1.30.1';
+import { escHtml } from '../util.js?v=1.30.1';
 
 const conv = objectsConverter({ ...palette, normaliseCategory });
 

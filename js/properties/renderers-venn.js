@@ -7,15 +7,15 @@
 //                highlight box). Ellipses; three sets can leave the centre open.
 // A set's own area shows its name in both. Every edit writes a NEW array or object, so the change event fires and
 // undo records it (history CONTENT_PROPS). Reads the panel DOM via prctx; never imports the facade.
-import { prctx } from './context.js?v=1.30.0';
-import * as history from '../history.js?v=1.30.0';
-import { buildModal, showToast } from '../feedback.js?v=1.30.0';
-import { readJoinQuery, readSetQuery, setLabel } from '../sql-join.js?v=1.30.0';
-import { finishStandardProps } from './render-core.js?v=1.30.0';
-import { addActionBtn, addColor, addNumber, addSegmented, addText, addTextarea, section, wireColorSwatchDrag } from './widgets.js?v=1.30.0';
-import { makeFieldCheckToggle } from './field-editor.js?v=1.30.0';
-import { JOINS, SET_LETTERS, MAX_SETS, regionKeys, layoutRegionKeys, regionName, setDisplayName, vennModeOf, vennShapeFor, vennLayout, joinStates, regionAt, VENN_DEFAULT_SETS, VENN_HIGHLIGHT } from '../venn-model.js?v=1.30.0';
-import { vennSets, vennTint } from '../shapes/venn.js?v=1.30.0';
+import { prctx } from './context.js?v=1.30.1';
+import * as history from '../history.js?v=1.30.1';
+import { buildModal, showToast } from '../feedback.js?v=1.30.1';
+import { readJoinQuery, readSetQuery, setLabel } from '../sql-join.js?v=1.30.1';
+import { finishStandardProps } from './render-core.js?v=1.30.1';
+import { addActionBtn, addColor, addNumber, addSegmented, addText, addTextarea, section, wireColorSwatchDrag } from './widgets.js?v=1.30.1';
+import { makeFieldCheckToggle } from './field-editor.js?v=1.30.1';
+import { JOINS, SET_LETTERS, MAX_SETS, regionKeys, layoutRegionKeys, regionName, setDisplayName, vennModeOf, vennShapeFor, vennLayout, joinStates, regionAt, VENN_DEFAULT_SETS, VENN_HIGHLIGHT } from '../venn-model.js?v=1.30.1';
+import { vennSets, vennTint } from '../shapes/venn.js?v=1.30.1';
 
 // The join pickers. The first table pair always has a join; a later one can wait ("Not joined"), which draws step
 // one of a three-table join (the result of the first join, whatever the third table holds).

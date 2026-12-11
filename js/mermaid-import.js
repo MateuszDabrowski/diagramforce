@@ -11,17 +11,17 @@
 // does NOT use the real mermaid grammar and will not handle every edge case.
 // It aims to cover the most common mermaid snippets produced by LLMs and docs.
 
-import { createElementFromComponent } from './components.js?v=1.30.0';
-import { ER_MARKER_D } from './er-markers.js?v=1.30.0';
-import { showError, showImportNotes, showToast } from './feedback.js?v=1.30.0';
-import { MAX_CELL_COUNT, SEQ_ROLE_ACCENT } from './persistence/diagram-schema.js?v=1.30.0';
+import { createElementFromComponent } from './components.js?v=1.30.1';
+import { ER_MARKER_D } from './er-markers.js?v=1.30.1';
+import { showError, showImportNotes, showToast } from './feedback.js?v=1.30.1';
+import { MAX_CELL_COUNT, SEQ_ROLE_ACCENT } from './persistence/diagram-schema.js?v=1.30.1';
 // Gantt geometry is DERIVED from dates - the importer emits data and these place every pixel, the same
 // functions the load migration uses. Nothing here computes a bar's x or width.
 import { applyGanttGeometry, applyGanttMilestoneGeometry, backfillGanttOrders, layoutTimelineTasks, orderToY }
-  from './gantt-layout.js?v=1.30.0';
-import { axisEndDate, localISODate } from './gantt-scale.js?v=1.30.0';
-import { noteError } from './diagnostics.js?v=1.30.0';
-import { portExitBlocked, obstacleBoxes } from './canvas/router.js?v=1.30.0';
+  from './gantt-layout.js?v=1.30.1';
+import { axisEndDate, localISODate } from './gantt-scale.js?v=1.30.1';
+import { noteError } from './diagnostics.js?v=1.30.1';
+import { portExitBlocked, obstacleBoxes } from './canvas/router.js?v=1.30.1';
 
 let modules = {};
 
@@ -582,24 +582,41 @@ function hierarchicalLayout(graph, _parsed, direction, groupOf = null) {
     return;
   }
 
+  // A node's extent across the flow (the lane it needs) and along it (the layer it needs). The lanes and layers
+  // grow to fit wider nodes (1.30.1): a hexagon Decision is sized to its question, and two 170 px hexagons in
+  // 160 px lanes overlapped by 10 px. Nodes within the nominal cell keep exactly the positions they had.
+  const extent = (cell) => {
+    const bb = cell.getBBox();
+    return { across: vertical ? (bb.width || cellW) : (bb.height || cellH), along: vertical ? (bb.height || cellH) : (bb.width || cellW) };
+  };
+  const alongAt = [];
+  let alongAcc = 0;
+  layers.forEach((layer, layerIdx) => {
+    alongAt[layerIdx] = alongAcc;
+    const deepest = Math.max(vertical ? cellH : cellW, ...layer.map((id) => byModelId.get(id)).filter(Boolean).map((c) => extent(c).along));
+    alongAcc += deepest + H_GAP;
+  });
+
   layers.forEach((layer, layerIdx) => {
     const count = layer.length;
+    // Center each layer around 0
+    const laneSpan = maxWidth * (cellW + V_GAP);
+    let laneStep = count > 0 ? laneSpan / (count + 1) : laneSpan / 2;
+    const widest = Math.max(0, ...layer.map((id) => byModelId.get(id)).filter(Boolean).map((c) => extent(c).across));
+    if (count > 1 && laneStep < widest + 40) laneStep = widest + 40;
     layer.forEach((id, i) => {
       const cell = byModelId.get(id);
       if (!cell) return;
       const bb = cell.getBBox();
       const w = bb.width || cellW;
       const h = bb.height || cellH;
-      // Center each layer around 0
-      const laneSpan = maxWidth * (cellW + V_GAP);
-      const laneStep = count > 0 ? laneSpan / (count + 1) : laneSpan / 2;
-      const offset = laneStep * (i + 1) - laneSpan / 2;
+      const offset = laneStep * (i - (count - 1) / 2);
       let x, y;
       if (vertical) {
         x = offset - w / 2;
-        y = layerIdx * (cellH + H_GAP);
+        y = alongAt[layerIdx];
       } else {
-        x = layerIdx * (cellW + H_GAP);
+        x = alongAt[layerIdx];
         y = offset - h / 2;
       }
       cell.position(x, y);
@@ -1453,8 +1470,11 @@ function flowComponent(label, shape, targetType) {
     case 'circle':
       return { type: 'sf.BpmnEvent', label, eventType: 'start' };
     case 'rhombus':
-    case 'hexagon':
       return { type: 'sf.BpmnGateway', label, gatewayType: 'exclusive' };
+    // A hexagon keeps its look (1.30.1): a Decision with its question inside, sized to it. It was a 48 px gateway
+    // with the question below, so `{{Is update every 15 minutes really too slow?}}` lost the shape its author chose.
+    case 'hexagon':
+      return { type: 'sf.FlowDecision', label, decisionShape: 'hexagon' };
     case 'subroutine':
       return { type: 'sf.BpmnSubprocess', label };
     case 'cylinder':

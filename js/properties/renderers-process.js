@@ -2,12 +2,12 @@
 // Subprocess/Loop/Pool/DataObjectProps) + the Flowchart renderFlowShapeProps (shared by every sf.Flow* shape).
 // Build via widgets + finishStandardProps (render-core), reading graph + the panel DOM refs via prctx; never imports
 // the facade. The showProperties() dispatch imports the eight back.
-import * as history from '../history.js?v=1.30.0';
-import { prctx } from './context.js?v=1.30.0';
-import { contrastTextColor } from '../components.js?v=1.30.0';
-import { BPMN_EVENT_STYLE, BPMN_GATEWAY_GLYPH } from '../persistence/diagram-schema.js?v=1.30.0';
-import { finishStandardProps } from './render-core.js?v=1.30.0';
-import { addColor, addNumber, addSelect, addText, section } from './widgets.js?v=1.30.0';
+import * as history from '../history.js?v=1.30.1';
+import { prctx } from './context.js?v=1.30.1';
+import { contrastTextColor } from '../components.js?v=1.30.1';
+import { BPMN_EVENT_STYLE, BPMN_GATEWAY_GLYPH, DECISION_SHAPES } from '../persistence/diagram-schema.js?v=1.30.1';
+import { finishStandardProps } from './render-core.js?v=1.30.1';
+import { addColor, addNumber, addSegmented, addSelect, addText, section } from './widgets.js?v=1.30.1';
 
 export function renderBpmnEventProps(cell) {
   // Content
@@ -170,6 +170,21 @@ export function renderFlowShapeProps(cell) {
     cell.attr('label/text', v);
     prctx.titleEl.textContent = v || '';
   });
+  // A Decision's outline (1.30.1): the diamond, or a hexagon that holds a long question in far less room. A switch
+  // refits the size to the text around the same centre, so the connectors stay where they were. One undo step.
+  if (type === 'sf.FlowDecision') {
+    const shape = cell.get('decisionShape') === 'hexagon' ? 'hexagon' : 'diamond';
+    addSegmented(content, 'Shape', shape, [{ value: 'diamond', label: 'Diamond' }, { value: 'hexagon', label: 'Hexagon' }], (v) => {
+      if (v === shape) return;
+      history.startBatch();
+      try {
+        cell.set('decisionShape', v);
+        cell.attr({ body: { d: DECISION_SHAPES[v].d }, label: { textWrap: { width: DECISION_SHAPES[v].wrap } } });
+        cell.fitToText?.();
+      } finally { history.endBatch(); }
+      prctx.refresh?.();
+    });
+  }
 
   // Appearance
   const appearance = section(prctx.bodyEl, 'Appearance');

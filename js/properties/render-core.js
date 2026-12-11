@@ -8,22 +8,22 @@
 // Reads graph/selection + the panel DOM refs (bodyEl/footerEl) via prctx; imports the convert/widgets/clipboard/
 // components/type-meta leaves; never imports the facade. The facade re-exports autoSizeCell + buildCellActions
 // (app.js namespace access) and the staying renderers import finishStandardProps + autoSizeCell back.
-import { kbd } from '../keyboard.js?v=1.30.0';
-import { prctx } from './context.js?v=1.30.0';
-import * as history from '../history.js?v=1.30.0';
-import { isComment, addComment, setResolved, detach as detachComment } from '../comments.js?v=1.30.0';
-import * as commentsList from '../comments-list.js?v=1.30.0';
-import { cctx } from '../canvas/context.js?v=1.30.0';   // leaf context object (no imports of its own) — safe here
-import { matchContainerHeights } from '../canvas/auto-layout.js?v=1.30.0';
-import { HALO_PARENT_TYPES } from '../canvas/embedding.js?v=1.30.0';   // the exact set fitParentToChildren wraps
-import { showToast } from '../feedback.js?v=1.30.0';
-import { cloneElementWithConnectors, copy as clipboardCopy, countConnectedConnectors, countConnectors } from '../clipboard.js?v=1.30.0';
-import { resizeDataObjectToFit } from '../components.js?v=1.30.0';
-import { saveCellAsShape } from '../templates.js?v=1.30.0';
-import { COLOR_SCHEMA } from './color-schema.js?v=1.30.0';
-import { convertFromIcon, convertToContainer, convertToIcon, convertToNode } from './convert.js?v=1.30.0';
-import { DEFAULT_SIZES } from './type-meta.js?v=1.30.0';
-import { addApplySizeBtn, addAutoSizeBtn, addCloneBtn, addConvertBtn, addDeleteBtn, addNumber, addNumberPair, addOrderButtons, addRotationField, bringToFront, cloneCellPlain, copyCellStyle, hasStyleClip, pasteCellStyle, section, sendToBack } from './widgets.js?v=1.30.0';
+import { kbd } from '../keyboard.js?v=1.30.1';
+import { prctx } from './context.js?v=1.30.1';
+import * as history from '../history.js?v=1.30.1';
+import { isComment, addComment, setResolved, detach as detachComment } from '../comments.js?v=1.30.1';
+import * as commentsList from '../comments-list.js?v=1.30.1';
+import { cctx } from '../canvas/context.js?v=1.30.1';   // leaf context object (no imports of its own) — safe here
+import { matchContainerHeights } from '../canvas/auto-layout.js?v=1.30.1';
+import { HALO_PARENT_TYPES } from '../canvas/embedding.js?v=1.30.1';   // the exact set fitParentToChildren wraps
+import { showToast } from '../feedback.js?v=1.30.1';
+import { cloneElementWithConnectors, copy as clipboardCopy, countConnectedConnectors, countConnectors } from '../clipboard.js?v=1.30.1';
+import { resizeDataObjectToFit } from '../components.js?v=1.30.1';
+import { saveCellAsShape } from '../templates.js?v=1.30.1';
+import { COLOR_SCHEMA } from './color-schema.js?v=1.30.1';
+import { convertFromIcon, convertToContainer, convertToIcon, convertToNode } from './convert.js?v=1.30.1';
+import { DEFAULT_SIZES } from './type-meta.js?v=1.30.1';
+import { addApplySizeBtn, addAutoSizeBtn, addCloneBtn, addConvertBtn, addDeleteBtn, addNumber, addNumberPair, addOrderButtons, addRotationField, bringToFront, cloneCellPlain, copyCellStyle, hasStyleClip, pasteCellStyle, section, sendToBack } from './widgets.js?v=1.30.1';
 
 /** Auto-size one element to its sensible default: DataObjects fit their field rows; everything else resets to
  *  DEFAULT_SIZES for its type. The single source of truth shared by the properties-pane "Auto Size" button and
@@ -68,6 +68,10 @@ function fitCell(cell) {
     cell._fitWidth();
     return;
   }
+  // A process Decision fits its text (1.30.1), diamond or hexagon: the 120 x 80 default cut a long question to an
+  // ellipsis, and a hexagon at the default height wasted the room it exists to save. Same centre, so a column of
+  // decisions stays straight.
+  if (type === 'sf.FlowDecision' && typeof cell.fitToText === 'function') { cell.fitToText(); return; }
   // V8 reconcile: fold in the smart per-type auto-sizes the property PANEL used to do on its own, so the
   // right-click "Auto size" (and multi-select Auto Size) reach the same result as the panel button.
   //  · Icon SimpleNode → a 64×64 square with the icon inset.

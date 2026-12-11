@@ -122,6 +122,8 @@ const CONTENT_PROPS = [
   '_savedLabel', '_savedSubtitle', 'iconCleared',
   // A Gantt timeline's relative axis (1.30.0): Day / Week / Month 1..n instead of dates, set in the timeline panel.
   'relativeAxis',
+  // A process Decision's outline (1.30.1): diamond or hexagon, set in its panel.
+  'decisionShape',
   // Container/Zone/BPMN grouper: a user-pinned SIZE — set by a resize-handle drag, cleared by Auto size.
   // Opts the frame out of the embedding content-hug so a deliberately tall lane survives a child drag.
   'manualSize',

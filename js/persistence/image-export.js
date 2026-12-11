@@ -5,11 +5,11 @@
 // download/date helpers come from the persistence runtime context, wired in
 // persistence.init().
 
-import { GIFEncoder, quantize, applyPalette } from '../../assets/vendor/gifenc.esm.js?v=1.30.0';
-import { showToast, showError } from '../feedback.js?v=1.30.0';
-import { sanitizeFilenamePart } from '../util.js?v=1.30.0';
-import { pctx } from './context.js?v=1.30.0';
-import { flushLineStyleOverlays } from '../canvas/line-style.js?v=1.30.0';
+import { GIFEncoder, quantize, applyPalette } from '../../assets/vendor/gifenc.esm.js?v=1.30.1';
+import { showToast, showError } from '../feedback.js?v=1.30.1';
+import { sanitizeFilenamePart } from '../util.js?v=1.30.1';
+import { pctx } from './context.js?v=1.30.1';
+import { flushLineStyleOverlays } from '../canvas/line-style.js?v=1.30.1';
 
 /** The canvas SVG to export, with every dashed and dotted line's overlay drawn first (they are drawn on the next frame,
  *  which a background tab never reaches: line-style.js flushLineStyleOverlays). */

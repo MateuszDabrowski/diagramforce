@@ -1,8 +1,9 @@
 // Process-diagram shapes (BPMN family + Flowchart shapes + Annotation) (CLEANUP S3). registerBpmnFlow() is called by shapes.js register(); it defines the block's
 // JointJS shapes/views. Reads the shared leaves (ports/markdown-fo/fields/context) + app modules; never the facade.
 
-import { ensureMarkdownFO } from './markdown-fo.js?v=1.30.0';
-import { portGroups, portItems } from './ports.js?v=1.30.0';
+import { ensureMarkdownFO } from './markdown-fo.js?v=1.30.1';
+import { portGroups, portItems } from './ports.js?v=1.30.1';
+import { DECISION_SHAPES } from '../persistence/diagram-schema.js?v=1.30.1';
 
 export function registerBpmnFlow() {
   // --- BpmnEvent ---
@@ -418,15 +419,17 @@ export function registerBpmnFlow() {
   );
 
   // --- FlowDecision ---
-  // Diamond decision (yes/no)
+  // Diamond decision (yes/no), or a hexagon for a long question (`decisionShape`, 1.30.1). The outline and the text
+  // width come from DECISION_SHAPES (diagram-schema.js), which the panel, the stencil and the loader share.
   joint.dia.Element.define(
     'sf.FlowDecision',
     {
       size: { width: 120, height: 80 },
       z: 2000,
+      decisionShape: 'diamond', // diamond | hexagon
       attrs: {
         body: {
-          d: 'M calc(0.5 * w) 0 L calc(w) calc(0.5 * h) L calc(0.5 * w) calc(h) L 0 calc(0.5 * h) Z',
+          d: DECISION_SHAPES.diamond.d,
           fill: '#FFFFFF',
           stroke: '#222222',
           strokeWidth: 1.5,
@@ -440,7 +443,7 @@ export function registerBpmnFlow() {
           fontFamily: 'system-ui, -apple-system, sans-serif',
           fill: '#222222',
           text: 'Decision',
-          textWrap: { width: 'calc(0.6 * w - 8)', maxLineCount: 3, ellipsis: true },
+          textWrap: { width: DECISION_SHAPES.diamond.wrap, maxLineCount: 3, ellipsis: true },
         },
       },
       ports: { groups: portGroups, items: portItems },
@@ -450,6 +453,48 @@ export function registerBpmnFlow() {
         { tagName: 'path', selector: 'body' },
         { tagName: 'text', selector: 'label' },
       ],
+      /** Size the outline to its text, keeping its centre so straight connectors stay straight. The text wraps at
+       *  up to 200 px, as Mermaid wraps a node, wider only if the lines would pass maxLineCount. A hexagon is the
+       *  text plus its two tips (a quarter of the height each) and 8 px clear of each; a diamond grows until the
+       *  text's box fits inside it. Lines are counted with joint.util.breakText, the wrapper textWrap itself uses,
+       *  so the rendered label breaks where this counted. Returns the new size. */
+      fitToText() {
+        const text = String(this.attr('label/text') ?? '');
+        const fs = Number(this.attr('label/fontSize')) || 11;
+        const fw = this.attr('label/fontWeight') || 'normal';
+        const ff = this.attr('label/fontFamily') || 'system-ui, -apple-system, sans-serif';
+        const maxLines = Number(this.attr('label/textWrap/maxLineCount')) || 3;
+        const ctx = (registerBpmnFlow._measure ||= document.createElement('canvas').getContext('2d'));
+        ctx.font = `${fw} ${fs}px ${ff}`;
+        const natural = Math.max(1, ...text.split('\n').map((l) => ctx.measureText(l).width));
+        const styles = { 'font-size': fs, 'font-weight': fw, 'font-family': ff };
+        const lines = (w) => (text ? joint.util.breakText(text, { width: w }, styles).split('\n').length : 1);
+        let tw = Math.min(Math.ceil(natural), 200);
+        while (lines(tw) > maxLines && tw < 480) tw += 40;
+        // Balance the lines: the narrowest width that keeps the same line count. Greedy wrapping at 200 px left
+        // "Is update every 15 minutes really too" over a lone "slow?", where Mermaid draws two even lines.
+        const count = lines(tw);
+        if (count > 1) {
+          let lo = Math.ceil(tw / count), hi = tw;
+          while (hi - lo > 2) { const mid = (lo + hi) >> 1; if (lines(mid) > count) lo = mid; else hi = mid; }
+          tw = hi;
+        }
+        const textH = count * fs;
+        let w, h;
+        if (this.get('decisionShape') === 'hexagon') {
+          h = Math.max(48, Math.ceil(textH + 28));
+          w = Math.max(120, Math.ceil(tw + h / 2 + 18));
+        } else {
+          // The wrap is 0.6 w - 8, and a text box of tw x textH fits a w x h diamond when tw / w + textH / h <= 1.
+          w = Math.max(120, Math.ceil((tw + 8) / 0.6) + 2);
+          h = Math.max(80, Math.ceil(textH / (1 - tw / w)) + 8);
+        }
+        const { x, y } = this.position();
+        const { width: ow, height: oh } = this.size();
+        this.resize(w, h);
+        this.position(Math.round(x + (ow - w) / 2), Math.round(y + (oh - h) / 2));
+        return { width: w, height: h };
+      },
     }
   );
 

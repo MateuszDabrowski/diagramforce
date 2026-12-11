@@ -1,16 +1,16 @@
 // Pre-built Salesforce architecture components
 // Each component is a config object describing a diagram element
 
-import { getIconDataUri } from './icons.js?v=1.30.0';
-import { getVisibleDataObjectFields } from './shapes.js?v=1.30.0';
-import { orderToY } from './gantt-layout.js?v=1.30.0';
-import { axisEndDate, periodDate, addDaysISO, localISODate } from './gantt-scale.js?v=1.30.0';
-import { sanitizeCssColor, prefersLightInk } from './util.js?v=1.30.0';
-import { SEQ_ROLE_ACCENT, BPMN_EVENT_STYLE, BPMN_GATEWAY_GLYPH } from './persistence/diagram-schema.js?v=1.30.0';
+import { getIconDataUri } from './icons.js?v=1.30.1';
+import { getVisibleDataObjectFields } from './shapes.js?v=1.30.1';
+import { orderToY } from './gantt-layout.js?v=1.30.1';
+import { axisEndDate, periodDate, addDaysISO, localISODate } from './gantt-scale.js?v=1.30.1';
+import { sanitizeCssColor, prefersLightInk } from './util.js?v=1.30.1';
+import { SEQ_ROLE_ACCENT, BPMN_EVENT_STYLE, BPMN_GATEWAY_GLYPH, DECISION_SHAPES } from './persistence/diagram-schema.js?v=1.30.1';
 // S9: the shared stencil kit (SVG glyph map + node/container builders + GENERIC_SHAPES) that every
 // *_CATEGORIES array below is built from, extracted to ./components/stencil-kit.js.
-import { node, SVG, GENERIC_SHAPES } from './components/stencil-kit.js?v=1.30.0';
-import { FLOW_ELEMENTS } from './shapes/flow.js?v=1.30.0';
+import { node, SVG, GENERIC_SHAPES } from './components/stencil-kit.js?v=1.30.1';
+import { FLOW_ELEMENTS } from './shapes/flow.js?v=1.30.1';
 export { SVG };   // re-export for properties.js / tabs.js / properties/renderers-core.js
 
 /** Convert inline stencilSvg markup to a data URI for use as a canvas icon.
@@ -980,11 +980,19 @@ export function createElementFromComponent(component, position = { x: 100, y: 10
         attrs: { label: { text: label || 'Process' } },
       });
 
-    case 'sf.FlowDecision':
-      return new joint.shapes.sf.FlowDecision({
+    case 'sf.FlowDecision': {
+      // A hexagon (1.30.1; Mermaid's `{{ }}` imports as one) takes its outline and text width from DECISION_SHAPES
+      // and fits its text, as the panel's Shape switch does.
+      const hex = component.decisionShape === 'hexagon';
+      const cell = new joint.shapes.sf.FlowDecision({
         position,
-        attrs: { label: { text: label || 'Decision' } },
+        ...(hex ? { decisionShape: 'hexagon' } : {}),
+        attrs: { ...(hex ? { body: { d: DECISION_SHAPES.hexagon.d } } : {}),
+          label: { text: label || 'Decision', ...(hex ? { textWrap: { width: DECISION_SHAPES.hexagon.wrap } } : {}) } },
       });
+      if (hex) cell.fitToText();
+      return cell;
+    }
 
     case 'sf.FlowTerminator':
       return new joint.shapes.sf.FlowTerminator({

@@ -2,24 +2,24 @@
 // from canvas.js (Phase 4, Slice 4). migrateLinks/migrateNodes normalise legacy
 // marker + shape formats; updateSimpleNodeLayout re-centres SimpleNode content.
 // Reads the live graph/paper + refreshAllIconHrefs via the canvas context (cctx).
-import { cctx } from './context.js?v=1.30.0';
-import { flowLinkPorts } from '../persistence/flow-convert.js?v=1.30.0';
-import { getVisibleDataObjectFields } from '../shapes.js?v=1.30.0';
-import { applyMappingLinkStyle, drawsStateAsBand, applyStateBand, GANTT_DEP_STROKE } from './link-styles.js?v=1.30.0';
-import { nodeContrastText } from '../util.js?v=1.30.0';
-import { propAttrPlan } from '../persistence/diagram-schema.js?v=1.30.0';
-import { buildSeqActivationPorts, buildSeqActorPorts, buildSeqParticipantPorts, lifelinePortCountOf } from '../shapes/ports.js?v=1.30.0';
-import { getIconDataUri } from '../icons.js?v=1.30.0';
-import { commentHeader, COMMENT_STYLE } from '../comments.js?v=1.30.0';
-import { SVG as COMPONENT_SVG, getStencilSvgDataUri, contrastTextColor } from '../components.js?v=1.30.0';
-import { resolveFlowLabelCollisions } from './flow-label-placement.js?v=1.30.0';
-import { isSharedBusDiagram } from './router.js?v=1.30.0';
-import { rerouteAllLinks } from './link-runtime.js?v=1.30.0';
-import { Z_PILL, Z_TIER_SPAN } from './z-tiers.js?v=1.30.0';
+import { cctx } from './context.js?v=1.30.1';
+import { flowLinkPorts } from '../persistence/flow-convert.js?v=1.30.1';
+import { getVisibleDataObjectFields } from '../shapes.js?v=1.30.1';
+import { applyMappingLinkStyle, drawsStateAsBand, applyStateBand, GANTT_DEP_STROKE } from './link-styles.js?v=1.30.1';
+import { nodeContrastText } from '../util.js?v=1.30.1';
+import { propAttrPlan } from '../persistence/diagram-schema.js?v=1.30.1';
+import { buildSeqActivationPorts, buildSeqActorPorts, buildSeqParticipantPorts, lifelinePortCountOf } from '../shapes/ports.js?v=1.30.1';
+import { getIconDataUri } from '../icons.js?v=1.30.1';
+import { commentHeader, COMMENT_STYLE } from '../comments.js?v=1.30.1';
+import { SVG as COMPONENT_SVG, getStencilSvgDataUri, contrastTextColor } from '../components.js?v=1.30.1';
+import { resolveFlowLabelCollisions } from './flow-label-placement.js?v=1.30.1';
+import { isSharedBusDiagram } from './router.js?v=1.30.1';
+import { rerouteAllLinks } from './link-runtime.js?v=1.30.1';
+import { Z_PILL, Z_TIER_SPAN } from './z-tiers.js?v=1.30.1';
 
 // Types whose connector labels are resolved collision-only on load (see the end of migrateNodes).
 const LOAD_LABEL_TYPES = new Set(['architecture', 'process', 'org']);
-import { ganttTimelineFor, applyGanttGeometry, applyGanttMilestoneGeometry, deriveGanttMilestoneDate, applyGanttMarkerGeometry, deriveGanttMarkerDate, applyGanttGroupGeometry, backfillGanttDates, backfillGanttOrders, layoutTimelineTasks, migrateGanttTimeline, healTimelineEndDate } from '../gantt-layout.js?v=1.30.0';
+import { ganttTimelineFor, applyGanttGeometry, applyGanttMilestoneGeometry, deriveGanttMilestoneDate, applyGanttMarkerGeometry, deriveGanttMarkerDate, applyGanttGroupGeometry, backfillGanttDates, backfillGanttOrders, layoutTimelineTasks, migrateGanttTimeline, healTimelineEndDate } from '../gantt-layout.js?v=1.30.1';
 
 // sf.Note default icon. A Note always shows a light-bulb UNLESS the user explicitly removed it (the persisted
 // `iconCleared` flag). #5D4037 is the note text colour.
@@ -416,12 +416,15 @@ export function updateSimpleNodeLayout(cell) {
           textWrap: { width: 'calc(w - 64)', maxLineCount: 1, ellipsis: true },
         },
         subtitle: {
-          // The wrap budget ends 2 px above the card's foot (1.30.0; a handoff from the diagram sessions, 2026-12-08: gap
-          // 12). JointJS's textWrap reserves about 1.2 em a line while the lines draw 1 em apart, so the old 6 px margin
-          // made an 80 px card drop a second 14 px line it had room for. Two such lines draw within 32 px of y 42.
-          x: 12, y: 42, visibility: 'visible',
+          // The wrap budget runs to the card's foot (1.30.0; a handoff from the diagram sessions, 2026-12-08: gap 12).
+          // JointJS's textWrap reserves about 1.2 em a line while the lines draw 1 em apart, so a 6 px margin made an
+          // 80 px card drop a second 14 px line it had room for. The description starts 4 px lower than it did (1.30.1;
+          // owner, 2026-12-11: "quite tight now"): it touched the icon's foot (0 px) and sat 7 px under the title. +4
+          // is the most that keeps both lines on an 80 px card; +6 cut the second to an ellipsis. Measured: 4 px under
+          // the icon, 11 under the title, the two lines 6 px clear of the foot.
+          x: 12, y: 46, visibility: 'visible',
           textAnchor: 'start', textVerticalAnchor: 'top',
-          textWrap: { width: 'calc(w - 24)', height: 'calc(h - 44)', ellipsis: true },
+          textWrap: { width: 'calc(w - 24)', height: 'calc(h - 46)', ellipsis: true },
         },
       });
     } else {
@@ -433,9 +436,10 @@ export function updateSimpleNodeLayout(cell) {
           textWrap: { width: 'calc(w - 24)', maxLineCount: 1, ellipsis: true },
         },
         subtitle: {
-          x: 12, y: 32, visibility: 'visible',
+          // 4 px lower than it was (1.30.1), as with an icon: 9 px under the title instead of 5.
+          x: 12, y: 36, visibility: 'visible',
           textAnchor: 'start', textVerticalAnchor: 'top',
-          textWrap: { width: 'calc(w - 24)', height: 'calc(h - 34)', ellipsis: true },
+          textWrap: { width: 'calc(w - 24)', height: 'calc(h - 36)', ellipsis: true },
         },
       });
     }

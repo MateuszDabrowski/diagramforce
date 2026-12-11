@@ -24,6 +24,17 @@ export const BRACKET_PATHS = table({
   left: 'M 0 0 Q 12 0 12 calc(0.25 * h) L 12 calc(0.45 * h) Q 12 calc(0.5 * h) 16 calc(0.5 * h) Q 12 calc(0.5 * h) 12 calc(0.55 * h) L 12 calc(0.75 * h) Q 12 calc(h) 0 calc(h)',
 });
 export const BRACKET_LABEL_X = table({ right: 0, left: 18 });
+// A process Decision's outline (1.30.1; owner, 2026-12-11, "option 3"): the diamond, or Mermaid's hexagon (`{{ }}`)
+// for a long question. A diamond holds text only in its middle - a two-line question at 16 px needed 320 x 120 - and
+// a hexagon holds it in about 248 x 64. Its tips are a quarter of its height, as Mermaid draws them; JointJS 4 reads
+// a calc() nested in a calc(), so the path follows any resize. The text runs between the tips, 8 px clear of each.
+export const DECISION_SHAPES = table({
+  diamond: { d: 'M calc(0.5 * w) 0 L calc(w) calc(0.5 * h) L calc(0.5 * w) calc(h) L 0 calc(0.5 * h) Z', wrap: 'calc(0.6 * w - 8)' },
+  hexagon: {
+    d: 'M 0 calc(0.5 * h) L calc(0.25 * h) 0 L calc(w - calc(0.25 * h)) 0 L calc(w) calc(0.5 * h) L calc(w - calc(0.25 * h)) calc(h) L calc(0.25 * h) calc(h) Z',
+    wrap: 'calc(w - calc(0.5 * h + 16))',
+  },
+});
 // `external` was #F6B355 (1.75:1 on the light canvas); the palette's amber clears 3:1 on both.
 // `external` is the brand amber #F6B355 (owner call 2026-10-08): the role colour fills only the participant's ACCENT
 // BAR, a shape, and shapes keep the brand amber; the Mermaid import already used it, so the stencil now matches.
@@ -63,6 +74,14 @@ export const PROP_ATTR_RULES = table({
     { prop: 'bracketSide', dflt: 'right', values: Object.keys(BRACKET_PATHS),
       want: (v) => ({ 'bracket/d': BRACKET_PATHS[v], 'label/x': BRACKET_LABEL_X[v] }),
       untouched: { 'bracket/d': [BRACKET_PATHS.right], 'label/x': [0] } },
+  ],
+  // Two rules for one prop: the outline and the text width each apply on their own, so an authored wrap width (the
+  // site's decisions carry `calc(0.62 * w)`) keeps the text where the author put it but cannot stop the hexagon.
+  'sf.FlowDecision': [
+    { prop: 'decisionShape', dflt: 'diamond', values: Object.keys(DECISION_SHAPES),
+      want: (v) => ({ 'body/d': DECISION_SHAPES[v].d }), untouched: { 'body/d': [DECISION_SHAPES.diamond.d] } },
+    { prop: 'decisionShape', dflt: 'diamond', values: Object.keys(DECISION_SHAPES),
+      want: (v) => ({ 'label/textWrap/width': DECISION_SHAPES[v].wrap }), untouched: { 'label/textWrap/width': [DECISION_SHAPES.diamond.wrap] } },
   ],
   'sf.SequenceParticipant': [
     { prop: 'participantRole', dflt: 'generic', values: Object.keys(SEQ_ROLE_ACCENT),
@@ -107,7 +126,11 @@ export function propAttrPlan(type, get, getAttr) {
   for (const r of PROP_ATTR_RULES[type] || []) {
     const v = get(r.prop);
     if (v === undefined || v === null || (!r.always && v === r.dflt)) continue;
-    if (r.values && !r.values.includes(v)) { unknown.push({ prop: r.prop, value: v, values: r.values }); continue; }
+    if (r.values && !r.values.includes(v)) {
+      // Once per prop: a prop with two rules (sf.FlowDecision) would otherwise be reported twice.
+      if (!unknown.some((u) => u.prop === r.prop)) unknown.push({ prop: r.prop, value: v, values: r.values });
+      continue;
+    }
     const want = r.want(v, get);
     if (!want) continue;
     const mine = {}, clash = [];
@@ -603,15 +626,14 @@ export function validateDiagram(diagram) {
   // so a prop and an authored attr that DISAGREE render the attr and ignore the prop - the author meant one of them.
   for (const c of cells) {
     if (!c || typeof c.type !== 'string') continue;
-    const plan = propAttrPlan(c.type, (k) => c[k], (path) => {
-      const [a, b] = path.split('/');
-      return c.attrs?.[a]?.[b];
-    });
+    // Every level of the path: a Decision's `label/textWrap/width` is three deep, and reading two returned the
+    // textWrap object, which never equals a width.
+    const plan = propAttrPlan(c.type, (k) => c[k], (path) => path.split('/').reduce((o, k) => o?.[k], c.attrs));
     for (const u of plan.unknown) {
       warnings.push(`${c.type} "${c.id ?? '?'}" has \`${u.prop}\` "${u.value}", which is not one of ${u.values.join(' / ')} - nothing renders from it.`);
     }
     for (const k of plan.conflicts) {
-      const said = k.clash.map((x) => `attrs.${x.path.replace('/', '.')} is ${JSON.stringify(x.cur)} (the prop means ${JSON.stringify(x.value)})`).join('; ');
+      const said = k.clash.map((x) => `attrs.${x.path.replaceAll('/', '.')} is ${JSON.stringify(x.cur)} (the prop means ${JSON.stringify(x.value)})`).join('; ');
       warnings.push(`${c.type} "${c.id ?? '?'}" has \`${k.prop}\` "${k.value}" but ${said} - the attrs render and the prop is ignored. Make them agree, or drop the attrs and let the loader apply the prop.`);
     }
   }

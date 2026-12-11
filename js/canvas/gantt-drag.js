@@ -11,8 +11,8 @@
 // and embedding's auto-fit reacts to the resulting change events — so the drop must settle first.
 // Reads cctx.graph/paper; imports the pure Gantt geometry helpers from gantt-layout.js.
 
-import { isRelativeAxis, relativeDay, relativeEndDay } from '../gantt-scale.js?v=1.30.0';
-import { deriveGanttDates, deriveGanttMove, deriveGanttMilestoneDate, deriveGanttMarkerDate, resequenceGanttOrders, ganttTimelineFor, snapGanttX, snapGanttRowCentreY, ganttDropTarget, growTimelineToFitDates, ganttAxisOf } from '../gantt-layout.js?v=1.30.0';
+import { isRelativeAxis, relativeDay, relativeEndDay } from '../gantt-scale.js?v=1.30.1';
+import { deriveGanttDates, deriveGanttMove, deriveGanttMilestoneDate, deriveGanttMarkerDate, resequenceGanttOrders, ganttTimelineFor, snapGanttX, snapGanttRowCentreY, ganttDropTarget, growTimelineToFitDates, ganttAxisOf } from '../gantt-layout.js?v=1.30.1';
 
 export function registerGanttDrag(cctx) {
   const { graph, paper } = cctx;

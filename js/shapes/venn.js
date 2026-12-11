@@ -19,8 +19,8 @@
 //             overlap's text in the overlap.
 // Clip and mask ids carry the view id and a geometry key, so a resize mints new ids: Safari caches an SVG resource by
 // id (gotchas-rendering 1.2 / 1.3), and a changed clip under an old id could keep its old shape.
-import { vennLayout, regionKeys, regionAnchors, regionAt, vennModeOf, SET_LETTERS, MAX_SETS, VENN_MARKS, VENN_DEFAULT_SETS, VENN_HIGHLIGHT, MIN_LABEL_SCALE, CAPTION_FONT, captionRuns } from '../venn-model.js?v=1.30.0';
-import { nodeContrastText } from '../util.js?v=1.30.0';
+import { vennLayout, regionKeys, regionAnchors, regionAt, vennModeOf, SET_LETTERS, MAX_SETS, VENN_MARKS, VENN_DEFAULT_SETS, VENN_HIGHLIGHT, MIN_LABEL_SCALE, CAPTION_FONT, captionRuns } from '../venn-model.js?v=1.30.1';
+import { nodeContrastText } from '../util.js?v=1.30.1';
 
 const NS = 'http://www.w3.org/2000/svg';
 const LABEL_PAD = 4;           // px a label keeps from its area's edge
