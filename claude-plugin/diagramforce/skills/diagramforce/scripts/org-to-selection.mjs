@@ -15,7 +15,7 @@
 //   (Not EntityDefinitionId: for a custom object that is its 01I id, not its name. An older CSV with only that
 //   column still reads, keyed by the id, and stderr says so.)
 //   Data Cloud DMOs (JSON), the simplest route (1.28.0): ONE GET returns every DMO with its keys and relationships,
-//   and --only picks the DMOs to draw (186 DMOs, 780 KB on the demo org):
+//   and --only picks the DMOs to draw (186 DMOs, 780 KB on a demo org):
 //     sf api request rest "/services/data/v64.0/ssot/metadata?entityType=DataModelObject" -o <org> > dmos.json
 //     node scripts/org-to-selection.mjs dmos.json --only ssot__Individual__dlm,ssot__ContactPointEmail__dlm
 //   A Data 360 semantic model (1.30.0): one GET returns the model's objects with their dimensions and measures, its

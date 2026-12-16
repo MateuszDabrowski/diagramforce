@@ -163,7 +163,7 @@ if (isMain) {
   const orgAlias = val('--org');
   if (orgAlias) {
     // EVERY data space, not just the default. `/ssot/metadata` answers for one space at a time, and a mapping into
-    // a second space's DMOs (`bu2_Individual__dlm` in BU_2 on the demo org) drew uncategorised, untyped and
+    // a second space's DMOs (`bu2_Individual__dlm` in BU_2 on a demo org) drew uncategorised, untyped and
     // unrelated: 5 of 10 DMO cards on a Contact_Home canvas (found verifying the skill, 1.25.3). The param is
     // `dataspace` with the space's NAME - `dataSpace` is ignored and the prefix (`bu2`) matches nothing.
     let spaces = [null];

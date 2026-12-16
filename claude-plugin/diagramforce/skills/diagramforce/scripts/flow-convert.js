@@ -750,7 +750,7 @@ const waitRows = (el) => rows(el.waitEvents, (ev) => ({
 // Every key below is a string read from REAL org metadata, never inferred from a label. Guessing one would
 // silently MISLABEL real elements, which is worse than the generic card. Until 2026-10-06 four shapes stayed
 // unmapped for that reason, and three keys here were guesses that never matched a real flow
-// (createCampaignMember, REMOVE_FROM_FLOW, GENERATE_AI_AGENT_RESPONSE). A Winter '27 capture flow on demo org
+// (createCampaignMember, REMOVE_FROM_FLOW, GENERATE_AI_AGENT_RESPONSE). A Winter '27 capture flow on a demo org
 // supplied the real strings: the marketing actions below, einsteinDecidePath and determineCrmRecordForIndv. Send to
 // a Flow is told apart by its `subflows` elementSubtype instead (see SUBFLOW_SUBTYPE).
 const ACTION_CLASS = Object.assign(Object.create(null), {
@@ -986,7 +986,7 @@ function resourceRows(md, choiceIdx) {
 const ITERATION_ORDER = Object.assign(Object.create(null), { Asc: 'First item to last item', Desc: 'Last item to first item' });
 const WAIT_SUBTYPE = Object.assign(Object.create(null), { WaitDuration: 'df.FlowWait', WaitUntilDate: 'df.FlowWaitUntilDate', WaitUntilTime: 'df.FlowWaitUntilDate', WaitUntilEvent: 'df.FlowWaitUntilEvent' });
 // Element variants Flow Builder lists as their own palette entries but saves into a shared collection, told apart
-// only by `elementSubtype`. Read from Winter '27 capture flows on demo org (2026-10-06). A wait with NO subtype
+// only by `elementSubtype`. Read from Winter '27 capture flows on a demo org (2026-10-06). A wait with NO subtype
 // is the original Wait (Pause) element, which Flow Builder now calls "Wait for Conditions": every subtype-less
 // wait in that org's 378 flows waits on conditions. An UNKNOWN subtype falls back to the base card and names
 // itself in the warnings, the collectionProcessors rule.

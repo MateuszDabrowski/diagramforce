@@ -488,7 +488,11 @@
         "parent": "tl",
         "attrs": {
           "label": {
-            "text": "Usable 09:00"
+            "text": "Usable 09:00",
+            "x": "calc(w + 6)",
+            "y": "calc(0.5 * h)",
+            "textAnchor": "start",
+            "textVerticalAnchor": "middle"
           }
         }
       },
@@ -867,23 +871,14 @@
           }
         },
         "id": "path-1",
-        "z": 3000,
-        "router": {
-          "name": "normal"
-        },
-        "connector": {
-          "name": "straight"
-        },
+        "z": 1900,
         "attrs": {
           "line": {
-            "stroke": "var(--brand-amber-line)",
-            "targetMarker": {
-              "fill": "var(--brand-amber-line)",
-              "stroke": "none"
-            },
             "strokeDasharray": "6 4"
           }
-        }
+        },
+        "linkKind": "ganttDep",
+        "depType": "FS"
       },
       {
         "type": "standard.Link",
@@ -932,23 +927,14 @@
           }
         },
         "id": "path-2",
-        "z": 3001,
-        "router": {
-          "name": "normal"
-        },
-        "connector": {
-          "name": "straight"
-        },
+        "z": 1900,
         "attrs": {
           "line": {
-            "stroke": "var(--brand-amber-line)",
-            "targetMarker": {
-              "fill": "var(--brand-amber-line)",
-              "stroke": "none"
-            },
             "strokeDasharray": "6 4"
           }
-        }
+        },
+        "linkKind": "ganttDep",
+        "depType": "FS"
       },
       {
         "type": "standard.Link",
@@ -997,23 +983,14 @@
           }
         },
         "id": "path-3",
-        "z": 3002,
-        "router": {
-          "name": "normal"
-        },
-        "connector": {
-          "name": "straight"
-        },
+        "z": 1900,
         "attrs": {
           "line": {
-            "stroke": "var(--brand-amber-line)",
-            "targetMarker": {
-              "fill": "var(--brand-amber-line)",
-              "stroke": "none"
-            },
             "strokeDasharray": "6 4"
           }
-        }
+        },
+        "linkKind": "ganttDep",
+        "depType": "FS"
       },
       {
         "type": "standard.Link",
@@ -1062,23 +1039,14 @@
           }
         },
         "id": "path-4",
-        "z": 3003,
-        "router": {
-          "name": "normal"
-        },
-        "connector": {
-          "name": "straight"
-        },
+        "z": 1900,
         "attrs": {
           "line": {
-            "stroke": "var(--brand-amber-line)",
-            "targetMarker": {
-              "fill": "var(--brand-amber-line)",
-              "stroke": "none"
-            },
             "strokeDasharray": "6 4"
           }
-        }
+        },
+        "linkKind": "ganttDep",
+        "depType": "FS"
       },
       {
         "type": "standard.Link",
@@ -1127,23 +1095,14 @@
           }
         },
         "id": "path-5",
-        "z": 3004,
-        "router": {
-          "name": "normal"
-        },
-        "connector": {
-          "name": "straight"
-        },
+        "z": 1900,
         "attrs": {
           "line": {
-            "stroke": "var(--brand-amber-line)",
-            "targetMarker": {
-              "fill": "var(--brand-amber-line)",
-              "stroke": "none"
-            },
             "strokeDasharray": "6 4"
           }
-        }
+        },
+        "linkKind": "ganttDep",
+        "depType": "FS"
       }
     ]
   },

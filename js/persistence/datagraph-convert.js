@@ -78,7 +78,7 @@ function fromDefinition(doc) {
       apiName: f.sourceFieldName || f.name,
       label: f.sourceFieldLabel || humaniseDmo(f.sourceFieldName || f.name),
       type: f.dataType || 'Text',
-      // `isKeyColumn` is the object's OWN key, not a join key: on the demo org's three graphs it sits on exactly
+      // `isKeyColumn` is the object's OWN key, not a join key: on a demo org's three graphs it sits on exactly
       // one field of each of the 17 objects (`ssot__Id__c`, or `SourceRecordId__c` on a unified link), and
       // `isDGRootKeyField` was set on none. Read as fk before 1.25.3, so every card showed its own Id as FK and
       // no card showed a PK. The fk is the JOIN field, marked below from `path[]`.
@@ -324,7 +324,7 @@ export function buildDataGraphDiagram(parsed, { appVersion = '1.22.0', title = n
       // data graph actually has.
       // Placed in the empty row gap ABOVE the child card, starting at its left edge - not at the path's midpoint.
       // Siblings share one trunk 32px left of their cards, so the midpoint landed on the trunk and the label
-      // (200-280px of text in a 140px column gap) covered the child's first rows (demo org ProfileRT, found
+      // (200-280px of text in a 140px column gap) covered the child's first rows (a demo org ProfileRT, found
       // verifying the skill, 1.25.3). The app re-centres label text on load (migrateLinks), so the x offset is
       // half the estimated width (~6px a character at 10px semibold) and the label's left end meets the card.
       ...(join?.parent && join?.child

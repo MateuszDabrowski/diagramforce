@@ -5,7 +5,7 @@
 // IMPORT-FREE, like every converter shared with the plugin: the app rewrites each of its imports with a `?v=` cache key.
 //
 // The source is ONE GET, `/services/data/v64.0/ssot/data-transforms/<name>`. Its `definitions[0]` is the transform in
-// the STL format CRM Analytics recipes also use, and it carries two layers (measured on the demo org, 2026-11-30):
+// the STL format CRM Analytics recipes also use, and it carries two layers (measured on a demo org, 2026-11-30):
 //   nodes  - the executable steps: `action` (load, filter, formula, appendV2, join, aggregate, update, outputD360...),
 //            `sources` (the node ids feeding it) and `parameters`;
 //   ui     - the CANVAS: one entry per card the user sees, with its label, type (LOAD_DATASET, FILTER, TRANSFORM,

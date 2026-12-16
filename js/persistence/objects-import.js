@@ -4,20 +4,20 @@
 // The conversion is objects-convert.js, the same file the Claude plugin's CLI runs, so the app and the plugin draw the
 // same ERD from the same query. What is this module's own: the one question the plugin leaves to Claude - WHICH
 // fields - asked once, as three choices with their field counts (owner, 2026-11-29). `Account` alone returns 240
-// fields on the demo org, so drawing everything unasked would make the first import the worst one.
+// fields on a demo org, so drawing everything unasked would make the first import the worst one.
 //
 // Data Cloud DMOs take the same route (1.28.0): one GET of `/ssot/metadata?entityType=DataModelObject` returns every DMO
 // with its keys and relationships, so the dialog asks WHICH DMOs as well, and the rest is the same converter.
 import { objectsConverter, fieldRowsFromQuery, looksLikeFieldDefinitionJson, fieldDefinitionQuery, looksLikeDmoMetadataJson,
-  DMO_METADATA_PATH } from './objects-convert.js?v=1.30.1';
-import * as palette from './diagram-palette.js?v=1.30.1';
-import { semanticMetricList, buildMetricLineage } from './metric-lineage.js?v=1.30.1';
-import { normaliseCategory } from './mapping-convert.js?v=1.30.1';
-import { stripHttpPreamble } from './flow-xml.js?v=1.30.1';
-import { loadJSONText } from './json-pipeline.js?v=1.30.1';
-import { pctx } from './context.js?v=1.30.1';
-import { showToast, buildModal } from '../feedback.js?v=1.30.1';
-import { escHtml } from '../util.js?v=1.30.1';
+  DMO_METADATA_PATH } from './objects-convert.js?v=1.30.2';
+import * as palette from './diagram-palette.js?v=1.30.2';
+import { semanticMetricList, buildMetricLineage } from './metric-lineage.js?v=1.30.2';
+import { normaliseCategory } from './mapping-convert.js?v=1.30.2';
+import { stripHttpPreamble } from './flow-xml.js?v=1.30.2';
+import { loadJSONText } from './json-pipeline.js?v=1.30.2';
+import { pctx } from './context.js?v=1.30.2';
+import { showToast, buildModal } from '../feedback.js?v=1.30.2';
+import { escHtml } from '../util.js?v=1.30.2';
 
 const conv = objectsConverter({ ...palette, normaliseCategory });
 
@@ -254,7 +254,7 @@ function describeDmos(text) {
       if (a !== b && links.has(a) && links.has(b)) { links.get(a).add(b); links.get(b).add(a); }
     }
     // A semantic model's joins are counted as the model defines them: a join on two columns draws two lines (180 of
-    // the 238 in the demo org's Marketing Intelligence model), and "418 joins" would overstate it.
+    // the 238 in a demo org's Marketing Intelligence model), and "418 joins" would overstate it.
     if (semantic) relationships = doc.semanticRelationships.filter((r) => r && r.isEnabled !== false).length;
     return { source: semantic ? 'semantic' : 'dmo', doc, dmos, links, objects: dmos.length, fields: dmos.reduce((n, d) => n + d.fields, 0), relationships,
       ...(semantic ? { model: doc.label || doc.apiName || 'Semantic model', views: dmos.filter((d) => d.category === 'Logical views').length } : {}) };

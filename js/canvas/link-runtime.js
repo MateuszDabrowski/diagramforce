@@ -7,9 +7,9 @@
 // getMappingMode, scheduleCrossingBumpRecompute) via cctx; imports the style
 // constant/helpers from link-styles.js. Uses the `joint` GLOBAL (never an import).
 
-import { cctx } from './context.js?v=1.30.1';
-import { MAPPING_LINK_COLOR, GANTT_DEP_STROKE, isObjectRelationshipsVisible, setObjectRelationshipsVisible, syncFrequencyLabel } from './link-styles.js?v=1.30.1';
-import { beginRoutePass, endRoutePass, separateForeignRuns, endChangeMovesOthers, forgetSeparation, isSharedBusDiagram, routeStats } from './router.js?v=1.30.1';
+import { cctx } from './context.js?v=1.30.2';
+import { MAPPING_LINK_COLOR, GANTT_DEP_STROKE, isObjectRelationshipsVisible, setObjectRelationshipsVisible, syncFrequencyLabel } from './link-styles.js?v=1.30.2';
+import { beginRoutePass, endRoutePass, separateForeignRuns, endChangeMovesOthers, forgetSeparation, isSharedBusDiagram, routeStats } from './router.js?v=1.30.2';
 
 // Set by the cascade (scheduleReroute), cleared by every pass: when Auto Layout or Re-face has already routed
 // synchronously, the queued frame's pass would repaint the same routes, so it is skipped.
@@ -179,6 +179,8 @@ export function registerLinkRuntime(cctx) {
   // Shared-bus types run it with grouping off too (the owner's call, 2026-10-15): the bus and the separation of
   // different-looking links do not depend on the flag, and both need the pass. Without it, a load separated the lines
   // and the next edit did not, so a diagram drew differently after a reload.
+  // Gantt too (1.30.2): a dependency shares its siblings' trunk and keeps off the bars it passes (gantt-dep-route.js), so
+  // moving any bar can change another bar's line, and its View menu does not even show the flag.
   let _rerouteScheduled = false;
   let _gesture = false, _separationDeferred = false;   // see the pointer-gesture block below
   // What the queued pass must cover: the elements moved since the last pass, or every link once anything else changed
@@ -187,7 +189,7 @@ export function registerLinkRuntime(cctx) {
   let _allLinks = false;
   function scheduleReroute(movedId) {
     if (cctx.isLoadingJSON) return;
-    if (!cctx.isConnectorGroupingEnabled?.() && !isSharedBusDiagram()) return;
+    if (!cctx.isConnectorGroupingEnabled?.() && !isSharedBusDiagram() && cctx.getDiagramType?.() !== 'gantt') return;
     _rerouteDirty = true;
     if (movedId) _movedIds.add(movedId); else _allLinks = true;
     // The queued pass starts plain and separates again. Until it runs, the last pass's avoid sets only cost time: every

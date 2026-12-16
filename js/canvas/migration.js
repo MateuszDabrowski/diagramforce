@@ -2,24 +2,24 @@
 // from canvas.js (Phase 4, Slice 4). migrateLinks/migrateNodes normalise legacy
 // marker + shape formats; updateSimpleNodeLayout re-centres SimpleNode content.
 // Reads the live graph/paper + refreshAllIconHrefs via the canvas context (cctx).
-import { cctx } from './context.js?v=1.30.1';
-import { flowLinkPorts } from '../persistence/flow-convert.js?v=1.30.1';
-import { getVisibleDataObjectFields } from '../shapes.js?v=1.30.1';
-import { applyMappingLinkStyle, drawsStateAsBand, applyStateBand, GANTT_DEP_STROKE } from './link-styles.js?v=1.30.1';
-import { nodeContrastText } from '../util.js?v=1.30.1';
-import { propAttrPlan } from '../persistence/diagram-schema.js?v=1.30.1';
-import { buildSeqActivationPorts, buildSeqActorPorts, buildSeqParticipantPorts, lifelinePortCountOf } from '../shapes/ports.js?v=1.30.1';
-import { getIconDataUri } from '../icons.js?v=1.30.1';
-import { commentHeader, COMMENT_STYLE } from '../comments.js?v=1.30.1';
-import { SVG as COMPONENT_SVG, getStencilSvgDataUri, contrastTextColor } from '../components.js?v=1.30.1';
-import { resolveFlowLabelCollisions } from './flow-label-placement.js?v=1.30.1';
-import { isSharedBusDiagram } from './router.js?v=1.30.1';
-import { rerouteAllLinks } from './link-runtime.js?v=1.30.1';
-import { Z_PILL, Z_TIER_SPAN } from './z-tiers.js?v=1.30.1';
+import { cctx } from './context.js?v=1.30.2';
+import { flowLinkPorts } from '../persistence/flow-convert.js?v=1.30.2';
+import { getVisibleDataObjectFields } from '../shapes.js?v=1.30.2';
+import { applyMappingLinkStyle, drawsStateAsBand, applyStateBand, GANTT_DEP_STROKE, ganttDepSourceMarker } from './link-styles.js?v=1.30.2';
+import { nodeContrastText } from '../util.js?v=1.30.2';
+import { propAttrPlan } from '../persistence/diagram-schema.js?v=1.30.2';
+import { buildSeqActivationPorts, buildSeqActorPorts, buildSeqParticipantPorts, lifelinePortCountOf } from '../shapes/ports.js?v=1.30.2';
+import { getIconDataUri } from '../icons.js?v=1.30.2';
+import { commentHeader, COMMENT_STYLE } from '../comments.js?v=1.30.2';
+import { SVG as COMPONENT_SVG, getStencilSvgDataUri, contrastTextColor } from '../components.js?v=1.30.2';
+import { resolveFlowLabelCollisions } from './flow-label-placement.js?v=1.30.2';
+import { isSharedBusDiagram } from './router.js?v=1.30.2';
+import { rerouteAllLinks } from './link-runtime.js?v=1.30.2';
+import { Z_PILL, Z_TIER_SPAN } from './z-tiers.js?v=1.30.2';
 
 // Types whose connector labels are resolved collision-only on load (see the end of migrateNodes).
 const LOAD_LABEL_TYPES = new Set(['architecture', 'process', 'org']);
-import { ganttTimelineFor, applyGanttGeometry, applyGanttMilestoneGeometry, deriveGanttMilestoneDate, applyGanttMarkerGeometry, deriveGanttMarkerDate, applyGanttGroupGeometry, backfillGanttDates, backfillGanttOrders, layoutTimelineTasks, migrateGanttTimeline, healTimelineEndDate } from '../gantt-layout.js?v=1.30.1';
+import { ganttTimelineFor, applyGanttGeometry, applyGanttMilestoneGeometry, deriveGanttMilestoneDate, applyGanttMarkerGeometry, deriveGanttMarkerDate, applyGanttGroupGeometry, backfillGanttDates, backfillGanttOrders, layoutTimelineTasks, migrateGanttTimeline, healTimelineEndDate } from '../gantt-layout.js?v=1.30.2';
 
 // sf.Note default icon. A Note always shows a light-bulb UNLESS the user explicitly removed it (the persisted
 // `iconCleared` flag). #5D4037 is the note text colour.
@@ -99,7 +99,7 @@ export function migrateLinks() {
     // JointJS reads `position: 0.5` as `{ distance: 0.5 }`, and saves from 1.19 (and every Mermaid import until
     // 2026-10-16) carry it. The label passes read `position.distance`: the collision pass that runs on open since
     // 1.25.9 turned 0.5 into `{}` and JointJS threw "invalid label position distance", so an architecture diagram
-    // with such a label could not be opened at all (owner's July "Architecture", 2026-10-16). Same meaning,
+    // with such a label could not be opened at all (the owner's July architecture diagram, 2026-10-16). Same meaning,
     // inside the load guard: no undo entry, no dirty mark. Before the seeded-label check below, which reads a
     // `position: 0` as no position.
     const authored = link.labels() || [];
@@ -167,19 +167,31 @@ export function migrateLinks() {
       cctx.syncMappingTypeBadge?.(link);
     }
 
+    // A record's path through a schedule: milestone to milestone, dashed amber. Until 1.30.2 the spec, the latency
+    // importer and the template drew it as a straight diagonal 16 px short of both diamonds, so on a steep step the
+    // arrowhead landed in the time above the diamond, and on a 30-minute step it pointed backwards (owner, 2026-12-16).
+    // It is a dependency now, its dashes kept. The panel offers no straight connector, so only that recipe matches, and
+    // the kind it gets here keeps it from matching twice.
+    if (!link.prop('linkKind') && link.connector()?.name === 'straight' && !link.vertices().length
+      && String(link.attr('line/stroke')).includes('--brand-amber-line')
+      && ['source', 'target'].every((end) => graph.getCell(link.get(end)?.id)?.get('type') === 'sf.GanttMilestone')) {
+      link.prop('linkKind', 'ganttDep');
+    }
+
     // Gantt dependency link (Phase 3): a `ganttDep` link authored minimally (just `linkKind` + endpoints,
     // e.g. LLM JSON) gets the full slate-arrow style + sfManhattan router on load, so authoring needs only
     // the kind + endpoints (+ optional depType/lag). Idempotent — a fully-styled saved dep is left alone.
     if (link.prop('linkKind') === 'ganttDep') {
       const stroke = GANTT_DEP_STROKE;   // the line amber (a theme variable) - heals a legacy slate or #F6B355 dep too
+      const source = ganttDepSourceMarker(link);
       const sm = link.attr('line/sourceMarker');
       const tm = link.attr('line/targetMarker');
       // Heal the colour + the "one" tick source marker (item 2 — older deps had a plain stub source).
-      if (!tm || tm.d !== 'M 0 -6 L -14 0 L 0 6 z' || link.attr('line/stroke') !== stroke || !sm || sm.d !== 'M 0 -7 L 0 7') {
+      if (!tm || tm.d !== 'M 0 -6 L -14 0 L 0 6 z' || link.attr('line/stroke') !== stroke || !sm || sm.d !== source.d) {
         link.removeAttr('line/targetMarker');
         link.attr('line/stroke', stroke);
         if (link.attr('line/strokeWidth') == null) link.attr('line/strokeWidth', 1.5);
-        link.attr('line/sourceMarker', { type: 'path', d: 'M 0 -7 L 0 7', fill: 'none', stroke, 'stroke-width': 1.5 });
+        link.attr('line/sourceMarker', source);
         link.attr('line/targetMarker', { type: 'path', d: 'M 0 -6 L -14 0 L 0 6 z' });
       }
       // Orthogonal dependency elbow (heal a legacy sfManhattan / bézier dep too → the standard Gantt step look).

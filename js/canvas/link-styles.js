@@ -8,9 +8,10 @@
 // Uses the `joint` GLOBAL (JointJS is a global script, never an import). rerouteAllLinks + the
 // paper defaultLink factory + the reroute cascade stay in canvas.js (S7 slice 3b).
 
-import { cctx } from './context.js?v=1.30.1';
-import { Z_GANTT_DEP } from './z-tiers.js?v=1.30.1';
-import { ER_MARKER_D } from '../er-markers.js?v=1.30.1';
+import { cctx } from './context.js?v=1.30.2';
+import { Z_GANTT_DEP } from './z-tiers.js?v=1.30.2';
+import { ER_MARKER_D } from '../er-markers.js?v=1.30.2';
+import { ganttDepPoints, trunkTurn, ARROW } from './gantt-dep-route.js?v=1.30.2';
 
 // ── Data Cloud mapping links ─────────────────────────────────────────
 // A field→field link drawn while mapping mode is on is a source→DMO mapping
@@ -98,39 +99,33 @@ function roundedOrthoPath(rawPts, r) {
 }
 
 // Connector for Gantt DEPENDENCIES: a classic orthogonal "elbow" step with rounded corners (the MS-Project / standard
-// Gantt dependency look), NOT a generic bézier arrow. It exits the predecessor's port on a short stub, steps to the
-// successor's row, and enters the successor's port on a short stub. When the successor OVERLAPS the predecessor (it
-// starts before the predecessor's right edge + stubs - frequent in real plans) it WRAPS between the two rows instead
-// of diving back through the bars. Reads the ports off the link (defaults: source-right → target-left, FS).
+// Gantt dependency look), NOT a generic bezier arrow. The corners come from ganttDepPoints (gantt-dep-route.js), which
+// fits the step to the room between the two bars; the ends come from the bars' own boxes, so a line bound to a port or to
+// the body lands on the same edge midpoint. Reads the ports off the link (defaults: source right, target left, FS).
+const ganttBox = (m) => (m && typeof m.getBBox === 'function' ? m.getBBox() : null);
+const depSides = (link) => ({
+  sDir: String(link?.get('source')?.port || '').includes('left') ? -1 : 1,
+  tDir: String(link?.get('target')?.port || '').includes('right') ? 1 : -1,
+});
 joint.connectors.sfGanttDepConnector = function (sourcePoint, targetPoint, route, opt, linkView) {
-  const sp = String(linkView?.model?.get('source')?.port || '');
-  const tp = String(linkView?.model?.get('target')?.port || '');
-  const sDir = sp.includes('left') ? -1 : 1;     // exit in the source port's facing direction (default right)
-  const tDir = tp.includes('right') ? 1 : -1;    // approach the target from its facing side (default left)
-  // Pin the endpoints to the bar's edge midpoint (lands on the port whether bound to a port or the body). The TARGET
-  // is pulled ARROW px OUTWARD (away from the bar) so the 14px arrowhead's TIP lands AT the edge, not 14px deep
-  // inside. Live-draw fallback: the resolved connection points when a view isn't available yet.
-  const ARROW = 13;
-  const bboxOf = (view) => { const m = view?.model; return (m && typeof m.getBBox === 'function') ? m.getBBox() : null; };
-  const sb = bboxOf(linkView?.sourceView);
-  const tb = bboxOf(linkView?.targetView);
-  const s = sb ? { x: sDir > 0 ? sb.x + sb.width : sb.x, y: sb.y + sb.height / 2 } : sourcePoint;
-  const t = tb ? { x: (tDir > 0 ? tb.x + tb.width : tb.x) + tDir * ARROW, y: tb.y + tb.height / 2 } : targetPoint;
-  const STUB = 14;
-  const A = { x: s.x + sDir * STUB, y: s.y };     // source exit stub
-  const D = { x: t.x + tDir * STUB, y: t.y };     // target entry stub
-  const pts = [s, A];
-  // Route the long horizontal along the SOURCE task's NEAR border (top if the target is above it, bottom if below)
-  // plus a small gap, then a SINGLE vertical jump to the target row. So the horizontal hugs the source row's own gap
-  // and never floats at the midpoint between rows - where, for tasks that aren't directly stacked, it would overlay
-  // the bars in between. (The vertical jump is a thin line; only the horizontal run was overlaying elements.)
-  const dir = Math.sign(t.y - s.y);   // +1 = target below, -1 = above, 0 = same row
-  if (dir !== 0 && sb) {
-    const borderY = dir > 0 ? sb.y + sb.height + 6 : sb.y - 6;
-    pts.push({ x: A.x, y: borderY }, { x: D.x, y: borderY });
-  }
-  pts.push(D, t);
-  return roundedOrthoPath(pts, 6);
+  const link = linkView?.model, graph = link?.graph;
+  const { sDir, tDir } = depSides(link);
+  const from = linkView?.sourceView?.model, to = linkView?.targetView?.model;
+  const sb = ganttBox(from) || { x: sourcePoint.x, y: sourcePoint.y, width: 0, height: 0 };
+  // Mid-drag there is no successor yet: the line follows the cursor, its arrowhead off the point by its own length.
+  const tb = ganttBox(to) || { x: targetPoint.x - tDir * ARROW, y: targetPoint.y, width: 0, height: 0 };
+  // The other dependencies on the same side of either bar, so a fan keeps one trunk.
+  const family = (cell, side) => (!graph || !cell ? [] : graph.getConnectedLinks(cell, { outbound: side === 'sDir', inbound: side === 'tDir' })
+    .filter((l) => l !== link && l.prop('linkKind') === 'ganttDep' && depSides(l)[side] === (side === 'sDir' ? sDir : tDir))
+    .map((l) => ({ sb: ganttBox(l.getSourceCell()), tb: ganttBox(l.getTargetCell()), ...depSides(l) })).filter((l) => l.sb && l.tb));
+  const self = { sb, tb, sDir, tDir };
+  const leaving = family(from, 'sDir'), entering = family(to, 'tDir');
+  const isMilestone = (m) => m?.get('type') === 'sf.GanttMilestone';
+  return roundedOrthoPath(ganttDepPoints(sb, tb, {
+    sDir, tDir, fromMilestone: isMilestone(from), toMilestone: !to || isMilestone(to),
+    bars: (graph?.getElements() || []).filter((e) => e.get('type') === 'sf.GanttTask' && e !== from && e !== to).map(ganttBox),
+    out: trunkTurn([self, ...leaving]), into: trunkTurn([self, ...entering]), fansOut: leaving.length > 0,
+  }), 6);
 };
 
 export function applyMappingLinkStyle(link) {
@@ -331,6 +326,10 @@ export function applyRelationshipLinkStyle(link) {
 // #F6B355 on dark. Exports resolve it against the theme they are made in (image-export.js resolveVars). Exported so
 // the load-time heal (migration.js) compares against the same value; a dep's colour is not user-editable.
 export const GANTT_DEP_STROKE = 'var(--brand-amber-line, #F6B355)';
+/** A dependency's source end: the "one" tick on a bar's edge. A milestone has no edge to mark - the line drops from its
+ *  foot, and the tick read as a stray dash under the diamond - so it gets the plain "None" stub, which runs up behind it. */
+export const ganttDepSourceMarker = (link) => ({ type: 'path', fill: 'none', stroke: GANTT_DEP_STROKE, 'stroke-width': 1.5,
+  d: cctx.graph?.getCell(link.get('source')?.id)?.get('type') === 'sf.GanttMilestone' ? 'M 0 0 L -12 0' : 'M 0 -7 L 0 7' });
 export function applyGanttDepLinkStyle(link) {
   const stroke = GANTT_DEP_STROKE;
   link.removeAttr('line/sourceMarker');
@@ -339,7 +338,7 @@ export function applyGanttDepLinkStyle(link) {
   link.attr('line/strokeWidth', 1.5);
   // Source = a "one" tick (a single perpendicular bar, ER one-notation) so the START reads as a dependency origin,
   // not a plain line end (item 2). Target = the solid arrowhead into the successor.
-  link.attr('line/sourceMarker', { type: 'path', d: 'M 0 -7 L 0 7', fill: 'none', stroke, 'stroke-width': 1.5 });
+  link.attr('line/sourceMarker', ganttDepSourceMarker(link));
   link.attr('line/targetMarker', { type: 'path', d: 'M 0 -6 L -14 0 L 0 6 z' });
   link.router('normal');                       // straight points → the connector owns the elbow geometry
   link.connector('sfGanttDepConnector');       // the standard Gantt orthogonal dependency elbow (wraps on overlap)

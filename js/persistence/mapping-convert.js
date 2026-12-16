@@ -213,7 +213,7 @@ export function entityRelationships(json) {
  *  `entity \u0000 field`, lower-cased. The same payload `--org` already fetches for categories and relationships
  *  states every field's `businessType`, yet every card row was typed "Text" - LastModifiedDate and BirthDate
  *  included - while the official mapping templates carry DateTime / Email / Phone / Number (found verifying the
- *  skill CLI-only against the demo org, 1.25.3). A businessType with no app equivalent is left out, so its row
+ *  skill CLI-only against a demo org, 1.25.3). A businessType with no app equivalent is left out, so its row
  *  keeps the "Text" default rather than a guess. */
 const BUSINESS_TYPE = Object.assign(Object.create(null), {
   TEXT: 'Text', DATE_TIME: 'DateTime', DATE: 'Date', NUMBER: 'Number', PERCENT: 'Percent', BOOLEAN: 'Boolean',

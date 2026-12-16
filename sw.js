@@ -12,7 +12,7 @@
  * keep CACHE_VERSION in lockstep with every `?v=`; version-consistency.test.js enforces it.
  */
 
-const CACHE_VERSION = '1.30.1';
+const CACHE_VERSION = '1.30.2';
 const CACHE_NAME = `diagramforce-v${CACHE_VERSION}`;
 
 // Same-origin assets to pre-cache on install. Anything not listed here is
@@ -74,6 +74,7 @@ const PRECACHE_URLS = [
   `./js/canvas/cell-tooltip.js?v=${CACHE_VERSION}`,
   `./js/canvas/spacing-guides.js?v=${CACHE_VERSION}`,
   `./js/canvas/embedding.js?v=${CACHE_VERSION}`,
+  `./js/canvas/gantt-dep-route.js?v=${CACHE_VERSION}`,
   `./js/canvas/gantt-drag.js?v=${CACHE_VERSION}`,
   `./js/clipboard.js?v=${CACHE_VERSION}`,
   `./js/clone-cells.js?v=${CACHE_VERSION}`,

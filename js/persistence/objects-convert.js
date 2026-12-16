@@ -77,7 +77,7 @@ export function fieldRowsFromQuery(doc) {
 }
 
 /** The one GET that returns EVERY Data Cloud DMO with its fields, primary keys and relationships (1.28.0). Measured on
- *  the demo org 2026-11-29: 186 DMOs, 3,023 fields, 256 relationships, 780 KB, 3 s - and every relationship's both
+ *  a demo org 2026-11-29: 186 DMOs, 3,023 fields, 256 relationships, 780 KB, 3 s - and every relationship's both
  *  ends are inside the response, so a diagram of any pick draws its lines. `entityName=` narrows it to ONE DMO; a
  *  comma-separated list fails with "DMO with developerName 'a,b' not found". */
 export const DMO_METADATA_PATH = '/services/data/v64.0/ssot/metadata?entityType=DataModelObject';
@@ -288,7 +288,7 @@ function selectionApi({ DF_ACCENT_CYCLE, normaliseCategory }) {
 
   /** Data Cloud DMO definitions -> objects. Takes the LIST response (`{ dataModelObject: [...] }`), the SINGLE-object
    *  response of `/ssot/data-model-objects/<name>` (the object itself), or an array of either. The list is paged
-   *  (200 of demo org's 1162, no page token), so one GET per wanted DMO is the reliable route. */
+   *  (200 of a demo org's 1162, no page token), so one GET per wanted DMO is the reliable route. */
   function dmoList(json) {
     if (Array.isArray(json)) return json.flatMap(dmoList);
     if (!json || typeof json !== 'object') return [];
@@ -311,12 +311,12 @@ function selectionApi({ DF_ACCENT_CYCLE, normaliseCategory }) {
 
   /** The relationships of `/ssot/data-model-objects/<name>/relationships` - one page, or an array of pages. A DMO
    *  DEFINITION carries no relationship at all, so before 1.25.3 every Data Cloud ERD came out with none and the
-   *  skill told the agent to draw them by hand. The org has them: 47 for Contact Point Email on the demo org,
+   *  skill told the agent to draw them by hand. The org has them: 47 for Contact Point Email on a demo org,
    *  145 for Individual, each naming its source and target object AND field. */
   function dmoRelationships(json) {
     if (Array.isArray(json)) return json.flatMap(dmoRelationships);
     if (isSemanticModel(json)) return semanticRelationships(json);
-    // `/ssot/metadata` lists each relationship under BOTH of its DMOs (512 rows for 256 on the demo org), from the
+    // `/ssot/metadata` lists each relationship under BOTH of its DMOs (512 rows for 256 on a demo org), from the
     // many side to the one side's key, so keep one of each. NTOONE is the API's word for many-to-one.
     const ents = metadataEntities(json);
     if (ents) {
@@ -338,7 +338,7 @@ function selectionApi({ DF_ACCENT_CYCLE, normaliseCategory }) {
 
   // ── Data 360 semantic model (1.30.0; owner, 2026-12-06: "build for 1.30" after the prototype) ──────────────────
   // `GET /ssot/semantic/models/<apiName>`: the objects an analytics model joins (each a DMO, its fields the model's
-  // dimensions and measures) and the joins it defines, which are not the DMO relationships: on the demo org's C360
+  // dimensions and measures) and the joins it defines, which are not the DMO relationships: on a demo org's C360
   // model 31 of 71 repeat one, 19 are joins the DMO model does not have (many-to-many into Account Contact, Lead
   // one-to-one to the contact points) and 21 go through logical views. Read here as DMO-shaped entities, so the DMO
   // picker, its field budgets and the ERD drawer serve it unchanged.
@@ -410,7 +410,7 @@ function selectionApi({ DF_ACCENT_CYCLE, normaliseCategory }) {
     // points at Individual AND Account. The same pair arrives more than once under different relationship names
     // (`..._N_1` and `..._N_1_1645552383231`), so refs are keyed by target. Every relationship carries its cardinality:
     // since 1.30.0 the drawer has one-to-one ends (a bar at both) and many-to-many ends (a crow's foot at both). Until
-    // then a DMO ONE-TO-ONE (11 of 464 on the demo org, all into UnifiedLink / IdentityLink DMOs) was counted and left
+    // then a DMO ONE-TO-ONE (11 of 464 on a demo org, all into UnifiedLink / IdentityLink DMOs) was counted and left
     // out, as a 1:1 drawn as N:1 states a cardinality the org does not have; now it draws as what it is.
     const refs = new Map();
     const semantic = isSemanticModel(json);
@@ -430,7 +430,7 @@ function selectionApi({ DF_ACCENT_CYCLE, normaliseCategory }) {
       fields: (o.fields || []).map((f) => {
         const out = refs.get(`${o.name}.${f.name}`.toLowerCase());
         // The `/ssot/metadata` response names each DMO's key (`SourceRecordId__c` on a unified link, a custom DMO's own
-        // id, three columns on 31 demo org DMOs) and carries every relationship, so there it is the whole truth.
+        // id, three columns on 31 demo-org DMOs) and carries every relationship, so there it is the whole truth.
         const pks = o.primaryKeys?.length ? new Set(o.primaryKeys.map((k) => String(k).toLowerCase())) : null;
         return {
           label: f.label || f.name, apiName: f.name, type: f.type,
@@ -571,7 +571,7 @@ function selectionApi({ DF_ACCENT_CYCLE, normaliseCategory }) {
     }
     // The app's smallest choice (1.28.0): each object's key and the lookups that draw a line in THIS diagram - its
     // skeleton. `keysOnly` (keys + required) suits the CLI, where Claude prunes next, but in Salesforce every checkbox
-    // and audit column is required: on the demo org's Account, Contact, Opportunity and Case it kept 185 of 584
+    // and audit column is required: on a demo org's Account, Contact, Opportunity and Case it kept 185 of 584
     // fields, more than the 25-per-object cap's 100.
     if (opts.linkedKeysOnly) {
       for (const o of objects) {
@@ -930,7 +930,7 @@ function drawingApi({ DF_COLORS, DF_SEVERITY_RAMP, DF_NEUTRAL_LINK, onAccentInk 
     if (m) return m[1].toLowerCase() === 'lookup' ? 'Lookup' : 'Master-Detail';
     // FieldDefinition.DataType also carries the SIZE and options - `Number(18, 0)`, `Currency(16, 2)`, `URL(255)`,
     // `Long Text Area(32000)`, `Text(255) (External ID)`, `Formula (Percent)`, `Picklist (Multi-Select)`, `Date/Time`.
-    // Matched whole, every one of those fell through to Text: a Sales Core ERD of the demo org labelled Amount,
+    // Matched whole, every one of those fell through to Text: a Sales Core ERD of a demo org labelled Amount,
     // Annual Revenue, Employees and every date-time field "Text" (found verifying the skill, 1.25.3).
     if (/^formula\b/i.test(raw)) return 'Formula';
     if (/^picklist\s*\(\s*multi-select\s*\)/i.test(raw)) return 'Multi-Picklist';
@@ -991,7 +991,7 @@ function drawingApi({ DF_COLORS, DF_SEVERITY_RAMP, DF_NEUTRAL_LINK, onAccentInk 
     // ── Self-relationships, counted BEFORE layout ──────────────────────────────
     // A card carrying a badge strip (OWD / volume) in the gap ABOVE it takes its first self-loop on the BOTTOM edge
     // instead of the top: a top loop runs under the strip, which is drawn above relationships, so the badge hid the
-    // loop's crow's foot (Account, Case and Contact in a Sales Core ERD of the demo org, found verifying the skill,
+    // loop's crow's foot (Account, Case and Contact in a Sales Core ERD of a demo org, found verifying the skill,
     // 1.25.3). A second self-relationship still needs the top edge, so its strip is lifted clear of that loop - and
     // the lifted strip then sits where the card ABOVE drops its own bottom loop. The layout needs to know which
     // cards those are, so they are counted here with the same skip rules the relationship pass applies below.

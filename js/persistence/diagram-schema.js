@@ -726,7 +726,7 @@ const elementsById = (cells) => {
 
 // 5. A frame too tight for its own links. A link between two cards of one frame that leaves a card towards the
 //    frame's edge turns 32 px out of its port and keeps 16 px clear, so a card closer than 48 px to that edge draws
-//    the line on or past the border (a "No" loop along a pool's bottom edge, cards 28 px above it: client HLD
+//    the line on or past the border (a "No" loop along a pool's bottom edge, cards 28 px above it: a client's HLD
 //    figure 6, 2026-10-14). The app never re-fits a frame on load, so it renders as authored. A link to a card
 //    outside the frame crosses the border anyway and is not counted.
 // ── Join lanes (SQL Studio's lineage, 2026-10-16) ────────────────────────────────────────────────────────────────────

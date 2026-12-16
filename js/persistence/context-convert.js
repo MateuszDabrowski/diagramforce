@@ -7,7 +7,7 @@
 // The source is ONE GET, `/connect/context-definitions/<DeveloperName>`, which carries everything: the node tree (each
 // node with its attributes and their tags) and every named MAPPING. A mapping ties each node to an sObject and each
 // attribute to a field of it (`contextAttrHydrationDetailList[].sObjectDomain` + `.queryAttribute`). Several mappings
-// feed the same nodes from different objects - the demo org's SalesTransactionContext__stdctx has 14 (Quote, Order,
+// feed the same nodes from different objects - a demo org's SalesTransactionContext__stdctx has 14 (Quote, Order,
 // Asset, Sales Agreement, ...) over 44 nodes and 769 attributes - which is exactly what a reader wants to see side by
 // side, and why the caller CHOOSES the mappings rather than getting all of them.
 //

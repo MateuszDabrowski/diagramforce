@@ -2,14 +2,14 @@
 // lineage for 1.29"): an insight's GET, or the list of them, becomes the SQL route's Data Mapping of the insight's
 // expression (sql-convert.js) - the objects it reads with their columns, each of the insight's columns traced to them,
 // and the join Venn - with the insight as the result card, its columns typed Dimension or Measure. Measured on the
-// demo org: all 9 insights parse; the columns left untraced are constants (`SUM(0) AS Rule12_Score__c`).
-import { buildSqlDiagram } from './sql-convert.js?v=1.30.1';
-import { splitJsonDocuments } from './latency-convert.js?v=1.30.1';
-import { stripHttpPreamble } from './flow-xml.js?v=1.30.1';
-import { loadJSONText } from './json-pipeline.js?v=1.30.1';
-import { pctx } from './context.js?v=1.30.1';
-import { showToast, buildModal } from '../feedback.js?v=1.30.1';
-import { escHtml } from '../util.js?v=1.30.1';
+// a demo org: all 9 insights parse; the columns left untraced are constants (`SUM(0) AS Rule12_Score__c`).
+import { buildSqlDiagram } from './sql-convert.js?v=1.30.2';
+import { splitJsonDocuments } from './latency-convert.js?v=1.30.2';
+import { stripHttpPreamble } from './flow-xml.js?v=1.30.2';
+import { loadJSONText } from './json-pipeline.js?v=1.30.2';
+import { pctx } from './context.js?v=1.30.2';
+import { showToast, buildModal } from '../feedback.js?v=1.30.2';
+import { escHtml } from '../util.js?v=1.30.2';
 
 const API = '/services/data/v65.0/ssot/calculated-insights';
 /** The two GETs the Load card shows: every insight (one page of up to 200), or one by its API name. */
@@ -77,7 +77,7 @@ function chooseInsight(list) {
 /** The SQL route's diagram, made the insight's: the result card is the insight (its display name, its API name as the
  *  object), its columns typed Dimension or Measure and labelled with their display names, in a "Calculated insight"
  *  layer. Returns { diagram, stats } or { error }. */
-// The API returns an expression HTML-escaped (the demo org's DailyPersonalizationRequests: `= &#39;&#39;`), which the
+// The API returns an expression HTML-escaped (a demo org's DailyPersonalizationRequests: `= &#39;&#39;`), which the
 // parser read but the mapping lines' formulas would show as written.
 const ENTITY = Object.assign(Object.create(null), { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" });
 export const unescapeSql = (s) => String(s || '').replace(/&(#\d+|#x[0-9a-f]+|amp|lt|gt|quot|apos);/gi, (m, e) => {

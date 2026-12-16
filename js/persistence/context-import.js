@@ -5,17 +5,17 @@
 //
 // The translation is context-convert.js, shared with the Claude plugin's CLI; the drawing is mapping-convert.js, the
 // Data Cloud mappings drawer, given the two layers through its `stageOf` / `stages` options. What is this module's own:
-// asking WHICH mappings to draw. One definition can carry many (14 on the demo org's SalesTransactionContext: Quote,
+// asking WHICH mappings to draw. One definition can carry many (14 on a demo org's SalesTransactionContext: Quote,
 // Order, Asset, Sales Agreement, ...), and several at once is the point when one attribute is fed from several objects
 // (a LinkedIn request: "each can have multiple mappings to several source objects/fields").
-import { looksLikeContextDefinitionJson, describeContextDefinition, contextMaps, defaultContextMapping } from './context-convert.js?v=1.30.1';
-import { buildDiagram as buildMappingDiagram } from './mapping-convert.js?v=1.30.1';
-import { DF_COLORS } from './diagram-palette.js?v=1.30.1';
-import { stripHttpPreamble } from './flow-xml.js?v=1.30.1';
-import { loadJSONText } from './json-pipeline.js?v=1.30.1';
-import { pctx } from './context.js?v=1.30.1';
-import { showToast, buildModal } from '../feedback.js?v=1.30.1';
-import { escHtml } from '../util.js?v=1.30.1';
+import { looksLikeContextDefinitionJson, describeContextDefinition, contextMaps, defaultContextMapping } from './context-convert.js?v=1.30.2';
+import { buildDiagram as buildMappingDiagram } from './mapping-convert.js?v=1.30.2';
+import { DF_COLORS } from './diagram-palette.js?v=1.30.2';
+import { stripHttpPreamble } from './flow-xml.js?v=1.30.2';
+import { loadJSONText } from './json-pipeline.js?v=1.30.2';
+import { pctx } from './context.js?v=1.30.2';
+import { showToast, buildModal } from '../feedback.js?v=1.30.2';
+import { escHtml } from '../util.js?v=1.30.2';
 
 /** The request the Load dialog's format card quotes. */
 export const CONTEXT_REQUEST_EXAMPLE = '/services/data/v64.0/connect/context-definitions/SalesTransactionContext__stdctx';

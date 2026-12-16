@@ -2,7 +2,7 @@
 // the calculated fields and metrics the model ERD leaves out). Pure and import-free: the app (objects-import.js) and the
 // Claude plugin (scripts/metrics-to-diagramforce.mjs) share this file byte for byte.
 //
-// What a metric is in the model GET (`/ssot/semantic/models/<apiName>`, measured on the demo org 2026-12-06): every
+// What a metric is in the model GET (`/ssot/semantic/models/<apiName>`, measured on a demo org 2026-12-06): every
 // metric names a calculated field as its measurement (all 25 in C360, all 171 in Marketing Intelligence), a calculated
 // field reads object fields (`[Email_Engagement].[Engagement_Date_Time]`) and other calculated fields (`[Email_Sends_clc]`),
 // and a constant one (`1`, 20 of C360's 56) says what it counts in its `filters` (`Email_Engagement.Engagement_Channel_Action

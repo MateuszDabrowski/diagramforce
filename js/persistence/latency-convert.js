@@ -122,7 +122,7 @@ export function streamSchedule(s) {
   const type = norm(f.frequencyType);
   const conn = s?.connectorInfo?.connectorType || '';
   const hours = (Array.isArray(f.hours) ? f.hours : []).filter((h) => Number.isInteger(h) && h >= 0 && h < 24).sort((a, b) => a - b);
-  // The API sends its own spellings beside the documented ones (dev org 2, 2026-12-03): BATCH on the CRM connector and
+  // The API sends its own spellings beside the documented ones (a dev org, 2026-12-03): BATCH on the CRM connector and
   // MINUTES_5 on a connector-framework stream, upper case throughout.
   const minutes = /^MINUTES?_?(\d+)$/i.exec(String(f.frequencyType || ''));
   if (minutes) { const n = Math.max(5, Number(minutes[1])); return { every: n, at: '00:00', text: `Every ${n} minutes` }; }
@@ -403,18 +403,21 @@ export function buildLatencyDiagram(model, picks, { appVersion = '', title = nul
     startDate: fmtLocal(recordFrom), endDate: fmtLocal(usable || axisEnd), progress: 100, showProgress: false });
 
   // Milestones: the creation (left edge), each stage's run that picks the record up, then usable - or where it stops.
-  const ms = (id, r, at, label) => embed({ id, type: 'sf.GanttMilestone', milestoneDate: fmtLocal(at), position: { x: Math.round(xOf(at) - 12), y: rowY(r) }, attrs: { label: { text: label } } });
+  const ms = (id, r, at, label, place = {}) => embed({ id, type: 'sf.GanttMilestone', milestoneDate: fmtLocal(at), position: { x: Math.round(xOf(at) - 12), y: rowY(r) }, attrs: { label: { text: label, ...place } } });
+  // The last name sits right of its diamond, where the row is empty: above it, the path's last arrow came down through it.
+  const BESIDE = { x: 'calc(w + 6)', y: 'calc(0.5 * h)', textAnchor: 'start', textVerticalAnchor: 'middle' };
   ms('p-created', recordRow, arrive, clock(arrive));
   for (const st of stages) if (st.pick) ms(`p-${idOf(st)}`, rowOf.get(st), st.pick, clock(st.pick));
-  if (usable) ms('p-usable', recordRow, usable, `Usable ${clock(usable)}`);
+  if (usable) ms('p-usable', recordRow, usable, `Usable ${clock(usable)}`, BESIDE);
   if (blocked) ms('p-stops', rowOf.get(blocked.stage), blocked.at, 'No run');
 
   // Amber links along the path (dashed, on the dependency tier): stream -> ruleset -> each insight -> segment -> activation
   // -> usable. Insights fan out from the stage before them and back into the segment.
-  const linkLine = { stroke: 'var(--brand-amber-line)', strokeWidth: 2, strokeDasharray: '6 4', targetMarker: { type: 'path', d: 'M 10 -5 0 0 10 5 z', fill: 'var(--brand-amber-line)', stroke: 'none' } };
+  // Dependencies between the milestones: the loader gives them the stepped amber line, the dashes mark the path. The
+  // dependency tier (z 1900) is set here too: without it the loader sorted the five links in reverse.
   let linkN = 0;
-  const link = (a, b) => cells.push({ id: `path-${++linkN}`, type: 'standard.Link', z: 1900, source: { id: a, port: 'port-right' }, target: { id: b, port: 'port-left' },
-    router: { name: 'normal' }, connector: { name: 'straight' }, attrs: { line: linkLine } });
+  const link = (a, b) => cells.push({ id: `path-${++linkN}`, type: 'standard.Link', z: 1900, linkKind: 'ganttDep', depType: 'FS', source: { id: a, port: 'port-right' }, target: { id: b, port: 'port-left' },
+    attrs: { line: { strokeDasharray: '6 4' } } });
   const picked = stages.filter((s) => s.pick);
   const before2 = (st) => { const i = picked.indexOf(st); return picked.slice(0, i).filter((s) => s.key !== 'insight').pop(); };
   for (const st of picked) {

@@ -1,9 +1,9 @@
 // Organisation-diagram shapes (OrgPerson) (CLEANUP S3). registerOrg() is called by shapes.js register(); it defines the block's
 // JointJS shapes/views. Reads the shared leaves (ports/markdown-fo/fields/context) + app modules; never the facade.
 
-import { portGroups, portItems } from './ports.js?v=1.30.1';
-import { renderRaciPills } from './raci.js?v=1.30.1';
-import { textUnits, sliceUnits } from '../util.js?v=1.30.1';
+import { portGroups, portItems } from './ports.js?v=1.30.2';
+import { renderRaciPills } from './raci.js?v=1.30.2';
+import { textUnits, sliceUnits } from '../util.js?v=1.30.2';
 
 export function registerOrg() {
   // --- OrgPerson ---
@@ -367,7 +367,7 @@ export function registerOrg() {
         avatarTextEl.setAttribute('font-size', String(fs));
         // The ink, set HERE as the circle's fill is below. The model attrs above are written silently, so they never
         // reached the DOM: icon-text initials stayed the default grey on the blue circle (#B0B3B8 on #1D73C9, unreadable),
-        // which every converted role chart shows on each held role. Found rendering the demo org hierarchy, 1.25.3.
+        // which every converted role chart shows on each held role. Found rendering a demo org hierarchy, 1.25.3.
         avatarTextEl.setAttribute('fill', iconText && !hasPhoto ? '#FFFFFF' : 'var(--text-secondary)');
         // Same stamp as the name label above, and it bites harder here: a card loaded from JSON with no
         // `attrs.avatarText.text` (every converted, LLM-authored or spec-example card) first renders the avatar

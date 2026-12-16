@@ -1,9 +1,9 @@
 // Process-diagram shapes (BPMN family + Flowchart shapes + Annotation) (CLEANUP S3). registerBpmnFlow() is called by shapes.js register(); it defines the block's
 // JointJS shapes/views. Reads the shared leaves (ports/markdown-fo/fields/context) + app modules; never the facade.
 
-import { ensureMarkdownFO } from './markdown-fo.js?v=1.30.1';
-import { portGroups, portItems } from './ports.js?v=1.30.1';
-import { DECISION_SHAPES } from '../persistence/diagram-schema.js?v=1.30.1';
+import { ensureMarkdownFO } from './markdown-fo.js?v=1.30.2';
+import { portGroups, portItems } from './ports.js?v=1.30.2';
+import { DECISION_SHAPES } from '../persistence/diagram-schema.js?v=1.30.2';
 
 export function registerBpmnFlow() {
   // --- BpmnEvent ---
