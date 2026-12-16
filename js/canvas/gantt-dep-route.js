@@ -54,9 +54,20 @@ export function ganttDepPoints(sb, tb, { sDir = 1, tDir = -1, fromMilestone = fa
   // diamond, clear of the name above it.
   if (fromMilestone && facing && dir > 0) {
     const cx = sb.x + sb.width / 2, foot = { x: cx, y: sb.y + sb.height };
-    // The last diamond of a path sits on the end of a bar that fills its row: land on that bar, not behind it.
+    // The last diamond of a path sits on the end of a bar that fills its row, so the row has no room for the line. It
+    // steps over to the diamond just above that bar and enters it from the top (its name is beside it there, not above).
+    // Until 1.30.3 it landed on the bar where it reached it, short of the diamond with no arrowhead in sight (owner,
+    // 2026-12-16).
     const under = bars.find((b) => b.y <= ty && b.y + b.height >= ty && cx >= b.x + CLEAR && cx <= b.x + b.width - CLEAR);
-    if (under) return [foot, { x: cx, y: under.y - ARROW }];
+    if (under) {
+      const tcx = tb.x + tb.width / 2, top = tb.y - ARROW;
+      if (top - foot.y >= 4) {
+        if (Math.abs(tcx - cx) < 2) return [foot, { x: tcx, y: top }];
+        const lane = foot.y + Math.max(2, Math.min(STUB, (top - foot.y) / 2));
+        return [foot, { x: cx, y: lane }, { x: tcx, y: lane }, { x: tcx, y: top }];
+      }
+      return [foot, { x: cx, y: under.y - ARROW }];
+    }
     if ((edge - cx) * sDir >= ARROW + 1) return [foot, { x: cx, y: ty }, t];
   }
 
@@ -66,15 +77,15 @@ export function ganttDepPoints(sb, tb, { sDir = 1, tDir = -1, fromMilestone = fa
     // One step in the room there is: in its middle, or on the trunk its siblings share. From 41 px up the older route
     // below has its full stubs.
     const free = gap - ARROW;
-    if (free >= MIN_FREE && free < 2 * STUB) {
-      const x = fansOut ? s.x + sDir * out : t.x + tDir * into;
-      return [s, { x, y: s.y }, { x, y: ty }, t];
-    }
+    // The step's column must not run through a bar in a row between the two (2026-12-16: a ledger bar one row down
+    // filled the whole gap, and the step drew straight through it). Then it lands on the successor from above instead.
+    const stepX = free >= MIN_FREE && free < 2 * STUB ? (fansOut ? s.x + sDir * out : t.x + tDir * into) : null;
+    if (stepX != null && passes(stepX)) return [s, { x: stepX, y: s.y }, { x: stepX, y: ty }, t];
     // Back to back, or a few pixels apart: no room for the arrowhead between them, so it lands on the successor's top
     // (or foot), just inside its start. Not through a bar in between: two tasks that start together after one
     // predecessor would read as a chain. Not onto a milestone, whose name is there. And only for a predecessor's one
     // line: beside the trunk of a fan, the drop tangled with it.
-    if (free < MIN_FREE && !toMilestone && !fansOut) {
+    if ((free < MIN_FREE || stepX != null) && !toMilestone && !fansOut) {
       const x = edge + sDir * Math.min(INSET, tb.width / 2);
       const end = (dir > 0 ? tb.y : tb.y + tb.height) - dir * ARROW;
       if ((x - s.x) * sDir >= 6 && (end - s.y) * dir >= 6 && passes(x)) return [s, { x, y: s.y }, { x, y: end }];

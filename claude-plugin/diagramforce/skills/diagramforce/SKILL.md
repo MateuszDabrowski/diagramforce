@@ -218,7 +218,7 @@ Envelope:
 ```json
 {
   "version": 1,
-  "appVersion": "1.30.2",
+  "appVersion": "1.30.3",
   "title": "Human-readable diagram name",
   "diagramType": "architecture",
   "graph": { "cells": [ /* elements first, then links */ ] }

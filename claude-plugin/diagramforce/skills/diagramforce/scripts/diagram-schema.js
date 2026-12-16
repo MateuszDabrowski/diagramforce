@@ -726,8 +726,7 @@ const elementsById = (cells) => {
 
 // 5. A frame too tight for its own links. A link between two cards of one frame that leaves a card towards the
 //    frame's edge turns 32 px out of its port and keeps 16 px clear, so a card closer than 48 px to that edge draws
-//    the line on or past the border (a "No" loop along a pool's bottom edge, cards 28 px above it: a client's HLD
-//    figure 6, 2026-10-14). The app never re-fits a frame on load, so it renders as authored. A link to a card
+//    the line on or past the border (a "No" loop along a pool's bottom edge, cards 28 px above it, 2026-10-14). The app never re-fits a frame on load, so it renders as authored. A link to a card
 //    outside the frame crosses the border anyway and is not counted.
 // ── Join lanes (SQL Studio's lineage, 2026-10-16) ────────────────────────────────────────────────────────────────────
 // Pure and JSON-only, so they live in this leaf: the validator's frame-room check counts them (backlog, 2026-10-19), and
@@ -996,7 +995,7 @@ function layoutWarnings(cells, warnings, type) {
 
   // 6. Data models: a link across a gap under 128 px between two columns. Every field row and side port turns its link
   //    32 px out, so in a narrower gap the turns of both columns land on the same few lines, and links of different
-  //    colours run on one line (the skill-written client figures had 80 px; at 64 px the turns coincide). Auto Layout
+  //    colours run on one line (80 px was seen in practice; at 64 px the turns coincide). Auto Layout
   //    and the ERD generator use 128 (1.25.8).
   if (type === 'datamodel') {
     const hSide = (port) => (/right/.test(String(port || '')) ? 'right' : /left/.test(String(port || '')) ? 'left' : null);

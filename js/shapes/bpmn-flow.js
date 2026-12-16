@@ -1,9 +1,9 @@
 // Process-diagram shapes (BPMN family + Flowchart shapes + Annotation) (CLEANUP S3). registerBpmnFlow() is called by shapes.js register(); it defines the block's
 // JointJS shapes/views. Reads the shared leaves (ports/markdown-fo/fields/context) + app modules; never the facade.
 
-import { ensureMarkdownFO } from './markdown-fo.js?v=1.30.2';
-import { portGroups, portItems } from './ports.js?v=1.30.2';
-import { DECISION_SHAPES } from '../persistence/diagram-schema.js?v=1.30.2';
+import { ensureMarkdownFO } from './markdown-fo.js?v=1.30.3';
+import { portGroups, portItems } from './ports.js?v=1.30.3';
+import { DECISION_SHAPES } from '../persistence/diagram-schema.js?v=1.30.3';
 
 export function registerBpmnFlow() {
   // --- BpmnEvent ---
@@ -318,7 +318,7 @@ export function registerBpmnFlow() {
           text: 'Pool',
           transform: 'rotate(-90, 15, calc(0.5 * h))',
           // The title runs along the pool's height. Without a wrap a long one ran past the pool's top and bottom
-          // ("Named client IT staff - production" in a 176 px pool, 2026-10-14). Two 12 px lines fill the 30 px band.
+          // (34 characters in a 176 px pool, 2026-10-14). Two 12 px lines fill the 30 px band.
           textWrap: { width: 'calc(h - 16)', maxLineCount: 2, ellipsis: true },
         },
       },

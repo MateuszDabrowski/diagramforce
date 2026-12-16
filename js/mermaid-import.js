@@ -11,17 +11,17 @@
 // does NOT use the real mermaid grammar and will not handle every edge case.
 // It aims to cover the most common mermaid snippets produced by LLMs and docs.
 
-import { createElementFromComponent } from './components.js?v=1.30.2';
-import { ER_MARKER_D } from './er-markers.js?v=1.30.2';
-import { showError, showImportNotes, showToast } from './feedback.js?v=1.30.2';
-import { MAX_CELL_COUNT, SEQ_ROLE_ACCENT } from './persistence/diagram-schema.js?v=1.30.2';
+import { createElementFromComponent } from './components.js?v=1.30.3';
+import { ER_MARKER_D } from './er-markers.js?v=1.30.3';
+import { showError, showImportNotes, showToast } from './feedback.js?v=1.30.3';
+import { MAX_CELL_COUNT, SEQ_ROLE_ACCENT } from './persistence/diagram-schema.js?v=1.30.3';
 // Gantt geometry is DERIVED from dates - the importer emits data and these place every pixel, the same
 // functions the load migration uses. Nothing here computes a bar's x or width.
 import { applyGanttGeometry, applyGanttMilestoneGeometry, backfillGanttOrders, layoutTimelineTasks, orderToY }
-  from './gantt-layout.js?v=1.30.2';
-import { axisEndDate, localISODate } from './gantt-scale.js?v=1.30.2';
-import { noteError } from './diagnostics.js?v=1.30.2';
-import { portExitBlocked, obstacleBoxes } from './canvas/router.js?v=1.30.2';
+  from './gantt-layout.js?v=1.30.3';
+import { axisEndDate, localISODate } from './gantt-scale.js?v=1.30.3';
+import { noteError } from './diagnostics.js?v=1.30.3';
+import { portExitBlocked, obstacleBoxes } from './canvas/router.js?v=1.30.3';
 
 let modules = {};
 
@@ -349,9 +349,8 @@ export function pickFacingPorts(link, src, tgt, direction, boxes = null) {
       else         { srcPort = 'port-left';  tgtPort = 'port-right'; }
     }
     // Leave a side whose exit a THIRD card blocks (2026-10-12). Facing was read from the two boxes alone, so after
-    // Auto Layout stacked Agentforce 18 px under Marketing Cloud Next, Data Cloud -> Agentforce took Agentforce's top
-    // port, and the router, its first turn inside that card, drew the link straight through it - on the canvas it
-    // read as "Marketing Cloud Next -> Agentforce". A blocked end moves to its open side facing the other end; an end
+    // Auto Layout stacked card B 18 px under card A, a link C -> B took B's top port, and the router, its first turn
+    // inside A, drew the link straight through it - on the canvas it read as "A -> B". A blocked end moves to its open side facing the other end; an end
     // with no open side keeps the facing port.
     const graph = src.graph;
     if (graph) {

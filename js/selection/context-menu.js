@@ -6,14 +6,14 @@
 // action-provider, style, capture) live here now; selection.js re-exports their setters + copySelectionAsPng
 // so app.js / keyboard.js wiring is unchanged.
 
-import * as clipboard from '../clipboard.js?v=1.30.2';
-import * as history from '../history.js?v=1.30.2';
-import { addComment } from '../comments.js?v=1.30.2';
-import { wireMenuDismiss } from '../menu.js?v=1.30.2';
-import { saveSelectionAsTemplate } from '../templates.js?v=1.30.2';
-import { noteError } from '../diagnostics.js?v=1.30.2';
-import { kbd } from '../keyboard.js?v=1.30.2';
-import { menuBuilder, navigateMenu } from '../menu-layout.js?v=1.30.2';
+import * as clipboard from '../clipboard.js?v=1.30.3';
+import * as history from '../history.js?v=1.30.3';
+import { addComment } from '../comments.js?v=1.30.3';
+import { wireMenuDismiss } from '../menu.js?v=1.30.3';
+import { saveSelectionAsTemplate } from '../templates.js?v=1.30.3';
+import { noteError } from '../diagnostics.js?v=1.30.3';
+import { kbd } from '../keyboard.js?v=1.30.3';
+import { menuBuilder, navigateMenu } from '../menu-layout.js?v=1.30.3';
 
 // ── Injected selection context (wired by selection.init → initContextMenu). Read at CALL time; the
 // selectedIds Set is shared BY REFERENCE with selection.js so the menu sees the live selection. ──

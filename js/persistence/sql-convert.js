@@ -9,9 +9,9 @@
 // result column a mapping line from the columns it reads - Standard for a column copied, Formula with the expression for
 // anything computed. The Venn sits right of the Query layer, its sets coloured as the cards' headers, so a table reads
 // as the same thing in both. Without a schema, fields have no type and no key: the query does not say them.
-import { readQueryLineage } from '../sql-lineage.js?v=1.30.2';
-import { readJoinQuery, setLabel } from '../sql-join.js?v=1.30.2';
-import { vennLayout, VENN_DEFAULT_SETS } from '../venn-model.js?v=1.30.2';
+import { readQueryLineage } from '../sql-lineage.js?v=1.30.3';
+import { readJoinQuery, setLabel } from '../sql-join.js?v=1.30.3';
+import { vennLayout, VENN_DEFAULT_SETS } from '../venn-model.js?v=1.30.3';
 
 const CARD_W = 260, ZONE_PAD = 48, ZONE_W = CARD_W + 2 * ZONE_PAD, LANE_PITCH = ZONE_W + 200;
 const HEADER_H = 32, ROW_H = 22, CARD_PAD = 18, CARD_GAP = 36;

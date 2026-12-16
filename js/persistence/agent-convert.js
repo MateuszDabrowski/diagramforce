@@ -8,7 +8,7 @@
 // Two inputs, one model:
 //   QUERY  One composite REST request (agentCompositeRequest: five queries, one paste) or the queries pasted one after
 //          another: the actions (AGENT_QUERY, with their topic and agent as parent lookups), the topics (TOPICS_QUERY,
-//          so a topic with no action is drawn too: a dev org's v4 agent has 8 topics, 4 with actions), their
+//          so a topic with no action is drawn too), their
 //          instructions, and the Apex class and flow name lists. Every agent in the org, so Load asks which to draw. It
 //          reads the topics an agent OWNS (local topics, what Agent Builder creates); a topic from the asset library is
 //          linked by NAME in a junction picklist SOQL cannot follow. A custom target comes back by RECORD ID (an Apex
@@ -34,8 +34,8 @@ export const TOPICS_QUERY = 'SELECT Id, DeveloperName, MasterLabel, Description,
   + 'Planner.DeveloperName, Planner.MasterLabel, Planner.Description FROM GenAiPluginDefinition WHERE PlannerId != null';
 // Instructions name their topic by id only (the lookup is not readable at 65.0), which TOPICS_QUERY carries.
 export const INSTRUCTIONS_QUERY = 'SELECT GenAiPluginDefinitionId, Description, SortOrder FROM GenAiPluginInstructionDef';
-// The NAME LISTS that turn a query's record ids back into names (2026-11-30: on a real dev org, every one of 32
-// custom targets came back as an id). SOQL cannot filter them by the agent rows (InvocationTarget is a picklist, and a
+// The NAME LISTS that turn a query's record ids back into names (2026-11-30: a custom
+// target in a local topic comes back as an id). SOQL cannot filter them by the agent rows (InvocationTarget is a picklist, and a
 // semi-join takes id fields only), so they list every class and flow; pasted after the agent query, they name the
 // targets. Prompt templates cannot be queried (GenAiPromptTemplate is not a supported sObject), so those stay ids.
 export const APEX_NAMES_QUERY = 'SELECT Id, Name, NamespacePrefix FROM ApexClass';
@@ -381,7 +381,7 @@ const actionHeight = (a) => (a.description || a.confirm ? ACTION_DESC_H : ACTION
 const flat = (s) => String(s || '').replace(/\s*#\w+#\s*/g, ' ').trim();   // Salesforce's #Flags# say nothing to a reader
 
 /** A topic's text, for its frame's description: what it is, its scope, then its instructions numbered. The canvas shows
- *  the first lines; the panel shows the whole. A dev org's support topic carries 8 instructions of ~3,000 characters,
+ *  the first lines; the panel shows the whole. A topic can carry several instructions of thousands of characters,
  *  which no canvas card can hold. */
 function topicText(t) {
   const parts = [flat(t.description), t.scope && t.scope !== t.description ? `Scope: ${flat(t.scope)}` : ''];
@@ -461,8 +461,8 @@ const fitScale = (cells) => {
 /**
  * The model -> { diagram, stats }. `only`: the agent names to draw (all when omitted). `layout`: 'rows' (the agent on
  * the left, its topics in one column, the targets right of them), 'sides' (splitSides), or 'auto' (the default: the
- * one that shows larger fitted to a laptop's canvas - sides from about six topics, measured on a dev org's agent:
- * 8 topics fit at 26% as rows, 45% as sides). Agents stack top to bottom; a target is drawn once, so a flow two agents
+ * one that shows larger fitted to a laptop's canvas - sides from about six topics: 8 topics
+ * fit at 26% as rows, 45% as sides). Agents stack top to bottom; a target is drawn once, so a flow two agents
  * call is one box with both callers.
  */
 export function buildAgentDiagram(model, opts = {}) {

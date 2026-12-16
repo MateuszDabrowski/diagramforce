@@ -20,7 +20,7 @@
 // Reads the live graph/paper + the load guard via the canvas context (cctx);
 // canvas.js calls initExternalLabelAutoplace() once in init() after the cctx
 // hydration block, and keeps cctx.isLoadingJSON synced in setLoadingJSON().
-import { cctx } from './context.js?v=1.30.2';
+import { cctx } from './context.js?v=1.30.3';
 
 const EXTERNAL_LABEL_SHAPES = new Set([
   'sf.BpmnEvent',
@@ -70,7 +70,7 @@ export function labelSideOf(label) {
 /**
  * The side to show a label on: where it already is while no link uses that side, else the first free side by
  * priority. Keeping a free side respects the author: a skill-written end event with its label to the right (spec
- * layout rule 1) was moved below on every load, under a note beside it (a client's HLD figure, 2026-10-14), because
+ * layout rule 1) was moved below on every load, under a note beside it (2026-10-14), because
  * bottom comes first. Pure, exported for unit testing.
  */
 export function chooseLabelSide(current, usedSides) {

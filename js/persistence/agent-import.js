@@ -4,12 +4,12 @@
 //
 // A query holds every agent in the org, so when it holds more than one, Load asks which to draw (all ticked for a
 // handful, none for a whole org). A metadata file is one agent, drawn whole.
-import { AGENT_QUERY, APEX_NAMES_QUERY, FLOW_NAMES_QUERY, AGENT_COMPOSITE_PATH, agentCompositeRequest, looksLikeAgentQueryJson as looksLikeQuery, looksLikeAgentXml, agentRecordSets, agentsFromRecords, agentsFromXml, splitJsonDocuments, summarizeAgents, buildAgentDiagram } from './agent-convert.js?v=1.30.2';
-import { stripHttpPreamble } from './flow-xml.js?v=1.30.2';
-import { loadJSONText } from './json-pipeline.js?v=1.30.2';
-import { pctx } from './context.js?v=1.30.2';
-import { showToast, buildModal } from '../feedback.js?v=1.30.2';
-import { escHtml } from '../util.js?v=1.30.2';
+import { AGENT_QUERY, APEX_NAMES_QUERY, FLOW_NAMES_QUERY, AGENT_COMPOSITE_PATH, agentCompositeRequest, looksLikeAgentQueryJson as looksLikeQuery, looksLikeAgentXml, agentRecordSets, agentsFromRecords, agentsFromXml, splitJsonDocuments, summarizeAgents, buildAgentDiagram } from './agent-convert.js?v=1.30.3';
+import { stripHttpPreamble } from './flow-xml.js?v=1.30.3';
+import { loadJSONText } from './json-pipeline.js?v=1.30.3';
+import { pctx } from './context.js?v=1.30.3';
+import { showToast, buildModal } from '../feedback.js?v=1.30.3';
+import { escHtml } from '../util.js?v=1.30.3';
 
 /** The queries the Load dialog's format card quotes: the agents, then the two name lists that turn ids into names. */
 export const AGENT_QUERY_EXAMPLE = AGENT_QUERY;
@@ -45,7 +45,7 @@ function chooseAgents(summary) {
   return new Promise((resolve) => {
     let picked = null;
     const preset = summary.length <= 6;
-    // Versions of one agent share a label (a dev org: one agent label twice, another twice): a repeated label also
+    // Versions of one agent share a label: a repeated label also
     // shows the API name, which carries the version.
     const seen = new Map();
     for (const a of summary) seen.set(a.label, (seen.get(a.label) || 0) + 1);

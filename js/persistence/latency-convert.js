@@ -122,7 +122,7 @@ export function streamSchedule(s) {
   const type = norm(f.frequencyType);
   const conn = s?.connectorInfo?.connectorType || '';
   const hours = (Array.isArray(f.hours) ? f.hours : []).filter((h) => Number.isInteger(h) && h >= 0 && h < 24).sort((a, b) => a - b);
-  // The API sends its own spellings beside the documented ones (a dev org, 2026-12-03): BATCH on the CRM connector and
+  // The API sends its own spellings beside the documented ones (2026-12-03): BATCH on the CRM connector and
   // MINUTES_5 on a connector-framework stream, upper case throughout.
   const minutes = /^MINUTES?_?(\d+)$/i.exec(String(f.frequencyType || ''));
   if (minutes) { const n = Math.max(5, Number(minutes[1])); return { every: n, at: '00:00', text: `Every ${n} minutes` }; }

@@ -7,9 +7,9 @@
 // orthoRoute) are hoisted to module level + exported so they can be
 // characterised in tests/canvas-router.test.js.
 
-import { cctx } from './context.js?v=1.30.2';
-import { right, bottom, centerX, centerY } from '../util/geometry.js?v=1.30.2';
-import { assignJoinLanes, assignSideLanes } from './join-lanes.js?v=1.30.2';
+import { cctx } from './context.js?v=1.30.3';
+import { right, bottom, centerX, centerY } from '../util/geometry.js?v=1.30.3';
+import { assignJoinLanes, assignSideLanes } from './join-lanes.js?v=1.30.3';
 
 // ── Routing geometry constants ──
 export const STUB = 32;  // distance from port to first turn — must exceed defaultConnectionPoint offset (16px) + arrow length (14px)
@@ -1106,8 +1106,8 @@ export function registerSfRouter() {
       // The port's ends come in graph order. In a pass, a sibling's line counts only if drawn in this pass, which in the
       // main loop means a sibling EARLIER in graph order. Outside a pass the same order rule applies: until 2026-10-24
       // any sibling's last line counted there, so a link refreshed outside a pass after load merged onto a LATER
-      // sibling's line and the next full pass undid it - the first edit re-shaped a line it never touched (the owner's
-      // a client's system landscape: an amber link jumped 32 px on any drop).
+      // sibling's line and the next full pass undid it - the first edit re-shaped a line it never touched (one link
+      // jumped 32 px on any drop).
       for (const e of gatherPortEnds(gr, def.id, def.port)) {
         if (!_routePass && e.link === link) break;
         if (e.link === link || linkLook(e.link) !== look) continue;
